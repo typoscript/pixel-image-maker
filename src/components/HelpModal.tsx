@@ -27,6 +27,11 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Drag with Pen or Eraser for gap-free pixel strokes. Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap to 45 deg, squares, or circles.',
   },
   {
+    title: 'Select & Move (M)',
+    description:
+      'Choose Rect or Ellipse mask to select a region (or Ctrl/Cmd+A for the entire layer). Drag inside or press Arrow keys to nudge 1px (Shift+Arrow for 5px, Alt+Drag to duplicate). Press Enter to apply, Delete to clear, or Esc to cancel.',
+  },
+  {
     title: 'Favorite Colors (1-9)',
     description:
       'Press 1-9 to select a slot immediately. Click the pencil icon, click an already-selected slot, or double-click any slot to pick a custom color. Shift+1-9 or right-click saves the active color.',
@@ -56,6 +61,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['E'], action: 'Eraser tool' },
       { keys: ['G'], action: 'Flood Fill tool' },
       { keys: ['I'], action: 'Eyedropper tool' },
+      { keys: ['M'], action: 'Select & Move tool (Rect / Ellipse)' },
       { keys: ['L'], action: 'Line tool (Shift: snap 45 deg)' },
       { keys: ['R'], action: 'Rectangle tool (Shift: square)' },
       { keys: ['C'], action: 'Ellipse tool (Shift: circle)' },
@@ -71,6 +77,9 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     heading: 'Canvas & History',
     entries: [
+      { keys: ['Ctrl/Cmd', '+', 'A'], action: 'Select entire active layer' },
+      { keys: ['Arrows'], action: 'Nudge selection 1px (Shift: 5px)' },
+      { keys: ['Enter', '/', 'Del'], action: 'Apply / Delete active selection' },
       { keys: ['Ctrl/Cmd', '+', 'Z'], action: 'Undo' },
       { keys: ['Ctrl/Cmd', '+', 'Y'], action: 'Redo (or Shift+Z)' },
       { keys: ['Ctrl/Cmd', '+', '+ / -'], action: 'Zoom canvas in / out' },

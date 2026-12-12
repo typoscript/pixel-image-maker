@@ -3,12 +3,18 @@ import type { DrawingTool } from '../types';
 
 export interface UseEditorShortcutsOptions {
   disabled: boolean;
+  hasSelection: boolean;
   onUndo: () => void;
   onRedo: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomReset: () => void;
   onSelectTool: (tool: DrawingTool) => void;
+  onSelectAll: () => void;
+  onNudgeSelection: (dx: number, dy: number) => void;
+  onCommitSelection: () => void;
+  onCancelSelection: () => void;
+  onDeleteSelection: () => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number) => void;
   onPrevDocument: () => void;
@@ -53,25 +59,32 @@ const TOOL_SHORTCUT_MAP: Readonly<Record<string, DrawingTool>> = {
   e: 'eraser',
   g: 'fill',
   i: 'eyedropper',
+  m: 'select',
   l: 'line',
   r: 'rectangle',
   c: 'ellipse',
 };
 
 /**
- * Registers global keyboard shortcuts for undo/redo, canvas-only zoom (`Ctrl/Cmd + +/-/0`),
- * favorite colors (`1`-`9` and `Shift+1`-`9`), tab navigation (`[`, `]`, `Alt+N`),
- * drawing tools (`B/E/G/I/L/R/C`), and help (`?`), automatically skipping events
- * when dialogs are open or form fields are focused.
+ * Registers global keyboard shortcuts for undo/redo, canvas-only zoom, selection editing
+ * (`Ctrl/Cmd+A`, Arrow nudge, `Enter`/`Esc`/`Delete`), favorite colors (`1`-`9`),
+ * tab navigation (`[`, `]`, `Alt+N`), drawing tools (`B/E/G/I/M/L/R/C`), and help (`?`),
+ * automatically skipping events when dialogs are open or form fields are focused.
  */
 export function useEditorShortcuts({
   disabled,
+  hasSelection,
   onUndo,
   onRedo,
   onZoomIn,
   onZoomOut,
   onZoomReset,
   onSelectTool,
+  onSelectAll,
+  onNudgeSelection,
+  onCommitSelection,
+  onCancelSelection,
+  onDeleteSelection,
   onSelectFavorite,
   onSaveFavorite,
   onPrevDocument,
@@ -89,6 +102,11 @@ export function useEditorShortcuts({
       const hasPrimaryModifier = event.ctrlKey || event.metaKey;
 
       if (hasPrimaryModifier) {
+        if (key === 'a') {
+          event.preventDefault();
+          onSelectAll();
+          return;
+        }
         if (key === 'z' && !event.shiftKey) {
           event.preventDefault();
           onUndo();
@@ -139,6 +157,44 @@ export function useEditorShortcuts({
         return;
       }
 
+      // Active selection keyboard actions: Arrow nudge (Shift = 5px), Enter, Escape, Delete/Backspace.
+      if (hasSelection) {
+        const step = event.shiftKey ? 5 : 1;
+        switch (event.key) {
+          case 'ArrowUp':
+            event.preventDefault();
+            onNudgeSelection(0, -step);
+            return;
+          case 'ArrowDown':
+            event.preventDefault();
+            onNudgeSelection(0, step);
+            return;
+          case 'ArrowLeft':
+            event.preventDefault();
+            onNudgeSelection(-step, 0);
+            return;
+          case 'ArrowRight':
+            event.preventDefault();
+            onNudgeSelection(step, 0);
+            return;
+          case 'Enter':
+            event.preventDefault();
+            onCommitSelection();
+            return;
+          case 'Escape':
+            event.preventDefault();
+            onCancelSelection();
+            return;
+          case 'Delete':
+          case 'Backspace':
+            event.preventDefault();
+            onDeleteSelection();
+            return;
+          default:
+            break;
+        }
+      }
+
       if (event.key === '?' || (event.shiftKey && event.code === 'Slash')) {
         event.preventDefault();
         onOpenHelp();
@@ -183,12 +239,18 @@ export function useEditorShortcuts({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     disabled,
+    hasSelection,
     onUndo,
     onRedo,
     onZoomIn,
     onZoomOut,
     onZoomReset,
     onSelectTool,
+    onSelectAll,
+    onNudgeSelection,
+    onCommitSelection,
+    onCancelSelection,
+    onDeleteSelection,
     onSelectFavorite,
     onSaveFavorite,
     onPrevDocument,

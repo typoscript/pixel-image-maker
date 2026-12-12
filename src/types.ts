@@ -50,9 +50,20 @@ export interface PixelBuffer {
 export type ShapeTool = 'line' | 'rectangle' | 'ellipse';
 
 /**
+ * Shape mode used by the marquee selection tool.
+ */
+export type SelectionShape = 'rectangle' | 'ellipse';
+
+/**
  * Available interactive drawing tools.
  */
-export type DrawingTool = 'pencil' | 'eraser' | 'fill' | 'eyedropper' | ShapeTool;
+export type DrawingTool =
+  | 'pencil'
+  | 'eraser'
+  | 'fill'
+  | 'eyedropper'
+  | 'select'
+  | ShapeTool;
 
 /**
  * Alias for `DrawingTool`.
@@ -132,6 +143,29 @@ export interface CanvasPreviewOverlay {
 }
 
 /**
+ * Active marquee pixel selection and optional lifted floating pixels being moved.
+ */
+export interface PixelSelection {
+  shape: SelectionShape;
+  /** Integer pixel coordinates inside the selection at offset `(0, 0)`. */
+  basePoints: GridPoint[];
+  offsetX: number;
+  offsetY: number;
+  /** Lifted pixel colors aligned 1:1 with `basePoints`, or `null` before lifting. */
+  floatingPixels: PixelColor[] | null;
+  /** Active layer buffer with the original selection cut (or intact on Alt-duplicate). */
+  baseLayerBuffer: PixelBuffer | null;
+}
+
+/**
+ * Visual selection overlay passed to the canvas renderer (outline + optional floating pixels).
+ */
+export interface CanvasSelectionOverlay {
+  points: readonly GridPoint[];
+  floatingPixels?: readonly PixelColor[] | null;
+}
+
+/**
  * Options controlling how the pixel grid is drawn onto an HTML5 `<canvas>`.
  */
 export interface CanvasRenderOptions {
@@ -147,6 +181,8 @@ export interface CanvasRenderOptions {
   gridLineColor?: string;
   /** Optional non-destructive preview pixels overlaid during drag-based shape drawing. */
   previewOverlay?: CanvasPreviewOverlay | null;
+  /** Optional marquee selection border and lifted floating pixels. */
+  selectionOverlay?: CanvasSelectionOverlay | null;
 }
 
 /**

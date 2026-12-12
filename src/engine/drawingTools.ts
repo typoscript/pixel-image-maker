@@ -206,6 +206,11 @@ export function applyDrawingTool(
         changed: false,
         pickedColor: pickPixelColor(buffer, point),
       };
+    case 'select':
+      return {
+        buffer,
+        changed: false,
+      };
     case 'line':
     case 'rectangle':
     case 'ellipse': {

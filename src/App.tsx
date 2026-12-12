@@ -16,14 +16,34 @@ import {
 } from './constants/editor';
 import { canRedo, canUndo } from './engine/history';
 import { getPixel } from './engine/pixelBuffer';
+import {
+  commitSelectionToBuffer,
+  createFullCanvasSelection,
+  deleteSelectionFromBuffer,
+  liftSelectionPixels,
+  translateSelection,
+} from './engine/selection';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
-import type { DrawingTool, GridPoint, HexColor, ShapeFillMode } from './types';
+import type {
+  DrawingTool,
+  GridDimensions,
+  GridPoint,
+  HexColor,
+  ImportDestination,
+  PixelBuffer,
+  PixelSelection,
+  ResizeAnchor,
+  SelectionShape,
+  ShapeFillMode,
+} from './types';
 
 export function App() {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
+  const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
+  const [selection, setSelection] = useState<PixelSelection | null>(null);
   const [activeColor, setActiveColor] = useState<HexColor>('#6366f1');
   const [customSwatches, setCustomSwatches] = useState<HexColor[]>([]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -32,8 +52,12 @@ export function App() {
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
 
-  const clearHover = useCallback(() => setHoverPoint(null), []);
-  const workspace = useWorkspaceDocuments(clearHover);
+  const clearTransientOverlay = useCallback(() => {
+    setHoverPoint(null);
+    setSelection(null);
+  }, []);
+
+  const workspace = useWorkspaceDocuments(clearTransientOverlay);
 
   const {
     favoriteColors,
@@ -51,6 +75,167 @@ export function App() {
     [activeStack.width, activeStack.height],
   );
 
+  // --- Selection Lifecycle ---
+
+  const commitActiveSelection = useCallback(
+    (target: PixelSelection | null = selection) => {
+      if (!target) {
+        return;
+      }
+      const committed = commitSelectionToBuffer(activeLayer.buffer, target);
+      setSelection(null);
+      if (committed.changed) {
+        workspace.commitActiveLayerBuffer(committed.buffer);
+      }
+    },
+    [selection, activeLayer.buffer, workspace],
+  );
+
+  const handleCancelSelection = useCallback(() => {
+    setSelection(null);
+  }, []);
+
+  const handleDeleteSelection = useCallback(() => {
+    if (!selection || !activeLayer.visible) {
+      return;
+    }
+    const deleted = deleteSelectionFromBuffer(activeLayer.buffer, selection);
+    setSelection(null);
+    if (deleted.changed) {
+      workspace.commitActiveLayerBuffer(deleted.buffer);
+    }
+  }, [selection, activeLayer.visible, activeLayer.buffer, workspace]);
+
+  const handleNudgeSelection = useCallback(
+    (dx: number, dy: number) => {
+      if (!selection || !activeLayer.visible) {
+        return;
+      }
+      const lifted = liftSelectionPixels(activeLayer.buffer, selection, false);
+      setSelection(translateSelection(lifted, dx, dy));
+    },
+    [selection, activeLayer.visible, activeLayer.buffer],
+  );
+
+  const handleSelectAll = useCallback(() => {
+    if (!activeLayer.visible) {
+      return;
+    }
+    if (selection?.floatingPixels) {
+      commitActiveSelection(selection);
+    }
+    setActiveTool('select');
+    setSelection(
+      createFullCanvasSelection({
+        width: activeStack.width,
+        height: activeStack.height,
+      }),
+    );
+  }, [
+    activeLayer.visible,
+    selection,
+    commitActiveSelection,
+    activeStack.width,
+    activeStack.height,
+  ]);
+
+  // --- Tool / Workspace Transitions (auto-commit floating selection cleanly) ---
+
+  const handleSelectTool = useCallback(
+    (nextTool: DrawingTool) => {
+      if (nextTool !== 'select' && selection) {
+        commitActiveSelection(selection);
+      }
+      setActiveTool(nextTool);
+    },
+    [selection, commitActiveSelection],
+  );
+
+  const handleSelectDocument = useCallback(
+    (documentId: string) => {
+      if (selection) {
+        commitActiveSelection(selection);
+      }
+      workspace.selectDocument(documentId);
+    },
+    [selection, commitActiveSelection, workspace],
+  );
+
+  const handlePrevDocument = useCallback(() => {
+    if (selection) {
+      commitActiveSelection(selection);
+    }
+    workspace.prevDocument();
+  }, [selection, commitActiveSelection, workspace]);
+
+  const handleNextDocument = useCallback(() => {
+    if (selection) {
+      commitActiveSelection(selection);
+    }
+    workspace.nextDocument();
+  }, [selection, commitActiveSelection, workspace]);
+
+  const handleCreateDocument = useCallback(() => {
+    if (selection) {
+      commitActiveSelection(selection);
+    }
+    workspace.createDocument();
+  }, [selection, commitActiveSelection, workspace]);
+
+  const handleUndo = useCallback(() => {
+    setSelection(null);
+    workspace.undo();
+  }, [workspace]);
+
+  const handleRedo = useCallback(() => {
+    setSelection(null);
+    workspace.redo();
+  }, [workspace]);
+
+  const handleClearLayer = useCallback(() => {
+    setSelection(null);
+    workspace.clearLayer();
+  }, [workspace]);
+
+  const handleChangeDimensions = useCallback(
+    (dimensions: GridDimensions, anchor: ResizeAnchor) => {
+      if (selection) {
+        commitActiveSelection(selection);
+      }
+      workspace.changeDimensions(dimensions, anchor);
+    },
+    [selection, commitActiveSelection, workspace],
+  );
+
+  const handleImportBuffer = useCallback(
+    (
+      importedBuffer: PixelBuffer,
+      destination: ImportDestination,
+      sourceFilename: string,
+    ) => {
+      setSelection(null);
+      workspace.importBuffer(importedBuffer, destination, sourceFilename);
+    },
+    [workspace],
+  );
+
+  const handleOpenExport = useCallback(() => {
+    if (selection) {
+      commitActiveSelection(selection);
+    }
+    setIsExportOpen(true);
+  }, [selection, commitActiveSelection]);
+
+  const handleSelectLayer = useCallback(
+    (layerId: string) => {
+      if (selection) {
+        commitActiveSelection(selection);
+      }
+      workspace.selectActiveLayer(layerId);
+    },
+    [selection, commitActiveSelection, workspace],
+  );
+
   const handleAddSwatch = useCallback((color: HexColor) => {
     setCustomSwatches((prev) => {
       const normalized = color.toLowerCase() as HexColor;
@@ -63,17 +248,23 @@ export function App() {
 
   useEditorShortcuts({
     disabled: isImportOpen || isExportOpen || isHelpOpen,
-    onUndo: workspace.undo,
-    onRedo: workspace.redo,
+    hasSelection: selection !== null,
+    onUndo: handleUndo,
+    onRedo: handleRedo,
     onZoomIn: workspace.zoomIn,
     onZoomOut: workspace.zoomOut,
     onZoomReset: workspace.zoomReset,
-    onSelectTool: setActiveTool,
+    onSelectTool: handleSelectTool,
+    onSelectAll: handleSelectAll,
+    onNudgeSelection: handleNudgeSelection,
+    onCommitSelection: () => commitActiveSelection(selection),
+    onCancelSelection: handleCancelSelection,
+    onDeleteSelection: handleDeleteSelection,
     onSelectFavorite: handleSelectFavorite,
     onSaveFavorite: handleSaveFavorite,
-    onPrevDocument: workspace.prevDocument,
-    onNextDocument: workspace.nextDocument,
-    onNewDocument: workspace.createDocument,
+    onPrevDocument: handlePrevDocument,
+    onNextDocument: handleNextDocument,
+    onNewDocument: handleCreateDocument,
     onOpenHelp: () => setIsHelpOpen(true),
   });
 
@@ -100,23 +291,25 @@ export function App() {
         <Toolbar
           activeTool={activeTool}
           shapeFillMode={shapeFillMode}
+          selectionShape={selectionShape}
           showGrid={showGrid}
           canUndo={canUndo(activeDocument.history)}
           canRedo={canRedo(activeDocument.history)}
           zoom={zoom}
           canZoomIn={activeDocument.zoomIndex < ZOOM_STEPS.length - 1}
           canZoomOut={activeDocument.zoomIndex > 0}
-          onSelectTool={setActiveTool}
+          onSelectTool={handleSelectTool}
           onChangeShapeFillMode={setShapeFillMode}
+          onChangeSelectionShape={setSelectionShape}
           onToggleGrid={() => setShowGrid((prev) => !prev)}
-          onUndo={workspace.undo}
-          onRedo={workspace.redo}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
           onZoomIn={workspace.zoomIn}
           onZoomOut={workspace.zoomOut}
           onZoomReset={workspace.zoomReset}
-          onClear={workspace.clearLayer}
+          onClear={handleClearLayer}
           onOpenImport={() => setIsImportOpen(true)}
-          onOpenExport={() => setIsExportOpen(true)}
+          onOpenExport={handleOpenExport}
           onOpenHelp={() => setIsHelpOpen(true)}
         />
       </header>
@@ -126,8 +319,8 @@ export function App() {
           <DocumentTabBar
             documents={workspace.documents}
             activeDocumentId={activeDocument.id}
-            onSelectDocument={workspace.selectDocument}
-            onCreateDocument={workspace.createDocument}
+            onSelectDocument={handleSelectDocument}
+            onCreateDocument={handleCreateDocument}
             onCloseDocument={workspace.closeDocument}
             onRenameDocument={workspace.renameDocument}
           />
@@ -137,11 +330,15 @@ export function App() {
             compositedBuffer={compositedBuffer}
             activeTool={activeTool}
             shapeFillMode={shapeFillMode}
+            selectionShape={selectionShape}
+            selection={selection}
             activeColor={activeColor}
             showGrid={showGrid}
             pixelScale={basePixelScale}
             zoom={zoom}
             onCommitActiveLayerBuffer={workspace.commitActiveLayerBuffer}
+            onChangeSelection={setSelection}
+            onCommitSelection={commitActiveSelection}
             onPickColor={setActiveColor}
             onHoverPoint={setHoverPoint}
             onZoomIn={workspace.zoomIn}
@@ -166,6 +363,14 @@ export function App() {
               <span className="status-item">
                 Tool: <span className="status-mono">{TOOL_LABELS[activeTool]}</span>
               </span>
+              {activeTool === 'select' && (
+                <span className="status-item">
+                  Mask:{' '}
+                  <span className="status-mono">
+                    {selectionShape === 'rectangle' ? 'Rect' : 'Ellipse'}
+                  </span>
+                </span>
+              )}
               {(activeTool === 'rectangle' || activeTool === 'ellipse') && (
                 <span className="status-item">
                   Mode:{' '}
@@ -199,7 +404,11 @@ export function App() {
             </div>
 
             <div className="status-group">
-              <span>[ / ] Tabs · 1-9 Colors · ? Help</span>
+              <span>
+                {selection
+                  ? `Selected ${selection.basePoints.length} px · Drag / Arrows to move · Enter apply · Del clear · Esc cancel`
+                  : '[ / ] Tabs · 1-9 Colors · M Select · ? Help'}
+              </span>
             </div>
           </footer>
         </main>
@@ -207,7 +416,7 @@ export function App() {
         <div className="app-sidebar">
           <SizeSelector
             dimensions={{ width: activeStack.width, height: activeStack.height }}
-            onChangeDimensions={workspace.changeDimensions}
+            onChangeDimensions={handleChangeDimensions}
           />
           <PalettePanel
             activeColor={activeColor}
@@ -224,16 +433,31 @@ export function App() {
           />
           <LayersPanel
             stack={activeStack}
-            onSelectLayer={workspace.selectActiveLayer}
-            onAddLayer={workspace.addNewLayer}
-            onDuplicateLayer={workspace.duplicateLayerById}
-            onDeleteLayer={workspace.deleteLayerById}
+            onSelectLayer={handleSelectLayer}
+            onAddLayer={() => {
+              if (selection) commitActiveSelection(selection);
+              workspace.addNewLayer();
+            }}
+            onDuplicateLayer={(id) => {
+              if (selection) commitActiveSelection(selection);
+              workspace.duplicateLayerById(id);
+            }}
+            onDeleteLayer={(id) => {
+              setSelection(null);
+              workspace.deleteLayerById(id);
+            }}
             onRenameLayer={workspace.renameLayerById}
             onToggleVisibility={workspace.toggleLayerVisibility}
             onPreviewOpacity={workspace.previewLayerOpacity}
             onCommitOpacity={workspace.commitLayerOpacity}
-            onMoveLayer={workspace.moveLayerById}
-            onMergeLayerDown={workspace.mergeLayerDownById}
+            onMoveLayer={(id, dir) => {
+              if (selection) commitActiveSelection(selection);
+              workspace.moveLayerById(id, dir);
+            }}
+            onMergeLayerDown={(id) => {
+              if (selection) commitActiveSelection(selection);
+              workspace.mergeLayerDownById(id);
+            }}
           />
         </div>
       </div>
@@ -242,7 +466,7 @@ export function App() {
         isOpen={isImportOpen}
         currentDimensions={{ width: activeStack.width, height: activeStack.height }}
         onClose={() => setIsImportOpen(false)}
-        onImport={workspace.importBuffer}
+        onImport={handleImportBuffer}
       />
 
       <ExportModal

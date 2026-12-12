@@ -45,6 +45,7 @@ pixel-image-maker/
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
 │   │   ├── layers.ts              # Multi-layer stack management & Porter-Duff compositing
 │   │   ├── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
+│   │   ├── selection.ts           # Rect/Ellipse marquee selection, floating pixel lift/move & delete
 │   │   └── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
 │   ├── hooks/
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
@@ -89,6 +90,9 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Implements weighted median-cut color quantization (`buildMedianCutPalette`, `findNearestPaletteColor`, `buildQuantizedHexLookup`) for reducing RGB sets to compact pixel-art palettes.
 - **`src/engine/shapeTools.ts`**
   - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) and pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
+- **`src/engine/selection.ts`**
+  - Reuses `getRectanglePixels` and `getEllipsePixels` from `shapeTools.ts` to compute rectangular or elliptical selection masks (`createSelectionFromBounds`, `createFullCanvasSelection`).
+  - Handles lifting pixels off the active layer (cut or `Alt+Drag` duplicate), translating selections (`translateSelection`), committing floating pixels while preserving underlying pixels through transparent holes (`commitSelectionToBuffer`), and deleting selected regions (`deleteSelectionFromBuffer`).
 - **`src/engine/drawingTools.ts`**
   - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`), while re-exporting shape helpers from `shapeTools.ts`.
 - **`src/engine/layers.ts`**

@@ -14,14 +14,24 @@ import {
   isShapeTool,
 } from '../engine/drawingTools';
 import { getActiveLayer } from '../engine/layers';
+import {
+  createSelectionFromBounds,
+  getSelectionMaskPoints,
+  getTranslatedSelectionPoints,
+  isPointInSelection,
+  liftSelectionPixels,
+} from '../engine/selection';
 import { useCanvasWheelZoom } from '../hooks/useCanvasWheelZoom';
 import type {
   CanvasPreviewOverlay,
+  CanvasSelectionOverlay,
   DrawingTool,
   GridPoint,
   HexColor,
   LayerStack,
   PixelBuffer,
+  PixelSelection,
+  SelectionShape,
   ShapeFillMode,
   ShapeTool,
 } from '../types';
@@ -31,11 +41,15 @@ export interface PixelCanvasProps {
   compositedBuffer: PixelBuffer;
   activeTool: DrawingTool;
   shapeFillMode: ShapeFillMode;
+  selectionShape: SelectionShape;
+  selection: PixelSelection | null;
   activeColor: HexColor;
   showGrid: boolean;
   pixelScale: number;
   zoom: number;
   onCommitActiveLayerBuffer: (nextBuffer: PixelBuffer) => void;
+  onChangeSelection: (nextSelection: PixelSelection | null) => void;
+  onCommitSelection: (selectionToCommit?: PixelSelection | null) => void;
   onPickColor: (color: HexColor) => void;
   onHoverPoint?: (point: GridPoint | null) => void;
   onZoomIn?: () => void;
@@ -58,25 +72,60 @@ type InteractionSession =
       start: GridPoint;
       end: GridPoint;
       shiftPressed: boolean;
+    }
+  | {
+      kind: 'marquee';
+      shape: SelectionShape;
+      start: GridPoint;
+      end: GridPoint;
+      shiftPressed: boolean;
+    }
+  | {
+      kind: 'move-selection';
+      selection: PixelSelection;
+      dragOrigin: GridPoint;
+      startOffsetX: number;
+      startOffsetY: number;
     };
 
 const IDLE_SESSION: InteractionSession = { kind: 'idle' };
 const SHAPE_PREVIEW_ALPHA = 0.72;
 
+function getUnclampedGridPoint(
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+  clientX: number,
+  clientY: number,
+): GridPoint | null {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return null;
+  }
+  return {
+    x: Math.floor(((clientX - rect.left) / rect.width) * width),
+    y: Math.floor(((clientY - rect.top) / rect.height) * height),
+  };
+}
+
 /**
- * Interactive single-`<canvas>` viewport that renders multi-layer stacks via `canvasRenderer`
- * and applies drawing/shape tools to the active layer (with eyedropper sampling the composite).
+ * Interactive single-`<canvas>` viewport rendering multi-layer stacks via `canvasRenderer`,
+ * supporting freehand strokes, live drag-based shapes, and marquee selection/move.
  */
 export function PixelCanvas({
   layerStack,
   compositedBuffer,
   activeTool,
   shapeFillMode,
+  selectionShape,
+  selection,
   activeColor,
   showGrid,
   pixelScale,
   zoom,
   onCommitActiveLayerBuffer,
+  onChangeSelection,
+  onCommitSelection,
   onPickColor,
   onHoverPoint,
   onZoomIn,
@@ -98,6 +147,7 @@ export function PixelCanvas({
     (
       activeLayerDraft: PixelBuffer | null = null,
       previewOverlay: CanvasPreviewOverlay | null = null,
+      selectionOverlay: CanvasSelectionOverlay | null = null,
     ) => {
       const canvas = canvasRef.current;
       if (!canvas) {
@@ -115,6 +165,7 @@ export function PixelCanvas({
           zoom,
           showGrid,
           previewOverlay,
+          selectionOverlay,
         },
         activeLayerDraft,
       );
@@ -141,34 +192,82 @@ export function PixelCanvas({
     [shapeFillMode, activeColor, drawStackToCanvas],
   );
 
+  const renderMarqueeSession = useCallback(
+    (session: Extract<InteractionSession, { kind: 'marquee' }>) => {
+      const maskPoints = getSelectionMaskPoints(
+        session.shape,
+        session.start,
+        session.end,
+        layerStack,
+        session.shiftPressed,
+      );
+      drawStackToCanvas(null, null, { points: maskPoints });
+    },
+    [layerStack, drawStackToCanvas],
+  );
+
+  const renderSelectionState = useCallback(
+    (targetSelection: PixelSelection | null) => {
+      if (!targetSelection) {
+        drawStackToCanvas(null, null, null);
+        return;
+      }
+      drawStackToCanvas(targetSelection.baseLayerBuffer, null, {
+        points: getTranslatedSelectionPoints(targetSelection),
+        floatingPixels: targetSelection.floatingPixels,
+      });
+    },
+    [drawStackToCanvas],
+  );
+
   // Cancel any stale session if the active layer or canvas dimensions change externally.
   useEffect(() => {
     sessionRef.current = IDLE_SESSION;
   }, [layerStack.activeLayerId, layerStack.width, layerStack.height]);
 
-  // Re-render whenever layer stack, zoom, pixelScale, grid visibility, or preview options change.
+  // Re-render whenever layer stack, selection, zoom, pixelScale, or grid visibility changes.
   useEffect(() => {
     const session = sessionRef.current;
     if (session.kind === 'shape') {
       renderShapeSession(session);
       return;
     }
-    const draft = session.kind === 'stroke' ? session.draftBuffer : null;
-    drawStackToCanvas(draft, null);
-  }, [drawStackToCanvas, renderShapeSession]);
+    if (session.kind === 'marquee') {
+      renderMarqueeSession(session);
+      return;
+    }
+    if (session.kind === 'move-selection') {
+      renderSelectionState(session.selection);
+      return;
+    }
+    if (session.kind === 'stroke') {
+      drawStackToCanvas(session.draftBuffer, null, null);
+      return;
+    }
+    renderSelectionState(selection);
+  }, [
+    selection,
+    drawStackToCanvas,
+    renderShapeSession,
+    renderMarqueeSession,
+    renderSelectionState,
+  ]);
 
-  // Live Shift key toggling during an active shape drag immediately snaps/unsnaps aspect ratio.
+  // Live Shift toggling snaps/unsnaps aspect ratio during shape and marquee drags.
   useEffect(() => {
     const handleShiftChange = (event: KeyboardEvent): void => {
       const session = sessionRef.current;
-      if (event.key !== 'Shift' || session.kind !== 'shape') {
+      if (event.key !== 'Shift') {
         return;
       }
-
       const nextShift = event.type === 'keydown';
-      if (session.shiftPressed !== nextShift) {
+
+      if (session.kind === 'shape' && session.shiftPressed !== nextShift) {
         session.shiftPressed = nextShift;
         renderShapeSession(session);
+      } else if (session.kind === 'marquee' && session.shiftPressed !== nextShift) {
+        session.shiftPressed = nextShift;
+        renderMarqueeSession(session);
       }
     };
 
@@ -178,7 +277,7 @@ export function PixelCanvas({
       window.removeEventListener('keydown', handleShiftChange);
       window.removeEventListener('keyup', handleShiftChange);
     };
-  }, [renderShapeSession]);
+  }, [renderShapeSession, renderMarqueeSession]);
 
   const updateHover = useCallback(
     (point: GridPoint | null) => {
@@ -194,7 +293,7 @@ export function PixelCanvas({
   );
 
   const finalizeInteraction = useCallback(
-    (cancelShape: boolean = false) => {
+    (cancel: boolean = false) => {
       const session = sessionRef.current;
       sessionRef.current = IDLE_SESSION;
 
@@ -203,7 +302,7 @@ export function PixelCanvas({
         case 'sample':
           return;
         case 'shape': {
-          if (!cancelShape) {
+          if (!cancel) {
             const finalPoints = getShapePixels(
               session.tool,
               session.start,
@@ -213,12 +312,38 @@ export function PixelCanvas({
             );
             const result = drawPixelPoints(activeLayerBuffer, finalPoints, activeColor);
             if (result.changed) {
-              drawStackToCanvas(result.buffer, null);
+              drawStackToCanvas(result.buffer, null, null);
               onCommitActiveLayerBuffer(result.buffer);
               return;
             }
           }
-          drawStackToCanvas(null, null);
+          drawStackToCanvas(null, null, null);
+          return;
+        }
+        case 'marquee': {
+          if (cancel) {
+            renderSelectionState(null);
+            onChangeSelection(null);
+            return;
+          }
+          const nextSelection = createSelectionFromBounds(
+            session.shape,
+            session.start,
+            session.end,
+            layerStack,
+            session.shiftPressed,
+          );
+          renderSelectionState(nextSelection);
+          onChangeSelection(nextSelection);
+          return;
+        }
+        case 'move-selection': {
+          if (cancel) {
+            renderSelectionState(selection);
+            return;
+          }
+          renderSelectionState(session.selection);
+          onChangeSelection(session.selection);
           return;
         }
         case 'stroke': {
@@ -233,8 +358,12 @@ export function PixelCanvas({
       shapeFillMode,
       activeLayerBuffer,
       activeColor,
+      layerStack,
+      selection,
       drawStackToCanvas,
+      renderSelectionState,
       onCommitActiveLayerBuffer,
+      onChangeSelection,
     ],
   );
 
@@ -281,10 +410,45 @@ export function PixelCanvas({
       return;
     }
 
+    if (activeTool === 'select') {
+      if (selection && isPointInSelection(selection, point)) {
+        const lifted = liftSelectionPixels(
+          activeLayerBuffer,
+          selection,
+          event.altKey,
+        );
+        const moveSession: Extract<InteractionSession, { kind: 'move-selection' }> = {
+          kind: 'move-selection',
+          selection: lifted,
+          dragOrigin: point,
+          startOffsetX: lifted.offsetX,
+          startOffsetY: lifted.offsetY,
+        };
+        sessionRef.current = moveSession;
+        renderSelectionState(lifted);
+        return;
+      }
+
+      if (selection) {
+        onCommitSelection(selection);
+      }
+
+      const marqueeSession: Extract<InteractionSession, { kind: 'marquee' }> = {
+        kind: 'marquee',
+        shape: selectionShape,
+        start: point,
+        end: point,
+        shiftPressed: event.shiftKey,
+      };
+      sessionRef.current = marqueeSession;
+      renderMarqueeSession(marqueeSession);
+      return;
+    }
+
     if (activeTool === 'fill') {
       const result = applyDrawingTool(activeLayerBuffer, 'fill', point, activeColor);
       if (result.changed) {
-        drawStackToCanvas(result.buffer, null);
+        drawStackToCanvas(result.buffer, null, null);
         onCommitActiveLayerBuffer(result.buffer);
       }
       return;
@@ -318,7 +482,7 @@ export function PixelCanvas({
     };
 
     if (initialResult.changed) {
-      drawStackToCanvas(initialResult.buffer, null);
+      drawStackToCanvas(initialResult.buffer, null, null);
     }
   };
 
@@ -339,7 +503,6 @@ export function PixelCanvas({
         true,
       );
       updateHover(clampedPoint);
-
       if (!clampedPoint) {
         return;
       }
@@ -347,11 +510,70 @@ export function PixelCanvas({
       const pointChanged =
         session.end.x !== clampedPoint.x || session.end.y !== clampedPoint.y;
       const shiftChanged = session.shiftPressed !== event.shiftKey;
-
       if (pointChanged || shiftChanged) {
         session.end = clampedPoint;
         session.shiftPressed = event.shiftKey;
         renderShapeSession(session);
+      }
+      return;
+    }
+
+    if (session.kind === 'marquee') {
+      const clampedPoint = clientPointToGridPoint(
+        canvas,
+        layerStack,
+        event.clientX,
+        event.clientY,
+        true,
+      );
+      updateHover(clampedPoint);
+      if (!clampedPoint) {
+        return;
+      }
+
+      const pointChanged =
+        session.end.x !== clampedPoint.x || session.end.y !== clampedPoint.y;
+      const shiftChanged = session.shiftPressed !== event.shiftKey;
+      if (pointChanged || shiftChanged) {
+        session.end = clampedPoint;
+        session.shiftPressed = event.shiftKey;
+        renderMarqueeSession(session);
+      }
+      return;
+    }
+
+    if (session.kind === 'move-selection') {
+      const rawPoint = getUnclampedGridPoint(
+        canvas,
+        layerStack.width,
+        layerStack.height,
+        event.clientX,
+        event.clientY,
+      );
+      if (!rawPoint) {
+        return;
+      }
+
+      const clampedHover = clientPointToGridPoint(
+        canvas,
+        layerStack,
+        event.clientX,
+        event.clientY,
+      );
+      updateHover(clampedHover);
+
+      const nextOffsetX = session.startOffsetX + (rawPoint.x - session.dragOrigin.x);
+      const nextOffsetY = session.startOffsetY + (rawPoint.y - session.dragOrigin.y);
+      if (
+        nextOffsetX !== session.selection.offsetX ||
+        nextOffsetY !== session.selection.offsetY
+      ) {
+        session.selection = {
+          ...session.selection,
+          offsetX: nextOffsetX,
+          offsetY: nextOffsetY,
+        };
+        renderSelectionState(session.selection);
       }
       return;
     }
@@ -409,7 +631,7 @@ export function PixelCanvas({
 
     if (nextResult.changed) {
       session.changed = true;
-      drawStackToCanvas(nextResult.buffer, null);
+      drawStackToCanvas(nextResult.buffer, null, null);
     }
   };
 
@@ -419,7 +641,7 @@ export function PixelCanvas({
       canvas.releasePointerCapture(event.pointerId);
     }
     const session = sessionRef.current;
-    if (session.kind === 'shape') {
+    if (session.kind === 'shape' || session.kind === 'marquee') {
       session.shiftPressed = event.shiftKey;
     }
     finalizeInteraction(false);
@@ -443,7 +665,19 @@ export function PixelCanvas({
   const hoverRect = hoverPoint
     ? gridPointToCanvasRect(hoverPoint, { pixelScale, zoom })
     : null;
-  const canvasCursor = getToolCursor(activeTool, shapeFillMode, !isActiveLayerEditable);
+  const isHoveringSelection = Boolean(
+    activeTool === 'select' &&
+      selection &&
+      hoverPoint &&
+      isPointInSelection(selection, hoverPoint),
+  );
+  const canvasCursor = getToolCursor(
+    activeTool,
+    shapeFillMode,
+    !isActiveLayerEditable,
+    selectionShape,
+    isHoveringSelection,
+  );
 
   return (
     <div ref={viewportRef} className="canvas-viewport" aria-label="Pixel Canvas Viewport">
@@ -468,7 +702,7 @@ export function PixelCanvas({
           onPointerLeave={handlePointerLeave}
           onContextMenu={(event) => event.preventDefault()}
         />
-        {hoverRect && (
+        {hoverRect && !isHoveringSelection && (
           <div
             className="canvas-hover-box"
             aria-hidden="true"

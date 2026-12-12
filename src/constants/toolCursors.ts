@@ -3,7 +3,7 @@
  * Uses dual dark/white strokes so every cursor remains visible over both dark and light pixels.
  */
 
-import type { DrawingTool, ShapeFillMode } from '../types';
+import type { DrawingTool, SelectionShape, ShapeFillMode } from '../types';
 
 function makeSvgCursor(
   innerMarkup: string,
@@ -20,7 +20,10 @@ const PRECISION_CROSSHAIR = `
   <path d="M9 2v5M9 11v5M2 9h5M11 9h5" stroke="#111827" stroke-width="1.4" stroke-linecap="square"/>
 `;
 
-const BASE_CURSORS: Record<Exclude<DrawingTool, 'rectangle' | 'ellipse'>, string> = {
+const BASE_CURSORS: Record<
+  Exclude<DrawingTool, 'rectangle' | 'ellipse' | 'select'>,
+  string
+> = {
   pencil: makeSvgCursor(
     `
       <path d="M3 21l2.2-5.8L16.4 4a1.8 1.8 0 0 1 2.6 0l1 1a1.8 1.8 0 0 1 0 2.6L8.8 18.8 3 21Z" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
@@ -115,17 +118,44 @@ const ELLIPSE_CURSORS: Record<ShapeFillMode, string> = {
   ),
 };
 
+const SELECT_CURSORS: Record<SelectionShape, string> = {
+  rectangle: makeSvgCursor(
+    `
+      ${PRECISION_CROSSHAIR}
+      <rect x="13.5" y="15" width="8" height="6" rx="0.5" stroke="#ffffff" stroke-width="2.8" stroke-dasharray="2.5 1.8"/>
+      <rect x="13.5" y="15" width="8" height="6" rx="0.5" stroke="#111827" stroke-width="1.4" stroke-dasharray="2.5 1.8"/>
+    `,
+    9,
+    9,
+  ),
+  ellipse: makeSvgCursor(
+    `
+      ${PRECISION_CROSSHAIR}
+      <ellipse cx="17.5" cy="18" rx="4.2" ry="3.3" stroke="#ffffff" stroke-width="2.8" stroke-dasharray="2.5 1.8"/>
+      <ellipse cx="17.5" cy="18" rx="4.2" ry="3.3" stroke="#111827" stroke-width="1.4" stroke-dasharray="2.5 1.8"/>
+    `,
+    9,
+    9,
+  ),
+};
+
 /**
  * Returns the CSS `cursor` value for the active drawing tool, shape fill mode,
- * and active layer visibility state.
+ * selection mode, and active layer visibility state.
  */
 export function getToolCursor(
   tool: DrawingTool,
   shapeFillMode: ShapeFillMode,
   isLayerLocked: boolean,
+  selectionShape: SelectionShape = 'rectangle',
+  isHoveringSelection: boolean = false,
 ): string {
   if (isLayerLocked && tool !== 'eyedropper') {
     return 'not-allowed';
+  }
+
+  if (tool === 'select') {
+    return isHoveringSelection ? 'move' : SELECT_CURSORS[selectionShape];
   }
 
   switch (tool) {

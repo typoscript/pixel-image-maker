@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import type { DrawingTool, ShapeFillMode } from '../types';
+import type { DrawingTool, SelectionShape, ShapeFillMode } from '../types';
 
 export interface ToolbarProps {
   activeTool: DrawingTool;
   shapeFillMode: ShapeFillMode;
+  selectionShape: SelectionShape;
   showGrid: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -12,6 +13,7 @@ export interface ToolbarProps {
   canZoomOut: boolean;
   onSelectTool: (tool: DrawingTool) => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
+  onChangeSelectionShape: (shape: SelectionShape) => void;
   onToggleGrid: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -86,6 +88,17 @@ const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     ),
   },
   {
+    id: 'select',
+    label: 'Select',
+    shortcut: 'M',
+    tooltip: 'Select & Move Tool (M) - Drag to select, drag inside or use Arrow keys to move',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 3" aria-hidden="true">
+        <rect x="4" y="4" width="16" height="16" rx="1" />
+      </svg>
+    ),
+  },
+  {
     id: 'line',
     label: 'Line',
     shortcut: 'L',
@@ -127,6 +140,7 @@ const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 export function Toolbar({
   activeTool,
   shapeFillMode,
+  selectionShape,
   showGrid,
   canUndo,
   canRedo,
@@ -135,6 +149,7 @@ export function Toolbar({
   canZoomOut,
   onSelectTool,
   onChangeShapeFillMode,
+  onChangeSelectionShape,
   onToggleGrid,
   onUndo,
   onRedo,
@@ -171,45 +186,79 @@ export function Toolbar({
         })}
       </div>
 
-      <div
-        className="toolbar-group"
-        role="group"
-        aria-label="Shape Fill Mode"
-        title="Choose Outline or Filled mode for Rectangle and Ellipse tools"
-      >
-        <button
-          type="button"
-          className={`toolbar-btn ${shapeFillMode === 'outline' ? 'is-active' : ''}`}
-          aria-pressed={shapeFillMode === 'outline'}
-          title={
-            isFillModeRelevant
-              ? 'Draw shape outline only'
-              : 'Outline mode (applies to Rectangle and Ellipse tools)'
-          }
-          onClick={() => onChangeShapeFillMode('outline')}
+      {activeTool === 'select' ? (
+        <div
+          className="toolbar-group"
+          role="group"
+          aria-label="Selection Shape"
+          title="Choose Rectangular or Elliptical selection mask"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-            <rect x="4" y="4" width="16" height="16" rx="1" />
-          </svg>
-          <span>Outline</span>
-        </button>
-        <button
-          type="button"
-          className={`toolbar-btn ${shapeFillMode === 'filled' ? 'is-active' : ''}`}
-          aria-pressed={shapeFillMode === 'filled'}
-          title={
-            isFillModeRelevant
-              ? 'Draw solid filled shape'
-              : 'Filled mode (applies to Rectangle and Ellipse tools)'
-          }
-          onClick={() => onChangeShapeFillMode('filled')}
+          <button
+            type="button"
+            className={`toolbar-btn ${selectionShape === 'rectangle' ? 'is-active' : ''}`}
+            aria-pressed={selectionShape === 'rectangle'}
+            title="Rectangular selection (Hold Shift for square)"
+            onClick={() => onChangeSelectionShape('rectangle')}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 2.5" aria-hidden="true">
+              <rect x="4" y="5" width="16" height="14" rx="1" />
+            </svg>
+            <span>Rect</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn ${selectionShape === 'ellipse' ? 'is-active' : ''}`}
+            aria-pressed={selectionShape === 'ellipse'}
+            title="Elliptical selection (Hold Shift for circle)"
+            onClick={() => onChangeSelectionShape('ellipse')}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 2.5" aria-hidden="true">
+              <ellipse cx="12" cy="12" rx="9" ry="7" />
+            </svg>
+            <span>Ellipse</span>
+          </button>
+        </div>
+      ) : (
+        <div
+          className="toolbar-group"
+          role="group"
+          aria-label="Shape Fill Mode"
+          title="Choose Outline or Filled mode for Rectangle and Ellipse tools"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <rect x="4" y="4" width="16" height="16" rx="2" />
-          </svg>
-          <span>Filled</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            className={`toolbar-btn ${shapeFillMode === 'outline' ? 'is-active' : ''}`}
+            aria-pressed={shapeFillMode === 'outline'}
+            title={
+              isFillModeRelevant
+                ? 'Draw shape outline only'
+                : 'Outline mode (applies to Rectangle and Ellipse tools)'
+            }
+            onClick={() => onChangeShapeFillMode('outline')}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="1" />
+            </svg>
+            <span>Outline</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn ${shapeFillMode === 'filled' ? 'is-active' : ''}`}
+            aria-pressed={shapeFillMode === 'filled'}
+            title={
+              isFillModeRelevant
+                ? 'Draw solid filled shape'
+                : 'Filled mode (applies to Rectangle and Ellipse tools)'
+            }
+            onClick={() => onChangeShapeFillMode('filled')}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="2" />
+            </svg>
+            <span>Filled</span>
+          </button>
+        </div>
+      )}
 
       <div className="toolbar-group" role="group" aria-label="History">
         <button

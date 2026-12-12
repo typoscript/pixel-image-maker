@@ -7,6 +7,7 @@
 import type {
   CanvasPreviewOverlay,
   CanvasRenderOptions,
+  CanvasSelectionOverlay,
   GridDimensions,
   GridPoint,
   LayerStack,
@@ -170,6 +171,132 @@ function drawPreviewOverlay(
   ctx.restore();
 }
 
+function drawSelectionFloatingPixels(
+  ctx: CanvasRenderingContext2D,
+  bounds: GridDimensions,
+  cellSize: number,
+  selectionOverlay: CanvasSelectionOverlay,
+  layerOpacity: number = 1,
+): void {
+  const { points, floatingPixels } = selectionOverlay;
+  if (!floatingPixels || points.length === 0 || layerOpacity <= 0) {
+    return;
+  }
+
+  const needsAlpha = layerOpacity < 0.999;
+  if (needsAlpha) {
+    ctx.save();
+    ctx.globalAlpha = layerOpacity;
+  }
+
+  let activeFill: string | null = null;
+  for (let i = 0; i < points.length; i += 1) {
+    const color = floatingPixels[i];
+    const point = points[i];
+    if (!color || !point) {
+      continue;
+    }
+    if (
+      !Number.isInteger(point.x) ||
+      !Number.isInteger(point.y) ||
+      point.x < 0 ||
+      point.y < 0 ||
+      point.x >= bounds.width ||
+      point.y >= bounds.height
+    ) {
+      continue;
+    }
+    if (activeFill !== color) {
+      ctx.fillStyle = color;
+      activeFill = color;
+    }
+    ctx.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
+  }
+
+  if (needsAlpha) {
+    ctx.restore();
+  }
+}
+
+function drawSelectionOutline(
+  ctx: CanvasRenderingContext2D,
+  bounds: GridDimensions,
+  cellSize: number,
+  selectionOverlay: CanvasSelectionOverlay,
+): void {
+  if (selectionOverlay.points.length === 0) {
+    return;
+  }
+
+  const selectedSet = new Set<string>();
+  const visiblePoints: GridPoint[] = [];
+
+  for (const point of selectionOverlay.points) {
+    if (
+      point.x < 0 ||
+      point.y < 0 ||
+      point.x >= bounds.width ||
+      point.y >= bounds.height
+    ) {
+      continue;
+    }
+    const key = `${point.x},${point.y}`;
+    if (!selectedSet.has(key)) {
+      selectedSet.add(key);
+      visiblePoints.push(point);
+    }
+  }
+
+  if (visiblePoints.length === 0) {
+    return;
+  }
+
+  const tracePerimeter = (): void => {
+    ctx.beginPath();
+    for (const point of visiblePoints) {
+      const px = point.x * cellSize;
+      const py = point.y * cellSize;
+
+      // Top edge
+      if (!selectedSet.has(`${point.x},${point.y - 1}`)) {
+        ctx.moveTo(px, py + 0.5);
+        ctx.lineTo(px + cellSize, py + 0.5);
+      }
+      // Bottom edge
+      if (!selectedSet.has(`${point.x},${point.y + 1}`)) {
+        ctx.moveTo(px, py + cellSize - 0.5);
+        ctx.lineTo(px + cellSize, py + cellSize - 0.5);
+      }
+      // Left edge
+      if (!selectedSet.has(`${point.x - 1},${point.y}`)) {
+        ctx.moveTo(px + 0.5, py);
+        ctx.lineTo(px + 0.5, py + cellSize);
+      }
+      // Right edge
+      if (!selectedSet.has(`${point.x + 1},${point.y}`)) {
+        ctx.moveTo(px + cellSize - 0.5, py);
+        ctx.lineTo(px + cellSize - 0.5, py + cellSize);
+      }
+    }
+  };
+
+  ctx.save();
+  ctx.lineWidth = 1.5;
+
+  // High-contrast dual-stroke dashed marquee border (visible on both light and dark pixels).
+  tracePerimeter();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.setLineDash([]);
+  ctx.stroke();
+
+  tracePerimeter();
+  ctx.strokeStyle = '#111827';
+  ctx.setLineDash([4, 4]);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawGridOverlay(
   ctx: CanvasRenderingContext2D,
   gridWidth: number,
@@ -269,6 +396,16 @@ export function renderLayerStackToCanvas(
 
     drawBufferPixels(ctx, bufferToDraw, cellSize, layer.opacity);
 
+    if (isActiveLayer && options.selectionOverlay?.floatingPixels) {
+      drawSelectionFloatingPixels(
+        ctx,
+        stack,
+        cellSize,
+        options.selectionOverlay,
+        layer.opacity,
+      );
+    }
+
     if (isActiveLayer && options.previewOverlay) {
       drawPreviewOverlay(
         ctx,
@@ -281,6 +418,10 @@ export function renderLayerStackToCanvas(
   }
 
   drawGridOverlay(ctx, stack.width, stack.height, cellSize, options);
+
+  if (options.selectionOverlay) {
+    drawSelectionOutline(ctx, stack, cellSize, options.selectionOverlay);
+  }
 }
 
 /**
