@@ -15,6 +15,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
   - **Eyedropper (`I`):** Sample any color directly from the canvas into the active palette.
 - **Color Palette & Custom Picker:** Curated 32-color pixel-art swatch grid, live active color indicator, native color picker, `#RRGGBB` hex input, and custom swatch saving.
 - **Undo / Redo History:** Immutable buffer snapshot stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, or `Ctrl/Cmd+Shift+Z`) with automatic memory capping.
+- **Image Import & Pixel-Art Downsampling:** Upload or drag-and-drop any external image (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`) and downsample it to `8x8`–`100x100` with `Contain` / `Cover` / `Stretch` fit modes, `Smooth` / `Nearest` filtering, transparency thresholding, and optional median-cut color quantization (`8`, `16`, or `32` colors) with live preview.
 - **Instant PNG & Optimized SVG Export:**
   - **PNG:** Export crisp raster images at `1x`, `4x`, `8x`, or `16x` scale with transparent or solid background and live preview.
   - **SVG:** Export clean vector files that omit transparent pixels and merge adjacent identical hex colors horizontally and vertically into minimal `<rect>` elements, with live preview, markup inspection, and one-click copy/download.
@@ -78,7 +79,7 @@ npm run preview
 1. Choose a preset (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`) or apply custom dimensions (`8`–`100`) in the **Grid Size** panel.
 2. Select a color from the **Color Palette** swatches, native color picker, or `#RRGGBB` input.
 3. Draw on the **Pixel Canvas** using **Pen**, **Eraser**, **Fill**, or **Eyedropper** tools (mouse, trackpad, or touch).
-4. Adjust zoom (`-`, `100%`, `+`), toggle **Grid** lines, **Undo/Redo**, or **Clear** the canvas from the top toolbar.
+4. Adjust zoom (`-`, `100%`, `+`), toggle **Grid** lines, **Undo/Redo**, **Clear**, or click **Import** to convert any existing PNG/JPG/WebP/SVG image into editable pixel art.
 5. Click **Export** to preview and download your artwork as a scaled **PNG** or optimized **SVG**.
 
 ## Architecture

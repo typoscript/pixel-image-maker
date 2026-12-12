@@ -22,6 +22,7 @@ pixel-image-maker/
 ├── src/
 │   ├── components/
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
+│   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
 │   │   ├── PalettePanel.tsx       # Color picker and swatch palette management UI
 │   │   ├── PixelCanvas.tsx        # Single-<canvas> interactive drawing viewport wrapper
 │   │   ├── SizeSelector.tsx       # Preset and custom grid dimension controls (8x8 to 100x100)
@@ -31,6 +32,7 @@ pixel-image-maker/
 │   │   ├── drawingTools.ts        # Bresenham line interpolation, stroke plotting, flood fill, eyedropper
 │   │   ├── exporters.ts           # PNG raster export and optimized contiguous-run SVG export
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack
+│   │   ├── imageImporter.ts       # Image downsampling, fit placement, alpha thresholding & median-cut quantization
 │   │   └── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, and resizing
 │   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
 │   ├── index.css                  # Base global styles
@@ -70,6 +72,9 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/exporters.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels.
   - Serializes clean SVG markup (`exportBufferToSvgString`), renders scaled PNG blobs via an offscreen canvas (`exportBufferToPngBlob`), and triggers browser file downloads (`triggerBlobDownload`).
+- **`src/engine/imageImporter.ts`**
+  - Loads external browser-supported images (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`) and downsamples them onto an offscreen HTML5 `<canvas>` to any grid size between `8x8` and `100x100`.
+  - Supports `contain`, `cover`, and `stretch` fit modes, `smooth` or `nearest` resampling, configurable alpha transparency thresholding, and optional weighted median-cut color quantization (`8`, `16`, or `32` colors).
 
 ### UI Layer (`src/components/`, `src/App.tsx`, `src/index.css`)
 React components own presentation, user input events, and view state, delegating all pixel computation to `src/engine/`.
@@ -80,6 +85,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
 - **`src/components/PalettePanel.tsx`**: Provides the active color indicator, native color picker, `#RRGGBB` hex input, curated 32-color default swatches, and custom saved swatches.
 - **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, handles pointer capture and drag strokes via `drawingTools.ts` and `canvasRenderer.ts` with a lightweight hover highlight box, and commits completed strokes atomically to history.
+- **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview before importing into the undoable canvas buffer.
 - **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG (`1x`, `4x`, `8x`, `16x` scale) and optimized SVG (with merged `<rect>` statistics, markup preview, and clipboard copy), plus transparent/solid background selection.
 
 ## Data Flow

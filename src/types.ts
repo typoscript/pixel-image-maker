@@ -125,3 +125,32 @@ export interface SvgColorRect {
   height: number;
   color: HexColor;
 }
+
+/**
+ * How a source image fits into the target pixel grid during import.
+ */
+export type ImageFitMode = 'contain' | 'cover' | 'stretch';
+
+/**
+ * Resampling filter applied when downsampling an imported image.
+ */
+export type ImageSamplingMode = 'smooth' | 'nearest';
+
+/**
+ * Maximum number of palette colors allowed during image import (`0` keeps original colors).
+ */
+export type ColorLimitOption = 0 | 8 | 16 | 32;
+
+/**
+ * Configuration options for converting an external raster/SVG image into a `PixelBuffer`.
+ */
+export interface ImageImportOptions {
+  width: number;
+  height: number;
+  fitMode: ImageFitMode;
+  samplingMode: ImageSamplingMode;
+  /** Pixels with alpha strictly below this value (`0..255`) become transparent (`null`). */
+  alphaThreshold: number;
+  /** Maximum unique colors via median-cut quantization (`0` disables quantization). */
+  maxColors: ColorLimitOption;
+}

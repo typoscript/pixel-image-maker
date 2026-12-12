@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExportModal } from './components/ExportModal';
+import { ImportModal } from './components/ImportModal';
 import { PalettePanel } from './components/PalettePanel';
 import { PixelCanvas } from './components/PixelCanvas';
 import { SizeSelector } from './components/SizeSelector';
@@ -100,6 +101,7 @@ export function App() {
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [zoomIndex, setZoomIndex] = useState<number>(DEFAULT_ZOOM_INDEX);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
+  const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
   const currentBuffer = history.present;
@@ -111,6 +113,12 @@ export function App() {
 
   const handleCommitBuffer = useCallback((nextBuffer: PixelBuffer) => {
     setHistory((prev) => pushHistorySnapshot(prev, nextBuffer));
+  }, []);
+
+  const handleImportBuffer = useCallback((importedBuffer: PixelBuffer) => {
+    setHistory((prev) => pushHistorySnapshot(prev, importedBuffer));
+    setZoomIndex(DEFAULT_ZOOM_INDEX);
+    setHoverPoint(null);
   }, []);
 
   const handleUndo = useCallback(() => {
@@ -166,7 +174,7 @@ export function App() {
   // Global keyboard shortcuts: Ctrl/Cmd+Z, Ctrl/Cmd+Y (and Ctrl/Cmd+Shift+Z), B/E/G/I.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (isExportOpen || isEditableTarget(event.target)) {
+      if (isImportOpen || isExportOpen || isEditableTarget(event.target)) {
         return;
       }
 
@@ -215,7 +223,7 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isExportOpen, handleUndo, handleRedo]);
+  }, [isImportOpen, isExportOpen, handleUndo, handleRedo]);
 
   const hoveredColor = hoverPoint
     ? getPixel(currentBuffer, hoverPoint.x, hoverPoint.y)
@@ -253,6 +261,7 @@ export function App() {
           onZoomOut={handleZoomOut}
           onZoomReset={handleZoomReset}
           onClear={handleClear}
+          onOpenImport={() => setIsImportOpen(true)}
           onOpenExport={() => setIsExportOpen(true)}
         />
       </header>
@@ -326,6 +335,13 @@ export function App() {
           </footer>
         </main>
       </div>
+
+      <ImportModal
+        isOpen={isImportOpen}
+        currentDimensions={{ width: currentBuffer.width, height: currentBuffer.height }}
+        onClose={() => setIsImportOpen(false)}
+        onImport={handleImportBuffer}
+      />
 
       <ExportModal
         isOpen={isExportOpen}
