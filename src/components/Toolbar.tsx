@@ -303,7 +303,7 @@ export function Toolbar({
         <button
           type="button"
           className="toolbar-btn"
-          title="Import Image (PNG, JPG, WebP, GIF, SVG)"
+          title="Import Image (PNG, JPG, WebP, GIF, SVG, ICO, AVIF)"
           onClick={onOpenImport}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -316,7 +316,7 @@ export function Toolbar({
         <button
           type="button"
           className="toolbar-btn is-primary"
-          title="Export as PNG or SVG"
+          title="Export as PNG, SVG, WebP, JPG, or ICO"
           onClick={onOpenExport}
         >
           Export

@@ -101,9 +101,9 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint`, with optional edge clamping for shape drags).
 - **`src/engine/exporters.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels.
-  - Serializes clean SVG markup (`exportBufferToSvgString`, accepting optional precomputed rects to avoid redundant passes) and Data URLs (`svgStringToDataUrl`), renders scaled PNG blobs via an offscreen canvas (`exportBufferToPngBlob`), and triggers browser file downloads (`triggerBlobDownload`).
+  - Serializes clean SVG markup (`exportBufferToSvgString`, accepting optional precomputed rects) and Data URLs (`svgStringToDataUrl`), renders scaled PNG / WebP / JPEG blobs via an offscreen canvas, packs standards-compliant multi-size `.ico` favicon binaries (`packPngBuffersToIcoBytes`, `exportBufferToIcoBlob`), and triggers browser file downloads (`triggerBlobDownload`, `downloadPixelBuffer`).
 - **`src/engine/imageImporter.ts`**
-  - Loads external browser-supported images (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`) and downsamples them onto an offscreen HTML5 `<canvas>` to any grid size between `8x8` and `100x100`.
+  - Loads external browser-supported images (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`, `ICO`, `AVIF`) and downsamples them onto an offscreen HTML5 `<canvas>` to any grid size between `8x8` and `100x100`.
   - Supports `contain`, `cover`, and `stretch` fit modes, `smooth` or `nearest` resampling, configurable alpha transparency thresholding, and delegates color reduction to `colorQuantizer.ts`.
 
 ### UI Layer (`src/components/`, `src/hooks/`, `src/constants/`, `src/App.tsx`, `src/index.css`)
@@ -127,7 +127,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, visibility toggles, inline renaming, opacity slider, reorder, duplicate, merge-down, and delete controls.
 - **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, destination selection (`New Layer`, `Replace Layer`, or `New Tab`), target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview.
 - **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).
-- **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG (`1x`, `4x`, `8x`, `16x` scale) and optimized SVG (computing merged `<rect>` descriptors once and reusing them for stats, markup preview, and Data URL preview), plus transparent/solid background selection.
+- **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG, WebP, JPG (`1x`–`16x` scale + quality slider), multi-size ICO (`16/32/48/64px` favicon), and optimized SVG (computing merged `<rect>` descriptors once and reusing them for stats, markup preview, and Data URL preview).
 
 ## Data Flow
 

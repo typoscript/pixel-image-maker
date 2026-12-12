@@ -152,14 +152,31 @@ export interface CanvasRenderOptions {
 /**
  * Supported export output formats.
  */
-export type ExportFormat = 'png' | 'svg';
+export type ExportFormat = 'png' | 'svg' | 'webp' | 'jpeg' | 'ico';
+
+/**
+ * Options for raster image export (`png`, `webp`, `jpeg`).
+ */
+export interface RasterExportOptions {
+  /** Integer scale multiplier applied to the exported image dimensions. */
+  scale: number;
+  /** Optional opaque background color, or `null` to preserve transparency (when supported). */
+  backgroundColor: HexColor | null;
+  /** Encoder quality (`0.1..1`) used by lossy formats (`webp`, `jpeg`). */
+  quality?: number;
+}
 
 /**
  * Options for PNG raster export.
  */
-export interface PngExportOptions {
-  /** Integer scale multiplier applied to the exported image dimensions. */
-  scale: number;
+export type PngExportOptions = RasterExportOptions;
+
+/**
+ * Options for multi-size favicon `.ico` export.
+ */
+export interface IcoExportOptions {
+  /** Square pixel dimensions embedded inside the `.ico` file (e.g., `[16, 32, 48]`). */
+  sizes: readonly number[];
   /** Optional opaque background color, or `null` to preserve transparency. */
   backgroundColor: HexColor | null;
 }
@@ -182,6 +199,8 @@ export interface ExportOptions {
   scale: number;
   backgroundColor: HexColor | null;
   filename: string;
+  quality?: number;
+  icoSizes?: readonly number[];
 }
 
 /**

@@ -258,7 +258,7 @@ export function ImportModal({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp,image/x-icon,image/vnd.microsoft.icon,image/avif,.ico,.avif"
         className="visually-hidden"
         onChange={handleFileInputChange}
       />
@@ -294,7 +294,7 @@ export function ImportModal({
               : 'Click to choose an image or drag and drop here'}
           </p>
           <p className="import-dropzone-hint">
-            Supports PNG, JPG, WebP, GIF, SVG, and BMP from any source
+            Supports PNG, JPG, WebP, GIF, SVG, BMP, ICO, and AVIF from any source
           </p>
         </div>
       ) : (

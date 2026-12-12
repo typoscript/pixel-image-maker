@@ -44,7 +44,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Import & Export',
     description:
-      'Import any PNG, JPG, WebP, GIF, or SVG image into a New Layer, Replace Layer, or New Tab with color quantization. Export flattened visible layers as crisp scaled PNG or optimized SVG.',
+      'Import PNG, JPG, WebP, GIF, SVG, BMP, ICO, or AVIF images into a New Layer, Replace Layer, or New Tab with color quantization. Export flattened visible layers as PNG, SVG, WebP, JPG, or multi-size ICO (Favicon).',
   },
 ];
 

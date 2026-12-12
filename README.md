@@ -18,9 +18,10 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 - **Multi-Canvas Tabs:** Work on multiple independent pixel artworks simultaneously via the document tab bar above the canvas, each maintaining its own dimensions, layers, zoom level, and undo/redo stack.
 - **Photoshop-Style Layers:** Stack multiple layers per canvas with live mini thumbnails, visibility toggles, opacity slider (`0%`–`100%`), inline renaming, reordering (`Up`/`Down`), duplication, merge-down, deletion, and automatic Porter-Duff compositing on PNG/SVG export.
 - **Undo / Redo History:** Per-tab immutable `LayerStack` snapshot stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, or `Ctrl/Cmd+Shift+Z`) covering strokes, shapes, layer edits, and resizes with automatic memory capping.
-- **Image Import & Pixel-Art Downsampling:** Upload or drag-and-drop any external image (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`) into a **New Layer**, **Replace Layer**, or **New Tab**, downsampled to `8x8`–`100x100` with `Contain` / `Cover` / `Stretch` fit modes, `Smooth` / `Nearest` filtering, transparency thresholding, and optional median-cut color quantization (`8`, `16`, or `32` colors).
-- **Instant PNG & Optimized SVG Export:**
-  - **PNG:** Export crisp raster images at `1x`, `4x`, `8x`, or `16x` scale with transparent or solid background and live preview.
+- **Image Import & Pixel-Art Downsampling:** Upload or drag-and-drop any external image (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`, `ICO`, `AVIF`) into a **New Layer**, **Replace Layer**, or **New Tab**, downsampled to `8x8`–`100x100` with `Contain` / `Cover` / `Stretch` fit modes, `Smooth` / `Nearest` filtering, transparency thresholding, and optional median-cut color quantization (`8`, `16`, or `32` colors).
+- **Multi-Format Export (`PNG`, `SVG`, `WebP`, `JPG`, `ICO`):**
+  - **PNG / WebP / JPG:** Export crisp scaled raster images (`1x`, `4x`, `8x`, `16x`) with transparent or solid background and adjustable compression quality (`WebP` / `JPG`).
+  - **ICO (Multi-Size Favicon):** Package `16px`, `32px`, `48px`, and `64px` frames into a standards-compliant `.ico` file directly in the browser.
   - **SVG:** Export clean vector files that omit transparent pixels and merge adjacent identical hex colors horizontally and vertically into minimal `<rect>` elements, with live preview, markup inspection, and one-click copy/download.
 - **100% Client-Side:** Runs completely in the browser with no backend required.
 
@@ -94,7 +95,7 @@ npm run preview
 2. Choose a preset (`8x8`–`100x100`) or apply custom dimensions in the right-side **Grid Size** panel, select colors in **Color Palette** (or `1`–`9` favorite slots), and manage layers in the **Layers** panel below it.
 3. Draw on the active layer using **Pen**, **Eraser**, **Fill**, **Eyedropper**, **Line**, **Rect**, or **Ellipse** tools (mouse, trackpad, or touch).
 4. Adjust zoom (`Ctrl/Cmd + +/-/0` or `Ctrl/Cmd + Wheel`), toggle **Grid** lines, **Undo/Redo**, **Clear** the active layer, or click **Import** to load any image as a new layer, replacement layer, or new canvas tab.
-5. Click **Export** to preview and download the composited visible layers as a scaled **PNG** or optimized **SVG**.
+5. Click **Export** to preview and download the composited visible layers as **PNG**, **SVG**, **WebP**, **JPG**, or multi-size **ICO (Favicon)**.
 
 ## Architecture
 

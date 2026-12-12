@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_ICO_SIZES,
   computeOptimizedSvgRects,
   downloadPixelBuffer,
+  exportBufferToIcoPreviewDataUrl,
+  exportBufferToJpegDataUrl,
   exportBufferToPngDataUrl,
   exportBufferToSvgString,
+  exportBufferToWebpDataUrl,
   svgStringToDataUrl,
 } from '../engine/exporters';
 import { countOpaquePixels } from '../engine/pixelBuffer';
@@ -17,9 +21,30 @@ export interface ExportModalProps {
   onClose: () => void;
 }
 
-const EXPORT_SCALES: readonly number[] = [1, 4, 8, 16];
+const EXPORT_FORMAT_OPTIONS: readonly { value: ExportFormat; label: string }[] = [
+  { value: 'png', label: 'PNG' },
+  { value: 'svg', label: 'SVG' },
+  { value: 'webp', label: 'WebP' },
+  { value: 'jpeg', label: 'JPG' },
+  { value: 'ico', label: 'ICO' },
+];
 
-function buildDefaultFilename(documentName: string | undefined, width: number, height: number): string {
+const EXPORT_SCALES: readonly number[] = [1, 4, 8, 16];
+const ICO_SIZE_CHOICES: readonly number[] = [16, 32, 48, 64];
+
+const FORMAT_LABELS: Record<ExportFormat, string> = {
+  png: 'PNG',
+  svg: 'SVG',
+  webp: 'WebP',
+  jpeg: 'JPG',
+  ico: 'ICO',
+};
+
+function buildDefaultFilename(
+  documentName: string | undefined,
+  width: number,
+  height: number,
+): string {
   const sanitized = (documentName ?? 'pixel-art')
     .trim()
     .toLowerCase()
@@ -30,8 +55,8 @@ function buildDefaultFilename(documentName: string | undefined, width: number, h
 }
 
 /**
- * Modal dialog for previewing and downloading crisp PNG (1x/4x/8x/16x)
- * and optimized SVG (contiguous same-color `<rect>` merging) exports.
+ * Modal dialog for previewing and downloading crisp PNG, optimized SVG,
+ * WebP, JPG, and multi-size ICO (Favicon) exports.
  */
 export function ExportModal({
   isOpen,
@@ -43,6 +68,8 @@ export function ExportModal({
 
   const [format, setFormat] = useState<ExportFormat>('png');
   const [scale, setScale] = useState<number>(8);
+  const [qualityPercent, setQualityPercent] = useState<number>(92);
+  const [icoSizes, setIcoSizes] = useState<number[]>([...DEFAULT_ICO_SIZES]);
   const [useBackground, setUseBackground] = useState<boolean>(false);
   const [backgroundColor, setBackgroundColor] = useState<HexColor>('#ffffff');
   const [filename, setFilename] = useState<string>(() =>
@@ -71,7 +98,12 @@ export function ExportModal({
 
   useEffect(() => clearCopyTimer, []);
 
-  const effectiveBackground: HexColor | null = useBackground ? backgroundColor : null;
+  const isJpeg = format === 'jpeg';
+  const isIco = format === 'ico';
+  const supportsQuality = format === 'webp' || format === 'jpeg';
+  const quality = qualityPercent / 100;
+  const effectiveBackground: HexColor | null =
+    isJpeg || useBackground ? backgroundColor : null;
 
   const opaquePixelCount = useMemo(
     () => (isOpen && format === 'svg' ? countOpaquePixels(buffer) : 0),
@@ -102,17 +134,51 @@ export function ExportModal({
     if (!isOpen) {
       return '';
     }
-    if (format === 'svg') {
-      return svgStringToDataUrl(svgMarkup);
+    switch (format) {
+      case 'svg':
+        return svgStringToDataUrl(svgMarkup);
+      case 'png':
+        return exportBufferToPngDataUrl(buffer, {
+          scale,
+          backgroundColor: effectiveBackground,
+        });
+      case 'webp':
+        return exportBufferToWebpDataUrl(buffer, {
+          scale,
+          backgroundColor: effectiveBackground,
+          quality,
+        });
+      case 'jpeg':
+        return exportBufferToJpegDataUrl(buffer, {
+          scale,
+          backgroundColor: effectiveBackground,
+          quality,
+        });
+      case 'ico': {
+        const largestIcoSize = icoSizes[icoSizes.length - 1] ?? 48;
+        return exportBufferToIcoPreviewDataUrl(
+          buffer,
+          Math.max(largestIcoSize, 64),
+          effectiveBackground,
+        );
+      }
     }
-    return exportBufferToPngDataUrl(buffer, {
-      scale,
-      backgroundColor: effectiveBackground,
-    });
-  }, [isOpen, format, buffer, scale, effectiveBackground, svgMarkup]);
+  }, [isOpen, format, buffer, scale, effectiveBackground, quality, svgMarkup, icoSizes]);
 
   const outputWidth = buffer.width * scale;
   const outputHeight = buffer.height * scale;
+
+  const handleToggleIcoSize = (size: number): void => {
+    setIcoSizes((prev) => {
+      if (prev.includes(size)) {
+        if (prev.length <= 1) {
+          return prev;
+        }
+        return prev.filter((item) => item !== size);
+      }
+      return [...prev, size].sort((a, b) => a - b);
+    });
+  };
 
   const handleDownload = async (): Promise<void> => {
     setIsExporting(true);
@@ -123,6 +189,8 @@ export function ExportModal({
         scale,
         backgroundColor: effectiveBackground,
         filename,
+        quality,
+        icoSizes,
       });
     } catch (error) {
       setErrorMessage(
@@ -153,6 +221,7 @@ export function ExportModal({
       title="Export Artwork"
       titleId="export-modal-title"
       closeLabel="Close Export Dialog"
+      wide
       onClose={onClose}
       footer={
         <>
@@ -167,7 +236,7 @@ export function ExportModal({
               void handleDownload();
             }}
           >
-            {isExporting ? 'Exporting...' : `Download ${format.toUpperCase()}`}
+            {isExporting ? 'Exporting...' : `Download ${FORMAT_LABELS[format]}`}
           </button>
         </>
       }
@@ -177,77 +246,132 @@ export function ExportModal({
           <div className="field-group">
             <span className="field-label">Format</span>
             <div className="segmented-control" role="tablist" aria-label="Export Format">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={format === 'png'}
-                className={`segmented-btn ${format === 'png' ? 'is-active' : ''}`}
-                onClick={() => setFormat('png')}
-              >
-                PNG (Raster)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={format === 'svg'}
-                className={`segmented-btn ${format === 'svg' ? 'is-active' : ''}`}
-                onClick={() => setFormat('svg')}
-              >
-                SVG (Vector)
-              </button>
-            </div>
-          </div>
-
-          <div className="field-group">
-            <span className="field-label">Scale Multiplier</span>
-            <div className="scale-grid" role="group" aria-label="Export Scale">
-              {EXPORT_SCALES.map((optionScale) => (
+              {EXPORT_FORMAT_OPTIONS.map((option) => (
                 <button
-                  key={optionScale}
+                  key={option.value}
                   type="button"
-                  className={`preset-btn ${scale === optionScale ? 'is-active' : ''}`}
-                  aria-pressed={scale === optionScale}
-                  onClick={() => setScale(optionScale)}
+                  role="tab"
+                  aria-selected={format === option.value}
+                  className={`segmented-btn ${format === option.value ? 'is-active' : ''}`}
+                  onClick={() => setFormat(option.value)}
                 >
-                  {optionScale}x
+                  {option.label}
                 </button>
               ))}
             </div>
           </div>
 
+          {isIco ? (
+            <div className="field-group">
+              <span className="field-label">Embedded ICO Sizes (Multi-Size Favicon)</span>
+              <div className="scale-grid" role="group" aria-label="ICO Sizes">
+                {ICO_SIZE_CHOICES.map((size) => {
+                  const isChecked = icoSizes.includes(size);
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      className={`preset-btn ${isChecked ? 'is-active' : ''}`}
+                      aria-pressed={isChecked}
+                      onClick={() => handleToggleIcoSize(size)}
+                    >
+                      {size}px
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="field-group">
+              <span className="field-label">Scale Multiplier</span>
+              <div className="scale-grid" role="group" aria-label="Export Scale">
+                {EXPORT_SCALES.map((optionScale) => (
+                  <button
+                    key={optionScale}
+                    type="button"
+                    className={`preset-btn ${scale === optionScale ? 'is-active' : ''}`}
+                    aria-pressed={scale === optionScale}
+                    onClick={() => setScale(optionScale)}
+                  >
+                    {optionScale}x
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {supportsQuality && (
+            <label className="field-group">
+              <div className="panel-header">
+                <span className="field-label">Compression Quality</span>
+                <span className="panel-badge">{qualityPercent}%</span>
+              </div>
+              <input
+                type="range"
+                className="range-slider"
+                min={50}
+                max={100}
+                step={2}
+                value={qualityPercent}
+                aria-label="Export Compression Quality"
+                onChange={(event) => setQualityPercent(Number(event.target.value))}
+              />
+            </label>
+          )}
+
           <div className="field-group">
             <span className="field-label">Background</span>
-            <div className="bg-toggle-row">
-              <div className="segmented-control" role="group" aria-label="Background Mode">
-                <button
-                  type="button"
-                  className={`segmented-btn ${!useBackground ? 'is-active' : ''}`}
-                  aria-pressed={!useBackground}
-                  onClick={() => setUseBackground(false)}
-                >
-                  Transparent
-                </button>
-                <button
-                  type="button"
-                  className={`segmented-btn ${useBackground ? 'is-active' : ''}`}
-                  aria-pressed={useBackground}
-                  onClick={() => setUseBackground(true)}
-                >
-                  Solid Color
-                </button>
-              </div>
-
-              {useBackground && (
+            {isJpeg ? (
+              <div className="bg-toggle-row">
                 <input
                   type="color"
                   value={backgroundColor}
-                  aria-label="Export Background Color"
+                  aria-label="JPEG Background Color"
                   onChange={(event) =>
                     setBackgroundColor(event.target.value.toLowerCase() as HexColor)
                   }
                 />
-              )}
-            </div>
+                <span className="field-label">
+                  Solid ({backgroundColor.toUpperCase()}) · JPEG has no transparency
+                </span>
+              </div>
+            ) : (
+              <div className="bg-toggle-row">
+                <div
+                  className="segmented-control"
+                  role="group"
+                  aria-label="Background Mode"
+                >
+                  <button
+                    type="button"
+                    className={`segmented-btn ${!useBackground ? 'is-active' : ''}`}
+                    aria-pressed={!useBackground}
+                    onClick={() => setUseBackground(false)}
+                  >
+                    Transparent
+                  </button>
+                  <button
+                    type="button"
+                    className={`segmented-btn ${useBackground ? 'is-active' : ''}`}
+                    aria-pressed={useBackground}
+                    onClick={() => setUseBackground(true)}
+                  >
+                    Solid Color
+                  </button>
+                </div>
+
+                {useBackground && (
+                  <input
+                    type="color"
+                    value={backgroundColor}
+                    aria-label="Export Background Color"
+                    onChange={(event) =>
+                      setBackgroundColor(event.target.value.toLowerCase() as HexColor)
+                    }
+                  />
+                )}
+              </div>
+            )}
           </div>
 
           <label className="field-group">
@@ -269,9 +393,11 @@ export function ExportModal({
               </span>
             </div>
             <div className="export-meta-row">
-              <span>Output Resolution</span>
+              <span>{isIco ? 'ICO Frames' : 'Output Resolution'}</span>
               <span className="status-mono">
-                {outputWidth}x{outputHeight} px
+                {isIco
+                  ? icoSizes.map((size) => `${size}px`).join(', ')
+                  : `${outputWidth}x${outputHeight} px`}
               </span>
             </div>
             {format === 'svg' && (
@@ -287,12 +413,16 @@ export function ExportModal({
 
         <div className="modal-preview-panel">
           <span className="field-label">
-            {format === 'png' ? 'PNG Preview' : 'Optimized SVG Preview'}
+            {format === 'svg'
+              ? 'Optimized SVG Preview'
+              : format === 'ico'
+                ? 'Favicon Square Preview'
+                : `${FORMAT_LABELS[format]} Preview`}
           </span>
           <div className="export-preview-stage">
             <img
               src={previewUrl}
-              alt={`${format.toUpperCase()} export preview`}
+              alt={`${FORMAT_LABELS[format]} export preview`}
               className="export-preview-img"
             />
           </div>

@@ -300,9 +300,16 @@ export function loadImageElementFromFile(file: File): Promise<HTMLImageElement> 
     return Promise.reject(new Error('Image loading requires a browser environment.'));
   }
 
-  if (file.type && !file.type.startsWith('image/')) {
+  const lowerName = file.name.toLowerCase();
+  const isKnownImageExtension = /\.(png|jpe?g|webp|gif|svg|bmp|ico|avif)$/.test(
+    lowerName,
+  );
+
+  if (file.type && !file.type.startsWith('image/') && !isKnownImageExtension) {
     return Promise.reject(
-      new Error('Unsupported file type. Please choose an image file (PNG, JPG, WebP, GIF, or SVG).'),
+      new Error(
+        'Unsupported file type. Please choose an image file (PNG, JPG, WebP, GIF, SVG, BMP, ICO, or AVIF).',
+      ),
     );
   }
 
