@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { isValidHexColor, normalizeHexColor } from '../engine/colorUtils';
 import type { HexColor } from '../types';
 
 export interface PalettePanelProps {
@@ -12,25 +13,6 @@ export interface PalettePanelProps {
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number, nextColor?: HexColor) => void;
   onAddSwatch?: (color: HexColor) => void;
-}
-
-const FULL_HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
-const SHORT_HEX_PATTERN = /^#[0-9a-fA-F]{3}$/;
-
-function normalizeHexInput(raw: string): HexColor | null {
-  const trimmed = raw.trim();
-  const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
-
-  if (FULL_HEX_PATTERN.test(withHash)) {
-    return withHash.toLowerCase() as HexColor;
-  }
-
-  if (SHORT_HEX_PATTERN.test(withHash)) {
-    const [, r, g, b] = withHash;
-    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase() as HexColor;
-  }
-
-  return null;
 }
 
 /**
@@ -58,7 +40,7 @@ export function PalettePanel({
   }, [activeColor]);
 
   const handleNativePickerChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const normalized = normalizeHexInput(event.target.value);
+    const normalized = normalizeHexColor(event.target.value);
     if (normalized) {
       onSelectColor(normalized);
     }
@@ -68,7 +50,7 @@ export function PalettePanel({
     slotIndex: number,
     event: ChangeEvent<HTMLInputElement>,
   ): void => {
-    const normalized = normalizeHexInput(event.target.value);
+    const normalized = normalizeHexColor(event.target.value);
     if (normalized) {
       onSaveFavorite(slotIndex, normalized);
     }
@@ -85,14 +67,14 @@ export function PalettePanel({
 
     const trimmed = nextValue.trim();
     const withHash = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
-    if (FULL_HEX_PATTERN.test(withHash)) {
+    if (isValidHexColor(withHash)) {
       onSelectColor(withHash.toLowerCase() as HexColor);
     }
   };
 
   const handleHexSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const normalized = normalizeHexInput(hexInput);
+    const normalized = normalizeHexColor(hexInput);
     if (!normalized) {
       setHexError('Enter a valid hex color such as #FF5500.');
       return;

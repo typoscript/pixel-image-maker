@@ -24,19 +24,26 @@ pixel-image-maker/
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
 │   │   ├── Modal.tsx              # Reusable accessible modal shell (Escape/backdrop dismissal)
-│   │   ├── PalettePanel.tsx       # Color picker and swatch palette management UI
+│   │   ├── PalettePanel.tsx       # Favorite color slots (1-9), color picker, and swatch palette UI
 │   │   ├── PixelCanvas.tsx        # Single-<canvas> interactive drawing viewport wrapper
 │   │   ├── SizeSelector.tsx       # Preset and custom grid dimension controls (8x8 to 100x100)
 │   │   └── Toolbar.tsx            # Tool selection, shape fill mode, zoom, history & actions
+│   ├── constants/
+│   │   └── editor.ts              # Default palettes, favorite defaults, zoom steps, and tool labels
 │   ├── engine/
 │   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> renderer and pointer-to-grid mapping
-│   │   ├── drawingTools.ts        # Bresenham line, shape rasterizers, flood fill, eyedropper
+│   │   ├── colorQuantizer.ts      # Weighted median-cut RGB palette quantization
+│   │   ├── colorUtils.ts          # Hex/RGB validation, normalization, and formatting helpers
+│   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
 │   │   ├── exporters.ts           # PNG raster export and optimized contiguous-run SVG export
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack
-│   │   ├── imageImporter.ts       # Image downsampling, fit placement, alpha thresholding & median-cut quantization
-│   │   └── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
+│   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
+│   │   ├── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
+│   │   └── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
 │   ├── hooks/
-│   │   └── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
+│   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
+│   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts with input-focus protection
+│   │   └── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
 │   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
 │   ├── index.css                  # Base global styles
 │   ├── main.tsx                   # React application entry point
@@ -63,10 +70,14 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/pixelBuffer.ts`**
   - Creates, clones, clears, validates bounds on, reads, updates, counts opaque pixels in, parses user dimension inputs for, and resizes flat row-major `PixelBuffer` instances.
   - Enforces grid dimensions within `[8, 100]`.
+- **`src/engine/colorUtils.ts`**
+  - Validates and normalizes hex color strings (`isValidHexColor`, `normalizeHexColor`) and converts RGB channels to lowercase `#rrggbb` (`rgbToHex`).
+- **`src/engine/colorQuantizer.ts`**
+  - Implements weighted median-cut color quantization (`buildMedianCutPalette`, `findNearestPaletteColor`, `buildQuantizedHexLookup`) for reducing RGB sets to compact pixel-art palettes.
+- **`src/engine/shapeTools.ts`**
+  - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) and pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
 - **`src/engine/drawingTools.ts`**
-  - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) for gap-free pointer strokes and straight lines.
-  - Implements pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
-  - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`).
+  - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`), while re-exporting shape helpers from `shapeTools.ts`.
 - **`src/engine/history.ts`**
   - Manages immutable undo/redo snapshots (`HistoryState`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
   - Exposes pure state transitions (`createHistoryState`, `pushHistorySnapshot`, `undoHistory`, `redoHistory`, `canUndo`, `canRedo`).
@@ -78,14 +89,17 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Serializes clean SVG markup (`exportBufferToSvgString`, accepting optional precomputed rects to avoid redundant passes) and Data URLs (`svgStringToDataUrl`), renders scaled PNG blobs via an offscreen canvas (`exportBufferToPngBlob`), and triggers browser file downloads (`triggerBlobDownload`).
 - **`src/engine/imageImporter.ts`**
   - Loads external browser-supported images (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`) and downsamples them onto an offscreen HTML5 `<canvas>` to any grid size between `8x8` and `100x100`.
-  - Supports `contain`, `cover`, and `stretch` fit modes, `smooth` or `nearest` resampling, configurable alpha transparency thresholding, and optional weighted median-cut color quantization (`8`, `16`, or `32` colors).
+  - Supports `contain`, `cover`, and `stretch` fit modes, `smooth` or `nearest` resampling, configurable alpha transparency thresholding, and delegates color reduction to `colorQuantizer.ts`.
 
-### UI Layer (`src/components/`, `src/hooks/`, `src/App.tsx`, `src/index.css`)
+### UI Layer (`src/components/`, `src/hooks/`, `src/constants/`, `src/App.tsx`, `src/index.css`)
 React components own presentation, user input events, and view state, delegating all pixel computation to `src/engine/`.
 
-- **`src/App.tsx`**: Orchestrates editor state (history stack, active tool, shape fill mode, active color, `localStorage`-persisted 9 favorite color slots, custom swatches, grid toggle, zoom level, hovered coordinate, import/export modal state), binds global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`, `1`-`9` & `Shift+1`-`9` favorite colors, ignoring focused inputs), and renders the dark studio layout with status bar.
+- **`src/App.tsx`**: Top-level layout and state coordinator connecting `src/engine/`, `src/hooks/`, and `src/components/`.
+- **`src/constants/editor.ts`**: Stores default palettes, favorite defaults, zoom steps, tool labels, and base pixel-scale calculation.
 - **`src/index.css`**: Defines the dark theme CSS custom properties, responsive workspace grid, toolbar/panel controls, canvas stage, and modal styling.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
+- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`, `1`-`9` & `Shift+1`-`9` favorite colors) while skipping events when modals are open or form fields are focused.
+- **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.
 - **`src/components/Modal.tsx`**: Reusable accessible modal dialog shell handling `Escape`-key dismissal, backdrop clicks, header, and footer slots.
 - **`src/components/Toolbar.tsx`**: Displays drawing and shape tool buttons (Pen, Eraser, Fill, Eyedropper, Line, Rect, Ellipse) with shortcut badges, Outline/Filled mode toggle, undo/redo controls, grid visibility toggle, zoom in/out/reset controls, clear action, import button, and export dialog button.
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
