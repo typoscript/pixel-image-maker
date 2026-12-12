@@ -26,3 +26,4 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 6. **File Hygiene:** Write files in UTF-8 without BOM. Keep configuration files clean and properly formatted.
 7. **Architecture Reference:** Refer to `docs/architecture.md` when inspecting or modifying directory structure, and update it when the layout changes.
 8. **Verification:** Run `npx tsc --noEmit` and `npm run build` after changes to verify there are no TypeScript or build errors.
+9. **Auto Commit & Push:** After completing a task and passing verification, automatically stage, commit (with a concise English commit message), and push changes to `origin/main` unless the user explicitly asks not to.

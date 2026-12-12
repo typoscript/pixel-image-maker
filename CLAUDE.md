@@ -16,3 +16,4 @@ Follow all rules, architecture boundaries, and conventions defined in `AGENTS.md
 3. **Drawing & Export:** Use Bresenham's line algorithm for pointer drags, and merge contiguous identical colors into `<rect>` elements while skipping transparent pixels on SVG export.
 4. **Architecture Reference:** Check and update `docs/architecture.md` whenever the project directory layout changes.
 5. **Verification:** Run `npx tsc --noEmit` and `npm run build` after changes to verify zero TypeScript or bundling errors.
+6. **Auto Commit & Push:** After completing a task and passing verification, automatically stage, commit (with a concise English commit message), and push changes to `origin/main` unless the user explicitly asks not to.
