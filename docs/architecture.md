@@ -1,0 +1,106 @@
+# Architecture Overview
+
+Pixel Image Maker is a zero-backend, browser-based pixel art and icon editor supporting grid sizes from `8x8` up to `100x100` with instant PNG and optimized SVG export.
+
+## Core Architectural Principles
+
+1. **Strict Separation of Concerns:** All pixel buffer operations, drawing algorithms, undo/redo history management, HTML5 `<canvas>` rendering, and PNG/SVG export logic reside in `src/engine/` as pure TypeScript modules with zero `react` or `react-dom` imports.
+2. **High-Performance Canvas Rendering:** The entire pixel grid (up to `100x100`) is rendered onto a single HTML5 `<canvas>` using crisp integer scaling (`imageSmoothingEnabled = false`), avoiding per-pixel DOM nodes.
+3. **Continuous Pointer Drawing:** Pointer drag gestures interpolate between consecutive grid coordinates using Bresenham's line algorithm so fast mouse or touch movements never leave gaps.
+4. **Optimized Vector Export:** SVG export merges contiguous runs of identical hex colors into minimal `<rect>` elements and omits transparent pixels.
+5. **Strict Type Safety:** Explicit interfaces and union types are shared via `src/types.ts` under TypeScript strict mode without `any`.
+
+## Directory Structure
+
+```text
+pixel-image-maker/
+├── .github/
+│   └── workflows/
+│       └── deploy.yml             # CI/CD workflow for GitHub Pages deployment on push to main
+├── docs/
+│   └── architecture.md            # Directory structure, boundaries, and module responsibilities
+├── src/
+│   ├── components/
+│   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
+│   │   ├── PalettePanel.tsx       # Color picker and swatch palette management UI
+│   │   ├── PixelCanvas.tsx        # Single-<canvas> interactive drawing viewport wrapper
+│   │   ├── SizeSelector.tsx       # Preset and custom grid dimension controls (8x8 to 100x100)
+│   │   └── Toolbar.tsx            # Tool selection (pencil, eraser, fill, eyedropper) & actions
+│   ├── engine/
+│   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> renderer and pointer-to-grid mapping
+│   │   ├── drawingTools.ts        # Bresenham line interpolation, stroke plotting, flood fill, eyedropper
+│   │   ├── exporters.ts           # PNG raster export and optimized contiguous-run SVG export
+│   │   ├── history.ts             # Immutable undo/redo snapshot stack
+│   │   └── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, and resizing
+│   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
+│   ├── index.css                  # Base global styles
+│   ├── main.tsx                   # React application entry point
+│   ├── types.ts                   # Shared framework-agnostic domain types and constants
+│   └── vite-env.d.ts              # Vite client ambient type declarations
+├── AGENTS.md                      # Repository engineering rules for AI agents
+├── CLAUDE.md                      # Synchronized agent rule reference
+├── index.html                     # Vite HTML entry document
+├── package.json                   # Dependencies and npm scripts
+├── README.md                      # Project overview, setup, and usage guide
+├── tsconfig.json                  # Strict TypeScript compiler configuration
+└── vite.config.ts                 # Vite bundler configuration with GitHub Pages base path
+```
+
+## Module Responsibilities
+
+### Domain Types (`src/types.ts`)
+- Defines shared framework-agnostic types (`HexColor`, `PixelColor`, `GridPoint`, `GridDimensions`, `PixelBuffer`, `DrawingTool`, `HistoryState`, `CanvasRenderOptions`, `ExportFormat`, `PngExportOptions`, `SvgExportOptions`, `ExportOptions`, `SvgColorRect`).
+- Exports grid boundary constants (`MIN_GRID_SIZE = 8`, `MAX_GRID_SIZE = 100`).
+
+### Core Graphics Engine (`src/engine/`)
+All modules under `src/engine/` must remain pure TypeScript with zero React dependencies.
+
+- **`src/engine/pixelBuffer.ts`**
+  - Creates, clones, clears, validates bounds on, reads, updates, and resizes flat row-major `PixelBuffer` instances.
+  - Enforces grid dimensions within `[8, 100]`.
+- **`src/engine/drawingTools.ts`**
+  - Implements Bresenham's line algorithm (`getBresenhamLinePoints`) for gap-free pointer strokes.
+  - Implements stroke plotting (`drawStrokeSegment`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`).
+- **`src/engine/history.ts`**
+  - Manages immutable undo/redo snapshots (`HistoryState`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
+  - Exposes pure state transitions (`createHistoryState`, `pushHistorySnapshot`, `undoHistory`, `redoHistory`, `canUndo`, `canRedo`).
+- **`src/engine/canvasRenderer.ts`**
+  - Renders the transparency checkerboard, pixel buffer cells, and optional grid overlay onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
+  - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint`).
+- **`src/engine/exporters.ts`**
+  - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels.
+  - Serializes clean SVG markup (`exportBufferToSvgString`), renders scaled PNG blobs via an offscreen canvas (`exportBufferToPngBlob`), and triggers browser file downloads (`triggerBlobDownload`).
+
+### UI Layer (`src/components/` & `src/App.tsx`)
+React components own presentation, user input events, and view state, delegating all pixel computation to `src/engine/`.
+
+- **`src/App.tsx`**: Orchestrates editor state (history, active tool, active color, grid overlay toggle, export modal visibility) and binds UI callbacks to engine functions.
+- **`src/components/Toolbar.tsx`**: Displays tool buttons (pencil, eraser, fill, eyedropper), grid visibility toggle, undo/redo triggers, clear action, and export dialog button.
+- **`src/components/SizeSelector.tsx`**: Allows switching between common icon presets and custom width/height dimensions within `8x8`–`100x100`.
+- **`src/components/PalettePanel.tsx`**: Provides color selection via swatches and hex/native color pickers.
+- **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, handles pointer down/move/up events, and invokes `canvasRenderer.ts` whenever the buffer or view options change.
+- **`src/components/ExportModal.tsx`**: Lets users choose export format (`PNG` or `SVG`), scale factor, background transparency/fill, and filename before triggering download.
+
+## Data Flow
+
+```text
+User Pointer / UI Action
+        │
+        ▼
+React Component (src/components/*)
+        │  invokes callback
+        ▼
+App Coordinator (src/App.tsx)
+        │  calls pure functions
+        ▼
+Core Engine (src/engine/*)
+  ├── drawingTools.ts / pixelBuffer.ts  ──▶  produces next PixelBuffer
+  ├── history.ts                        ──▶  updates undo/redo snapshots
+  ├── canvasRenderer.ts                 ──▶  draws crisp grid onto <canvas>
+  └── exporters.ts                      ──▶  generates PNG Blob or SVG string
+```
+
+## Build & Deployment
+
+- **Bundler:** Vite (`vite.config.ts`) configured with `base: '/pixel-image-maker/'` so asset paths resolve correctly on GitHub Pages.
+- **CI/CD:** `.github/workflows/deploy.yml` runs on pushes to `main`, executes `npx tsc --noEmit` and `npm run build`, uploads `./dist`, and deploys via `actions/deploy-pages`.

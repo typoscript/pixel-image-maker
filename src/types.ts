@@ -1,0 +1,127 @@
+/**
+ * Core domain types and interfaces shared between the graphics engine and UI layer.
+ * Keep this module framework-agnostic (zero React dependencies).
+ */
+
+/** Minimum supported canvas width and height in pixels. */
+export const MIN_GRID_SIZE = 8;
+
+/** Maximum supported canvas width and height in pixels. */
+export const MAX_GRID_SIZE = 100;
+
+/**
+ * Hex color string in `#RRGGBB` format (e.g. `#ff00aa`).
+ */
+export type HexColor = `#${string}`;
+
+/**
+ * Color value for a single pixel cell. `null` represents a transparent pixel.
+ */
+export type PixelColor = HexColor | null;
+
+/**
+ * Integer grid coordinates within a pixel buffer.
+ */
+export interface GridPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Dimensions of a pixel art grid (each axis constrained between 8 and 100).
+ */
+export interface GridDimensions {
+  width: number;
+  height: number;
+}
+
+/**
+ * Flat row-major pixel buffer storing `width * height` cells.
+ */
+export interface PixelBuffer {
+  width: number;
+  height: number;
+  pixels: PixelColor[];
+}
+
+/**
+ * Available interactive drawing tools.
+ */
+export type DrawingTool = 'pencil' | 'eraser' | 'fill' | 'eyedropper';
+
+/**
+ * Undo/redo history stack containing immutable pixel buffer snapshots.
+ */
+export interface HistoryState {
+  past: PixelBuffer[];
+  present: PixelBuffer;
+  future: PixelBuffer[];
+  maxEntries: number;
+}
+
+/**
+ * Anchor position used when resizing an existing pixel buffer.
+ */
+export type ResizeAnchor = 'top-left' | 'center';
+
+/**
+ * Options controlling how the pixel grid is drawn onto an HTML5 `<canvas>`.
+ */
+export interface CanvasRenderOptions {
+  /** Base integer pixel multiplier for each grid cell. */
+  pixelScale: number;
+  /** Optional zoom factor applied on top of `pixelScale` (defaults to `1`). */
+  zoom?: number;
+  /** Whether to draw grid lines over the canvas. */
+  showGrid: boolean;
+  /** Alternating checkerboard colors used to indicate transparency. */
+  checkerboardColors?: readonly [HexColor, HexColor];
+  /** Stroke color for optional grid overlay lines. */
+  gridLineColor?: string;
+}
+
+/**
+ * Supported export output formats.
+ */
+export type ExportFormat = 'png' | 'svg';
+
+/**
+ * Options for PNG raster export.
+ */
+export interface PngExportOptions {
+  /** Integer scale multiplier applied to the exported image dimensions. */
+  scale: number;
+  /** Optional opaque background color, or `null` to preserve transparency. */
+  backgroundColor: HexColor | null;
+}
+
+/**
+ * Options for optimized SVG vector export.
+ */
+export interface SvgExportOptions {
+  /** Integer scale multiplier applied to exported SVG pixel coordinates. */
+  scale: number;
+  /** Optional opaque background color, or `null` to keep transparent pixels omitted. */
+  backgroundColor: HexColor | null;
+}
+
+/**
+ * Unified export configuration passed from the export dialog.
+ */
+export interface ExportOptions {
+  format: ExportFormat;
+  scale: number;
+  backgroundColor: HexColor | null;
+  filename: string;
+}
+
+/**
+ * Merged rectangular run of identical color pixels used during SVG optimization.
+ */
+export interface SvgColorRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: HexColor;
+}
