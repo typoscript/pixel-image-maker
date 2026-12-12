@@ -171,7 +171,7 @@ export function App() {
     });
   }, []);
 
-  // Global keyboard shortcuts: Ctrl/Cmd+Z, Ctrl/Cmd+Y (and Ctrl/Cmd+Shift+Z), B/E/G/I.
+  // Global keyboard shortcuts: Undo/Redo, Canvas Zoom (Ctrl/Cmd + +/-/0), and Tools (B/E/G/I).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (isImportOpen || isExportOpen || isEditableTarget(event.target)) {
@@ -190,6 +190,35 @@ export function App() {
         if (key === 'y' || (key === 'z' && event.shiftKey)) {
           event.preventDefault();
           handleRedo();
+          return;
+        }
+        if (
+          event.key === '+' ||
+          event.key === '=' ||
+          event.code === 'Equal' ||
+          event.code === 'NumpadAdd'
+        ) {
+          event.preventDefault();
+          handleZoomIn();
+          return;
+        }
+        if (
+          event.key === '-' ||
+          event.key === '_' ||
+          event.code === 'Minus' ||
+          event.code === 'NumpadSubtract'
+        ) {
+          event.preventDefault();
+          handleZoomOut();
+          return;
+        }
+        if (
+          event.key === '0' ||
+          event.code === 'Digit0' ||
+          event.code === 'Numpad0'
+        ) {
+          event.preventDefault();
+          handleZoomReset();
           return;
         }
         return;
@@ -223,7 +252,15 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isImportOpen, isExportOpen, handleUndo, handleRedo]);
+  }, [
+    isImportOpen,
+    isExportOpen,
+    handleUndo,
+    handleRedo,
+    handleZoomIn,
+    handleZoomOut,
+    handleZoomReset,
+  ]);
 
   const hoveredColor = hoverPoint
     ? getPixel(currentBuffer, hoverPoint.x, hoverPoint.y)
@@ -292,6 +329,8 @@ export function App() {
             onCommitBuffer={handleCommitBuffer}
             onPickColor={handlePickColor}
             onHoverPoint={setHoverPoint}
+            onZoomIn={handleZoomIn}
+            onZoomOut={handleZoomOut}
           />
 
           <footer className="status-bar" aria-label="Editor Status">
@@ -330,7 +369,9 @@ export function App() {
             </div>
 
             <div className="status-group">
-              <span>Shortcuts: B Pen · E Eraser · G Fill · I Eyedropper · Ctrl/Cmd+Z/Y</span>
+              <span>
+                Shortcuts: B Pen · E Eraser · G Fill · I Eyedropper · Ctrl/Cmd+Z/Y · Ctrl/Cmd +/-/0 Zoom
+              </span>
             </div>
           </footer>
         </main>

@@ -79,12 +79,12 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 ### UI Layer (`src/components/`, `src/App.tsx`, `src/index.css`)
 React components own presentation, user input events, and view state, delegating all pixel computation to `src/engine/`.
 
-- **`src/App.tsx`**: Orchestrates editor state (history stack, active tool, active color, custom swatches, grid toggle, zoom level, hovered coordinate, export modal state), binds global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `B/E/G/I`), and renders the dark studio layout with status bar.
+- **`src/App.tsx`**: Orchestrates editor state (history stack, active tool, active color, custom swatches, grid toggle, zoom level, hovered coordinate, import/export modal state), binds global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I`), and renders the dark studio layout with status bar.
 - **`src/index.css`**: Defines the dark theme CSS custom properties, responsive workspace grid, toolbar/panel controls, canvas stage, and modal styling.
 - **`src/components/Toolbar.tsx`**: Displays tool buttons (Pen, Eraser, Fill, Eyedropper) with shortcut badges, undo/redo controls, grid visibility toggle, zoom in/out/reset controls, clear action, and export dialog button.
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
 - **`src/components/PalettePanel.tsx`**: Provides the active color indicator, native color picker, `#RRGGBB` hex input, curated 32-color default swatches, and custom saved swatches.
-- **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, handles pointer capture and drag strokes via `drawingTools.ts` and `canvasRenderer.ts` with a lightweight hover highlight box, and commits completed strokes atomically to history.
+- **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, handles pointer capture and drag strokes via `drawingTools.ts` and `canvasRenderer.ts` with a lightweight hover highlight box, intercepts `Ctrl/Cmd + Wheel` / trackpad pinch gestures for canvas-only zoom, and commits completed strokes atomically to history.
 - **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview before importing into the undoable canvas buffer.
 - **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG (`1x`, `4x`, `8x`, `16x` scale) and optimized SVG (with merged `<rect>` statistics, markup preview, and clipboard copy), plus transparent/solid background selection.
 

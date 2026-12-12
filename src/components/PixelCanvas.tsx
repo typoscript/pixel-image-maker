@@ -19,6 +19,8 @@ export interface PixelCanvasProps {
   onCommitBuffer: (nextBuffer: PixelBuffer) => void;
   onPickColor: (color: HexColor) => void;
   onHoverPoint?: (point: GridPoint | null) => void;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
 }
 
 /**
@@ -35,8 +37,12 @@ export function PixelCanvas({
   onCommitBuffer,
   onPickColor,
   onHoverPoint,
+  onZoomIn,
+  onZoomOut,
 }: PixelCanvasProps) {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wheelDeltaAccumulatorRef = useRef<number>(0);
   const isDrawingRef = useRef<boolean>(false);
   const isSamplingRef = useRef<boolean>(false);
   const draftBufferRef = useRef<PixelBuffer | null>(null);
@@ -70,6 +76,52 @@ export function PixelCanvas({
       isDrawingRef.current && draftBufferRef.current ? draftBufferRef.current : buffer;
     drawBufferToCanvas(activeBuffer);
   }, [buffer, drawBufferToCanvas]);
+
+  // Intercept Ctrl/Cmd + Wheel (including trackpad pinch) on the viewport for canvas-only zoom.
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || (!onZoomIn && !onZoomOut)) {
+      return;
+    }
+
+    const WHEEL_ZOOM_THRESHOLD = 24;
+
+    const handleWheel = (event: WheelEvent): void => {
+      if (!event.ctrlKey && !event.metaKey) {
+        return;
+      }
+
+      event.preventDefault();
+      if (event.deltaY === 0) {
+        return;
+      }
+
+      // Reset accumulated delta if scroll/pinch direction reverses.
+      if (
+        wheelDeltaAccumulatorRef.current !== 0 &&
+        Math.sign(wheelDeltaAccumulatorRef.current) !== Math.sign(event.deltaY)
+      ) {
+        wheelDeltaAccumulatorRef.current = 0;
+      }
+
+      wheelDeltaAccumulatorRef.current += event.deltaY;
+
+      if (Math.abs(wheelDeltaAccumulatorRef.current) >= WHEEL_ZOOM_THRESHOLD) {
+        if (wheelDeltaAccumulatorRef.current < 0) {
+          onZoomIn?.();
+        } else {
+          onZoomOut?.();
+        }
+        wheelDeltaAccumulatorRef.current = 0;
+      }
+    };
+
+    viewport.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      viewport.removeEventListener('wheel', handleWheel);
+      wheelDeltaAccumulatorRef.current = 0;
+    };
+  }, [onZoomIn, onZoomOut]);
 
   const updateHover = useCallback(
     (point: GridPoint | null) => {
@@ -241,7 +293,7 @@ export function PixelCanvas({
         : '';
 
   return (
-    <div className="canvas-viewport" aria-label="Pixel Canvas Viewport">
+    <div ref={viewportRef} className="canvas-viewport" aria-label="Pixel Canvas Viewport">
       <div
         className="canvas-frame"
         style={{

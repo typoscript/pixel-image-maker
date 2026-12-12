@@ -183,7 +183,7 @@ export function Toolbar({
           type="button"
           className="toolbar-btn"
           disabled={!canZoomOut}
-          title="Zoom Out"
+          title="Zoom Out (Ctrl/Cmd+-)"
           aria-label="Zoom Out"
           onClick={onZoomOut}
         >
@@ -192,7 +192,7 @@ export function Toolbar({
         <button
           type="button"
           className="toolbar-btn zoom-readout"
-          title="Reset Zoom to 100%"
+          title="Reset Zoom to 100% (Ctrl/Cmd+0)"
           aria-label="Reset Zoom"
           onClick={onZoomReset}
         >
@@ -202,7 +202,7 @@ export function Toolbar({
           type="button"
           className="toolbar-btn"
           disabled={!canZoomIn}
-          title="Zoom In"
+          title="Zoom In (Ctrl/Cmd++)"
           aria-label="Zoom In"
           onClick={onZoomIn}
         >

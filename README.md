@@ -31,7 +31,10 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `I` | Select **Eyedropper** tool |
 | `Ctrl+Z` / `Cmd+Z` | **Undo** |
 | `Ctrl+Y` / `Cmd+Y` / `Ctrl+Shift+Z` / `Cmd+Shift+Z` | **Redo** |
-| `Esc` | Close Export dialog |
+| `Ctrl++` / `Cmd++` (or `Ctrl/Cmd` + Wheel Up / Pinch Out) | **Zoom In** (canvas only) |
+| `Ctrl+-` / `Cmd+-` (or `Ctrl/Cmd` + Wheel Down / Pinch In) | **Zoom Out** (canvas only) |
+| `Ctrl+0` / `Cmd+0` | **Reset Zoom** to `100%` |
+| `Esc` | Close active dialog |
 
 ## Tech Stack
 
