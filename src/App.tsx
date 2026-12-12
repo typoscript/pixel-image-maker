@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { DocumentTabBar } from './components/DocumentTabBar';
 import { ExportModal } from './components/ExportModal';
+import { HelpModal } from './components/HelpModal';
 import { ImportModal } from './components/ImportModal';
 import { LayersPanel } from './components/LayersPanel';
 import { PalettePanel } from './components/PalettePanel';
@@ -90,6 +91,7 @@ export function App() {
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
   const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
+  const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
 
   const {
     favoriteColors,
@@ -146,6 +148,30 @@ export function App() {
     setActiveDocumentId(documentId);
     setHoverPoint(null);
   }, []);
+
+  const handleStepDocument = useCallback((delta: -1 | 1) => {
+    setDocuments((prev) => {
+      if (prev.length <= 1) {
+        return prev;
+      }
+      setActiveDocumentId((currentId) => {
+        const currentIndex = prev.findIndex((doc) => doc.id === currentId);
+        const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+        const nextIndex = (baseIndex + delta + prev.length) % prev.length;
+        return prev[nextIndex]?.id ?? currentId;
+      });
+      return prev;
+    });
+    setHoverPoint(null);
+  }, []);
+
+  const handlePrevDocument = useCallback(() => {
+    handleStepDocument(-1);
+  }, [handleStepDocument]);
+
+  const handleNextDocument = useCallback(() => {
+    handleStepDocument(1);
+  }, [handleStepDocument]);
 
   const handleCreateDocument = useCallback(() => {
     const number = nextDocNumberRef.current;
@@ -370,7 +396,7 @@ export function App() {
   }, []);
 
   useEditorShortcuts({
-    disabled: isImportOpen || isExportOpen,
+    disabled: isImportOpen || isExportOpen || isHelpOpen,
     onUndo: handleUndo,
     onRedo: handleRedo,
     onZoomIn: handleZoomIn,
@@ -379,6 +405,10 @@ export function App() {
     onSelectTool: setActiveTool,
     onSelectFavorite: handleSelectFavorite,
     onSaveFavorite: handleSaveFavorite,
+    onPrevDocument: handlePrevDocument,
+    onNextDocument: handleNextDocument,
+    onNewDocument: handleCreateDocument,
+    onOpenHelp: () => setIsHelpOpen(true),
   });
 
   const hoveredColor = hoverPoint
@@ -421,6 +451,7 @@ export function App() {
           onClear={handleClear}
           onOpenImport={() => setIsImportOpen(true)}
           onOpenExport={() => setIsExportOpen(true)}
+          onOpenHelp={() => setIsHelpOpen(true)}
         />
       </header>
 
@@ -503,7 +534,7 @@ export function App() {
 
             <div className="status-group">
               <span>
-                Shortcuts: B/E/G/I/L/R/C Tools · 1-9 Favorite Colors (Shift+1-9 Save)
+                [ / ] Tabs · 1-9 Colors · ? Help
               </span>
             </div>
           </footer>
@@ -553,6 +584,8 @@ export function App() {
         documentName={activeDocument.name}
         onClose={() => setIsExportOpen(false)}
       />
+
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </div>
   );
 }

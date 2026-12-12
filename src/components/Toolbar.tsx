@@ -21,6 +21,7 @@ export interface ToolbarProps {
   onClear: () => void;
   onOpenImport: () => void;
   onOpenExport: () => void;
+  onOpenHelp: () => void;
 }
 
 interface ToolDefinition {
@@ -143,6 +144,7 @@ export function Toolbar({
   onClear,
   onOpenImport,
   onOpenExport,
+  onOpenHelp,
 }: ToolbarProps) {
   const zoomPercent = Math.round(zoom * 100);
   const isFillModeRelevant = activeTool === 'rectangle' || activeTool === 'ellipse';
@@ -318,6 +320,15 @@ export function Toolbar({
           onClick={onOpenExport}
         >
           Export
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn toolbar-help-btn"
+          title="Help & Keyboard Shortcuts (?)"
+          aria-label="Help and Keyboard Shortcuts"
+          onClick={onOpenHelp}
+        >
+          ?
         </button>
       </div>
     </section>

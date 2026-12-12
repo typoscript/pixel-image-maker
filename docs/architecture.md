@@ -23,6 +23,7 @@ pixel-image-maker/
 │   ├── components/
 │   │   ├── DocumentTabBar.tsx     # Horizontal multi-canvas document tabs above the canvas
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
+│   │   ├── HelpModal.tsx          # Interactive Quick Guide and Keyboard Shortcuts reference modal
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
 │   │   ├── LayersPanel.tsx        # Photoshop-style Layers inspector panel below Color Palette
 │   │   ├── Modal.tsx              # Reusable accessible modal shell (Escape/backdrop dismissal)
@@ -103,7 +104,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/constants/editor.ts`**: Stores default palettes, favorite defaults, zoom steps, tool labels, and base pixel-scale calculation.
 - **`src/index.css`**: Defines the dark theme CSS custom properties, responsive workspace grid, toolbar/panel controls, canvas stage, and modal styling.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
-- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`, `1`-`9` & `Shift+1`-`9` favorite colors) while skipping events when modals are open or form fields are focused.
+- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
 - **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.
 - **`src/components/Modal.tsx`**: Reusable accessible modal dialog shell handling `Escape`-key dismissal, backdrop clicks, header, and footer slots.
 - **`src/components/Toolbar.tsx`**: Displays drawing and shape tool buttons (Pen, Eraser, Fill, Eyedropper, Line, Rect, Ellipse) with shortcut badges, Outline/Filled mode toggle, undo/redo controls, grid visibility toggle, zoom in/out/reset controls, clear action, import button, and export dialog button.
@@ -113,6 +114,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, visibility toggles, inline renaming, opacity slider, reorder, duplicate, merge-down, and delete controls.
 - **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, destination selection (`New Layer`, `Replace Layer`, or `New Tab`), target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview.
+- **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).
 - **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG (`1x`, `4x`, `8x`, `16x` scale) and optimized SVG (computing merged `<rect>` descriptors once and reusing them for stats, markup preview, and Data URL preview), plus transparent/solid background selection.
 
 ## Data Flow

@@ -11,6 +11,10 @@ export interface UseEditorShortcutsOptions {
   onSelectTool: (tool: DrawingTool) => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number) => void;
+  onPrevDocument: () => void;
+  onNextDocument: () => void;
+  onNewDocument: () => void;
+  onOpenHelp: () => void;
 }
 
 function isEditableElement(element: EventTarget | null): boolean {
@@ -56,8 +60,9 @@ const TOOL_SHORTCUT_MAP: Readonly<Record<string, DrawingTool>> = {
 
 /**
  * Registers global keyboard shortcuts for undo/redo, canvas-only zoom (`Ctrl/Cmd + +/-/0`),
- * favorite colors (`1`-`9` and `Shift+1`-`9`), and drawing tools (`B/E/G/I/L/R/C`),
- * automatically skipping events when modals are open or form fields are focused.
+ * favorite colors (`1`-`9` and `Shift+1`-`9`), tab navigation (`[`, `]`, `Alt+N`),
+ * drawing tools (`B/E/G/I/L/R/C`), and help (`?`), automatically skipping events
+ * when dialogs are open or form fields are focused.
  */
 export function useEditorShortcuts({
   disabled,
@@ -69,6 +74,10 @@ export function useEditorShortcuts({
   onSelectTool,
   onSelectFavorite,
   onSaveFavorite,
+  onPrevDocument,
+  onNextDocument,
+  onNewDocument,
+  onOpenHelp,
 }: UseEditorShortcutsOptions): void {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -123,6 +132,16 @@ export function useEditorShortcuts({
       }
 
       if (event.altKey) {
+        if (!event.shiftKey && (key === 'n' || event.code === 'KeyN')) {
+          event.preventDefault();
+          onNewDocument();
+        }
+        return;
+      }
+
+      if (event.key === '?' || (event.shiftKey && event.code === 'Slash')) {
+        event.preventDefault();
+        onOpenHelp();
         return;
       }
 
@@ -138,6 +157,18 @@ export function useEditorShortcuts({
       }
 
       if (event.shiftKey) {
+        return;
+      }
+
+      if (event.key === '[' || event.code === 'BracketLeft') {
+        event.preventDefault();
+        onPrevDocument();
+        return;
+      }
+
+      if (event.key === ']' || event.code === 'BracketRight') {
+        event.preventDefault();
+        onNextDocument();
         return;
       }
 
@@ -160,5 +191,9 @@ export function useEditorShortcuts({
     onSelectTool,
     onSelectFavorite,
     onSaveFavorite,
+    onPrevDocument,
+    onNextDocument,
+    onNewDocument,
+    onOpenHelp,
   ]);
 }

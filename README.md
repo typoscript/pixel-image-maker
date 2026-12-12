@@ -42,6 +42,9 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `Ctrl++` / `Cmd++` (or `Ctrl/Cmd` + Wheel Up / Pinch Out) | **Zoom In** (canvas only) |
 | `Ctrl+-` / `Cmd+-` (or `Ctrl/Cmd` + Wheel Down / Pinch In) | **Zoom Out** (canvas only) |
 | `Ctrl+0` / `Cmd+0` | **Reset Zoom** to `100%` |
+| `[` / `]` | Switch to **Previous / Next Canvas Tab** |
+| `Alt+N` | Create **New Canvas Tab** |
+| `?` | Open **Help & Keyboard Shortcuts** dialog |
 | `Esc` | Close active dialog |
 
 ## Tech Stack

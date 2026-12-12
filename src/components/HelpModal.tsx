@@ -1,0 +1,157 @@
+import { Modal } from './Modal';
+
+export interface HelpModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+interface GuideItem {
+  title: string;
+  description: string;
+}
+
+interface ShortcutEntry {
+  keys: readonly string[];
+  action: string;
+}
+
+interface ShortcutGroup {
+  heading: string;
+  entries: readonly ShortcutEntry[];
+}
+
+const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
+  {
+    title: 'Drawing & Shapes',
+    description:
+      'Drag with Pen or Eraser for gap-free pixel strokes. Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap to 45 deg, squares, or circles.',
+  },
+  {
+    title: 'Favorite Colors (1-9)',
+    description:
+      'Press 1-9 to select a slot immediately. Click the pencil icon, click an already-selected slot, or double-click any slot to pick a custom color. Shift+1-9 or right-click saves the active color.',
+  },
+  {
+    title: 'Layers Panel',
+    description:
+      'Stack multiple layers below the Color Palette. Toggle visibility, adjust opacity, reorder, duplicate, merge down, or double-click a layer name to rename it.',
+  },
+  {
+    title: 'Multi-Canvas Tabs',
+    description:
+      'Open multiple independent canvases with + New or Alt+N. Each tab keeps its own grid size, layers, zoom, and Undo/Redo stack. Double-click a tab to rename it.',
+  },
+  {
+    title: 'Import & Export',
+    description:
+      'Import any PNG, JPG, WebP, GIF, or SVG image into a New Layer, Replace Layer, or New Tab with color quantization. Export flattened visible layers as crisp scaled PNG or optimized SVG.',
+  },
+];
+
+const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
+  {
+    heading: 'Tools',
+    entries: [
+      { keys: ['B'], action: 'Pen tool' },
+      { keys: ['E'], action: 'Eraser tool' },
+      { keys: ['G'], action: 'Flood Fill tool' },
+      { keys: ['I'], action: 'Eyedropper tool' },
+      { keys: ['L'], action: 'Line tool (Shift: snap 45 deg)' },
+      { keys: ['R'], action: 'Rectangle tool (Shift: square)' },
+      { keys: ['C'], action: 'Ellipse tool (Shift: circle)' },
+    ],
+  },
+  {
+    heading: 'Favorite Colors',
+    entries: [
+      { keys: ['1', '-', '9'], action: 'Select favorite color slot' },
+      { keys: ['Shift', '+', '1-9'], action: 'Save active color to slot' },
+    ],
+  },
+  {
+    heading: 'Canvas & History',
+    entries: [
+      { keys: ['Ctrl/Cmd', '+', 'Z'], action: 'Undo' },
+      { keys: ['Ctrl/Cmd', '+', 'Y'], action: 'Redo (or Shift+Z)' },
+      { keys: ['Ctrl/Cmd', '+', '+ / -'], action: 'Zoom canvas in / out' },
+      { keys: ['Ctrl/Cmd', '+', '0'], action: 'Reset canvas zoom to 100%' },
+      { keys: ['Ctrl/Cmd', '+', 'Wheel'], action: 'Zoom canvas (or trackpad pinch)' },
+    ],
+  },
+  {
+    heading: 'Tabs & Help',
+    entries: [
+      { keys: ['['], action: 'Switch to previous canvas tab' },
+      { keys: [']'], action: 'Switch to next canvas tab' },
+      { keys: ['Alt', '+', 'N'], action: 'Create new canvas tab' },
+      { keys: ['?'], action: 'Open Help & Shortcuts' },
+      { keys: ['Esc'], action: 'Close active dialog' },
+    ],
+  },
+];
+
+/**
+ * Interactive Quick Guide and Keyboard Shortcuts reference modal.
+ */
+export function HelpModal({ isOpen, onClose }: HelpModalProps) {
+  return (
+    <Modal
+      isOpen={isOpen}
+      title="Help & Keyboard Shortcuts"
+      titleId="help-modal-title"
+      closeLabel="Close Help Dialog"
+      wide
+      onClose={onClose}
+      footer={
+        <button type="button" className="btn-primary" onClick={onClose}>
+          Got It
+        </button>
+      }
+    >
+      <div className="modal-grid">
+        <div className="help-column">
+          <h3 className="help-section-title">Quick Guide</h3>
+          <div className="help-guide-list">
+            {QUICK_GUIDE_ITEMS.map((item) => (
+              <div key={item.title} className="help-guide-item">
+                <h4 className="help-guide-title">{item.title}</h4>
+                <p className="help-guide-desc">{item.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="help-column">
+          <h3 className="help-section-title">Keyboard Shortcuts</h3>
+          <div className="shortcut-groups">
+            {SHORTCUT_GROUPS.map((group) => (
+              <div key={group.heading} className="shortcut-group">
+                <h4 className="shortcut-group-heading">{group.heading}</h4>
+                <div className="shortcut-list">
+                  {group.entries.map((entry) => (
+                    <div key={entry.action} className="shortcut-row">
+                      <span className="shortcut-action">{entry.action}</span>
+                      <span className="shortcut-keys">
+                        {entry.keys.map((token, idx) =>
+                          token === '+' || token === '-' ? (
+                            <span key={`${token}-${idx}`} className="shortcut-sep">
+                              {token}
+                            </span>
+                          ) : (
+                            <kbd key={`${token}-${idx}`} className="kbd-chip">
+                              {token}
+                            </kbd>
+                          ),
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

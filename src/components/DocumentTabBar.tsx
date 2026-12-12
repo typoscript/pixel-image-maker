@@ -131,7 +131,7 @@ export function DocumentTabBar({
         type="button"
         className="document-tab-add"
         aria-label="New Canvas Tab"
-        title="Create New Canvas Tab"
+        title="Create New Canvas Tab (Alt+N) · Switch tabs with [ and ]"
         onClick={onCreateDocument}
       >
         + New
