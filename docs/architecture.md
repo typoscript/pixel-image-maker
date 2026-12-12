@@ -50,8 +50,14 @@ pixel-image-maker/
 │   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts with input-focus protection
 │   │   ├── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
 │   │   └── useWorkspaceDocuments.ts # Atomic multi-canvas documents, layers, history & opacity commits
+│   ├── styles/
+│   │   ├── canvas.css             # Document tab bar, canvas viewport, hover outline, and status bar
+│   │   ├── layout.css             # App shell, header, toolbar, workspace grid, and sidebar shell
+│   │   ├── modals.css             # Shared modal shell, Export, Import, and Help dialog styles
+│   │   ├── panels.css             # Size Selector, Palette/Favorites, and Layers inspector panels
+│   │   └── tokens.css             # Dark theme CSS variables, base resets, and shared form primitives
 │   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
-│   ├── index.css                  # Base global styles
+│   ├── index.css                  # Root stylesheet importing modular `src/styles/*` + responsive rules
 │   ├── main.tsx                   # React application entry point
 │   ├── types.ts                   # Shared framework-agnostic domain types and constants
 │   └── vite-env.d.ts              # Vite client ambient type declarations
@@ -77,7 +83,7 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Creates, clones, clears, validates bounds on, reads, updates, counts opaque pixels in, parses user dimension inputs for, and resizes flat row-major `PixelBuffer` instances.
   - Enforces grid dimensions within `[8, 100]`.
 - **`src/engine/colorUtils.ts`**
-  - Validates and normalizes hex color strings (`isValidHexColor`, `normalizeHexColor`) and converts RGB channels to lowercase `#rrggbb` (`rgbToHex`).
+  - Validates and normalizes hex color strings (`isValidHexColor`, `normalizeHexColor`) and converts between RGB channels and `#rrggbb` (`rgbToHex`, `parseHexRgb`).
 - **`src/engine/colorQuantizer.ts`**
   - Implements weighted median-cut color quantization (`buildMedianCutPalette`, `findNearestPaletteColor`, `buildQuantizedHexLookup`) for reducing RGB sets to compact pixel-art palettes.
 - **`src/engine/shapeTools.ts`**
@@ -104,7 +110,7 @@ React components own presentation, user input events, and view state, delegating
 
 - **`src/App.tsx`**: Top-level layout and state coordinator connecting `src/engine/`, `src/hooks/`, and `src/components/`.
 - **`src/constants/editor.ts`**: Stores default palettes, favorite defaults, zoom steps, tool labels, and base pixel-scale calculation.
-- **`src/index.css`**: Defines the dark theme CSS custom properties, responsive workspace grid, toolbar/panel controls, canvas stage, and modal styling.
+- **`src/index.css` & `src/styles/*`**: Organizes dark theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), inspector panels (`panels.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
 - **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
 - **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.

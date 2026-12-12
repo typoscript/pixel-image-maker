@@ -13,7 +13,7 @@ import type {
   PixelColor,
   ResizeAnchor,
 } from '../types';
-import { rgbToHex } from './colorUtils';
+import { parseHexRgb, rgbToHex } from './colorUtils';
 import {
   arePixelBuffersEqual,
   clampGridSize,
@@ -38,13 +38,24 @@ function clampOpacity(opacity: number): number {
   return Math.max(0, Math.min(1, Math.round(opacity * 100) / 100));
 }
 
-function parseHexRgb(hex: HexColor): [number, number, number] {
-  const raw = hex.slice(1);
-  return [
-    Number.parseInt(raw.slice(0, 2), 16),
-    Number.parseInt(raw.slice(2, 4), 16),
-    Number.parseInt(raw.slice(4, 6), 16),
-  ];
+function updateLayerById(
+  stack: LayerStack,
+  layerId: string,
+  updater: (layer: Layer) => Layer,
+): LayerStack {
+  let changed = false;
+  const nextLayers = stack.layers.map((layer) => {
+    if (layer.id !== layerId) {
+      return layer;
+    }
+    const updated = updater(layer);
+    if (updated !== layer) {
+      changed = true;
+    }
+    return updated;
+  });
+
+  return changed ? { ...stack, layers: nextLayers } : stack;
 }
 
 function generateNextLayerName(layers: readonly Layer[]): string {
@@ -332,17 +343,9 @@ export function renameLayer(
   if (!trimmed) {
     return stack;
   }
-
-  let changed = false;
-  const nextLayers = stack.layers.map((layer) => {
-    if (layer.id !== layerId || layer.name === trimmed) {
-      return layer;
-    }
-    changed = true;
-    return { ...layer, name: trimmed };
-  });
-
-  return changed ? { ...stack, layers: nextLayers } : stack;
+  return updateLayerById(stack, layerId, (layer) =>
+    layer.name === trimmed ? layer : { ...layer, name: trimmed },
+  );
 }
 
 /**
@@ -353,16 +356,9 @@ export function setLayerVisibility(
   layerId: string,
   visible: boolean,
 ): LayerStack {
-  let changed = false;
-  const nextLayers = stack.layers.map((layer) => {
-    if (layer.id !== layerId || layer.visible === visible) {
-      return layer;
-    }
-    changed = true;
-    return { ...layer, visible };
-  });
-
-  return changed ? { ...stack, layers: nextLayers } : stack;
+  return updateLayerById(stack, layerId, (layer) =>
+    layer.visible === visible ? layer : { ...layer, visible },
+  );
 }
 
 /**
@@ -374,16 +370,9 @@ export function setLayerOpacity(
   opacity: number,
 ): LayerStack {
   const clamped = clampOpacity(opacity);
-  let changed = false;
-  const nextLayers = stack.layers.map((layer) => {
-    if (layer.id !== layerId || layer.opacity === clamped) {
-      return layer;
-    }
-    changed = true;
-    return { ...layer, opacity: clamped };
-  });
-
-  return changed ? { ...stack, layers: nextLayers } : stack;
+  return updateLayerById(stack, layerId, (layer) =>
+    layer.opacity === clamped ? layer : { ...layer, opacity: clamped },
+  );
 }
 
 /**

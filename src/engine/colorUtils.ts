@@ -46,3 +46,15 @@ function byteToHex(value: number): string {
 export function rgbToHex(r: number, g: number, b: number): HexColor {
   return `#${byteToHex(r)}${byteToHex(g)}${byteToHex(b)}` as HexColor;
 }
+
+/**
+ * Parses a 6-digit `#RRGGBB` `HexColor` string into integer `[r, g, b]` channel values (`0..255`).
+ */
+export function parseHexRgb(hex: HexColor): [number, number, number] {
+  const raw = hex.slice(1);
+  return [
+    Number.parseInt(raw.slice(0, 2), 16),
+    Number.parseInt(raw.slice(2, 4), 16),
+    Number.parseInt(raw.slice(4, 6), 16),
+  ];
+}
