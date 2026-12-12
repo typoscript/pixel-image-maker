@@ -2,6 +2,8 @@
 
 A zero-backend, browser-based pixel art and icon editor supporting customizable grid dimensions from `8x8` up to `100x100` with instant PNG and optimized SVG export.
 
+**Live Demo:** [https://typoscript.github.io/pixel-image-maker/](https://typoscript.github.io/pixel-image-maker/)
+
 ## Features
 
 - **Customizable Grid Sizes:** Create icons and pixel art at any resolution from `8x8` up to `100x100`.
@@ -70,7 +72,7 @@ See [docs/architecture.md](docs/architecture.md) for the complete directory layo
 
 ## Deployment (GitHub Pages)
 
-This repository is preconfigured for automated deployment to GitHub Pages:
+This repository is preconfigured for automated deployment to GitHub Pages at [https://typoscript.github.io/pixel-image-maker/](https://typoscript.github.io/pixel-image-maker/):
 
 - `vite.config.ts` sets `base: '/pixel-image-maker/'`.
 - `.github/workflows/deploy.yml` type-checks, builds, and deploys `./dist` whenever commits are pushed to the `main` branch.
