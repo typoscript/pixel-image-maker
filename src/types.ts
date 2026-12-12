@@ -55,6 +55,11 @@ export type ShapeTool = 'line' | 'rectangle' | 'ellipse';
 export type SelectionShape = 'rectangle' | 'ellipse';
 
 /**
+ * Neighbor connectivity mode used by the Auto Outline generator.
+ */
+export type OutlineConnectivity = '4-way' | '8-way';
+
+/**
  * Available interactive drawing tools.
  */
 export type DrawingTool =

@@ -1,10 +1,17 @@
 import type { ReactNode } from 'react';
-import type { DrawingTool, SelectionShape, ShapeFillMode } from '../types';
+import type {
+  DrawingTool,
+  OutlineConnectivity,
+  SelectionShape,
+  ShapeFillMode,
+} from '../types';
 
 export interface ToolbarProps {
   activeTool: DrawingTool;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  outlineConnectivity: OutlineConnectivity;
+  canApplyAutoOutline: boolean;
   showGrid: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -14,6 +21,8 @@ export interface ToolbarProps {
   onSelectTool: (tool: DrawingTool) => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
+  onApplyAutoOutline: () => void;
+  onToggleOutlineConnectivity: () => void;
   onToggleGrid: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -141,6 +150,8 @@ export function Toolbar({
   activeTool,
   shapeFillMode,
   selectionShape,
+  outlineConnectivity,
+  canApplyAutoOutline,
   showGrid,
   canUndo,
   canRedo,
@@ -150,6 +161,8 @@ export function Toolbar({
   onSelectTool,
   onChangeShapeFillMode,
   onChangeSelectionShape,
+  onApplyAutoOutline,
+  onToggleOutlineConnectivity,
   onToggleGrid,
   onUndo,
   onRedo,
@@ -337,6 +350,37 @@ export function Toolbar({
           onClick={onZoomIn}
         >
           +
+        </button>
+      </div>
+
+      <div className="toolbar-group" role="group" aria-label="Auto Outline">
+        <button
+          type="button"
+          className="toolbar-btn"
+          disabled={!canApplyAutoOutline}
+          title="Add 1px Auto Outline around opaque pixels in selection or active layer using active color (O)"
+          onClick={onApplyAutoOutline}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor" />
+          </svg>
+          <span>Auto Outline</span>
+          <kbd className="toolbar-kbd">O</kbd>
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn zoom-readout"
+          disabled={!canApplyAutoOutline}
+          title={
+            outlineConnectivity === '4-way'
+              ? 'Outline mode: 4-Way (crisp cardinal edges) - Click to switch to 8-Way'
+              : 'Outline mode: 8-Way (includes diagonal corners) - Click to switch to 4-Way'
+          }
+          aria-label={`Toggle auto outline connectivity, currently ${outlineConnectivity}`}
+          onClick={onToggleOutlineConnectivity}
+        >
+          {outlineConnectivity === '4-way' ? '4-Way' : '8-Way'}
         </button>
       </div>
 

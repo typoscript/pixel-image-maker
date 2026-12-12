@@ -15,11 +15,13 @@ import {
   computeBasePixelScale,
 } from './constants/editor';
 import { canRedo, canUndo } from './engine/history';
+import { applyAutoOutline } from './engine/outline';
 import { getPixel } from './engine/pixelBuffer';
 import {
   commitSelectionToBuffer,
   createFullCanvasSelection,
   deleteSelectionFromBuffer,
+  getTranslatedSelectionPoints,
   liftSelectionPixels,
   translateSelection,
 } from './engine/selection';
@@ -32,6 +34,7 @@ import type {
   GridPoint,
   HexColor,
   ImportDestination,
+  OutlineConnectivity,
   PixelBuffer,
   PixelSelection,
   ResizeAnchor,
@@ -43,6 +46,8 @@ export function App() {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
+  const [outlineConnectivity, setOutlineConnectivity] =
+    useState<OutlineConnectivity>('4-way');
   const [selection, setSelection] = useState<PixelSelection | null>(null);
   const [activeColor, setActiveColor] = useState<HexColor>('#6366f1');
   const [customSwatches, setCustomSwatches] = useState<HexColor[]>([]);
@@ -105,6 +110,50 @@ export function App() {
       workspace.commitActiveLayerBuffer(deleted.buffer);
     }
   }, [selection, activeLayer.visible, activeLayer.buffer, workspace]);
+
+  const handleApplyAutoOutline = useCallback(() => {
+    if (!activeLayer.visible) {
+      return;
+    }
+
+    let targetBuffer = activeLayer.buffer;
+    let maskPoints: GridPoint[] | null = null;
+    let hadFloatingSelection = false;
+
+    if (selection) {
+      maskPoints = getTranslatedSelectionPoints(selection);
+      if (selection.floatingPixels !== null) {
+        hadFloatingSelection = true;
+        targetBuffer = commitSelectionToBuffer(activeLayer.buffer, selection).buffer;
+      }
+    }
+
+    const outlined = applyAutoOutline(
+      targetBuffer,
+      activeColor,
+      outlineConnectivity,
+      maskPoints,
+    );
+
+    if (hadFloatingSelection) {
+      setSelection(null);
+    }
+
+    if (outlined.changed || hadFloatingSelection) {
+      workspace.commitActiveLayerBuffer(outlined.buffer);
+    }
+  }, [
+    activeLayer.visible,
+    activeLayer.buffer,
+    selection,
+    activeColor,
+    outlineConnectivity,
+    workspace,
+  ]);
+
+  const handleToggleOutlineConnectivity = useCallback(() => {
+    setOutlineConnectivity((prev) => (prev === '4-way' ? '8-way' : '4-way'));
+  }, []);
 
   const handleNudgeSelection = useCallback(
     (dx: number, dy: number) => {
@@ -260,6 +309,7 @@ export function App() {
     onCommitSelection: () => commitActiveSelection(selection),
     onCancelSelection: handleCancelSelection,
     onDeleteSelection: handleDeleteSelection,
+    onApplyAutoOutline: handleApplyAutoOutline,
     onSelectFavorite: handleSelectFavorite,
     onSaveFavorite: handleSaveFavorite,
     onPrevDocument: handlePrevDocument,
@@ -292,6 +342,8 @@ export function App() {
           activeTool={activeTool}
           shapeFillMode={shapeFillMode}
           selectionShape={selectionShape}
+          outlineConnectivity={outlineConnectivity}
+          canApplyAutoOutline={activeLayer.visible}
           showGrid={showGrid}
           canUndo={canUndo(activeDocument.history)}
           canRedo={canRedo(activeDocument.history)}
@@ -301,6 +353,8 @@ export function App() {
           onSelectTool={handleSelectTool}
           onChangeShapeFillMode={setShapeFillMode}
           onChangeSelectionShape={setSelectionShape}
+          onApplyAutoOutline={handleApplyAutoOutline}
+          onToggleOutlineConnectivity={handleToggleOutlineConnectivity}
           onToggleGrid={() => setShowGrid((prev) => !prev)}
           onUndo={handleUndo}
           onRedo={handleRedo}

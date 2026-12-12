@@ -15,6 +15,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
   - **Eyedropper (`I`):** Sample any color directly from the composited canvas into the active palette.
   - **Select & Move (`M`):** Select rectangular or elliptical regions (reusing `Shift` square/circle constraints) or the full layer (`Ctrl/Cmd+A`), then drag or nudge with Arrow keys (`1px`, or `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
   - **Drag-Based Shapes (`L` Line, `R` Rectangle, `C` Ellipse):** Real-time non-destructive canvas preview during drag, `Outline` / `Filled` mode toggle, atomic single-step Undo on release, and `Shift` constraint for 45° lines, perfect squares, and circles.
+  - **Auto Outline (`O`):** Automatically paints a crisp 1px outer border (`4-Way` cardinal edges or `8-Way` thick sticker corners) in the active color around opaque pixels in the current selection or the entire active layer.
 - **Color Palette & Favorite Slots (`1`–`9`):** 9 persistent favorite color slots (`localStorage`) with instant `1`–`9` selection, direct inline color pickers on every slot (click the edit icon, double-click a slot, or click an already-selected slot), plus `Shift+1`–`9` / right-click save, curated 32-color pixel-art swatch grid, `#RRGGBB` hex input, and custom swatch saving.
 - **Multi-Canvas Tabs:** Work on multiple independent pixel artworks simultaneously via the document tab bar above the canvas, each maintaining its own dimensions, layers, zoom level, and undo/redo stack.
 - **Photoshop-Style Layers:** Stack multiple layers per canvas with live mini thumbnails, visibility toggles, opacity slider (`0%`–`100%`), inline renaming, reordering (`Up`/`Down`), duplication, merge-down, deletion, and automatic Porter-Duff compositing on PNG/SVG export.
@@ -38,6 +39,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `L` | Select **Line** tool (`Shift` snaps to 45°) |
 | `R` | Select **Rectangle** tool (`Shift` locks square) |
 | `C` | Select **Ellipse** tool (`Shift` locks circle) |
+| `O` | Apply **1px Auto Outline** (`4-Way` / `8-Way`) around selection or active layer |
 | `Ctrl+A` / `Cmd+A` | **Select All** pixels on the active layer |
 | `Arrow Keys` | **Nudge** active selection `1px` (`Shift+Arrow`: `5px`) |
 | `Alt+Drag` | **Duplicate** and move active selection |

@@ -15,6 +15,7 @@ export interface UseEditorShortcutsOptions {
   onCommitSelection: () => void;
   onCancelSelection: () => void;
   onDeleteSelection: () => void;
+  onApplyAutoOutline: () => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number) => void;
   onPrevDocument: () => void;
@@ -85,6 +86,7 @@ export function useEditorShortcuts({
   onCommitSelection,
   onCancelSelection,
   onDeleteSelection,
+  onApplyAutoOutline,
   onSelectFavorite,
   onSaveFavorite,
   onPrevDocument,
@@ -228,6 +230,12 @@ export function useEditorShortcuts({
         return;
       }
 
+      if (key === 'o') {
+        event.preventDefault();
+        onApplyAutoOutline();
+        return;
+      }
+
       const nextTool = TOOL_SHORTCUT_MAP[key];
       if (nextTool) {
         event.preventDefault();
@@ -251,6 +259,7 @@ export function useEditorShortcuts({
     onCommitSelection,
     onCancelSelection,
     onDeleteSelection,
+    onApplyAutoOutline,
     onSelectFavorite,
     onSaveFavorite,
     onPrevDocument,

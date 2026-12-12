@@ -44,6 +44,7 @@ pixel-image-maker/
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
 │   │   ├── layers.ts              # Multi-layer stack management & Porter-Duff compositing
+│   │   ├── outline.ts             # Automatic 1px 4-way / 8-way outer border generator
 │   │   ├── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
 │   │   ├── selection.ts           # Rect/Ellipse marquee selection, floating pixel lift/move & delete
 │   │   └── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
@@ -90,6 +91,8 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Implements weighted median-cut color quantization (`buildMedianCutPalette`, `findNearestPaletteColor`, `buildQuantizedHexLookup`) for reducing RGB sets to compact pixel-art palettes.
 - **`src/engine/shapeTools.ts`**
   - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) and pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
+- **`src/engine/outline.ts`**
+  - Generates a 1px outer border (`applyAutoOutline`) around opaque pixels in either `4-way` (cardinal neighbors) or `8-way` (including diagonals) mode across the whole layer or scoped to an active selection mask without overwriting existing opaque pixels.
 - **`src/engine/selection.ts`**
   - Reuses `getRectanglePixels` and `getEllipsePixels` from `shapeTools.ts` to compute rectangular or elliptical selection masks (`createSelectionFromBounds`, `createFullCanvasSelection`).
   - Handles lifting pixels off the active layer (cut or `Alt+Drag` duplicate), translating selections (`translateSelection`), committing floating pixels while preserving underlying pixels through transparent holes (`commitSelectionToBuffer`), and deleting selected regions (`deleteSelectionFromBuffer`).

@@ -27,9 +27,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Drag with Pen or Eraser for gap-free pixel strokes. Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap to 45 deg, squares, or circles.',
   },
   {
-    title: 'Select & Move (M)',
+    title: 'Select, Move & Auto Outline',
     description:
-      'Choose Rect or Ellipse mask to select a region (or Ctrl/Cmd+A for the entire layer). Drag inside or press Arrow keys to nudge 1px (Shift+Arrow for 5px, Alt+Drag to duplicate). Press Enter to apply, Delete to clear, or Esc to cancel.',
+      'Use Select (M) with Rect or Ellipse mask (or Ctrl/Cmd+A) to drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate). Press Auto Outline (O) to add a 1px 4-Way or 8-Way outer border in the active color around your selection or entire layer.',
   },
   {
     title: 'Favorite Colors (1-9)',
@@ -65,6 +65,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['L'], action: 'Line tool (Shift: snap 45 deg)' },
       { keys: ['R'], action: 'Rectangle tool (Shift: square)' },
       { keys: ['C'], action: 'Ellipse tool (Shift: circle)' },
+      { keys: ['O'], action: 'Apply 1px Auto Outline (4-Way / 8-Way)' },
     ],
   },
   {
