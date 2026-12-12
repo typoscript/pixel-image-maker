@@ -4,9 +4,13 @@ import type { HexColor } from '../types';
 
 export interface PalettePanelProps {
   activeColor: HexColor;
+  favoriteColors: readonly HexColor[];
+  lastSavedFavoriteSlot?: number | null;
   swatches: readonly HexColor[];
   customSwatches?: readonly HexColor[];
   onSelectColor: (color: HexColor) => void;
+  onSelectFavorite: (slotIndex: number) => void;
+  onSaveFavorite: (slotIndex: number) => void;
   onAddSwatch?: (color: HexColor) => void;
 }
 
@@ -30,14 +34,18 @@ function normalizeHexInput(raw: string): HexColor | null {
 }
 
 /**
- * Color palette panel with active color indicator, custom hex/native color picker,
- * default pixel-art swatches, and optional saved custom swatches.
+ * Color palette panel featuring 9 keyboard-accessible favorite color slots (`1`-`9`),
+ * active color indicator, custom hex/native color picker, and pixel-art swatches.
  */
 export function PalettePanel({
   activeColor,
+  favoriteColors,
+  lastSavedFavoriteSlot = null,
   swatches,
   customSwatches = [],
   onSelectColor,
+  onSelectFavorite,
+  onSaveFavorite,
   onAddSwatch,
 }: PalettePanelProps) {
   const [hexInput, setHexInput] = useState<string>(activeColor.toUpperCase());
@@ -88,6 +96,62 @@ export function PalettePanel({
         <h2 className="panel-title">Color Palette</h2>
         <span className="panel-badge">{activeColor.toUpperCase()}</span>
       </div>
+
+      <section className="favorite-section" aria-label="Favorite Colors">
+        <div className="panel-header">
+          <span className="field-label">Favorite Colors</span>
+          <span
+            className={`favorite-hint ${lastSavedFavoriteSlot !== null ? 'is-saved' : ''}`}
+          >
+            {lastSavedFavoriteSlot !== null
+              ? `Saved to #${lastSavedFavoriteSlot + 1}`
+              : 'Keys 1-9 · Shift+1-9'}
+          </span>
+        </div>
+
+        <div className="favorite-grid" role="group" aria-label="Favorite Color Slots 1 to 9">
+          {favoriteColors.map((color, index) => {
+            const slotNumber = index + 1;
+            const isSelected = color.toLowerCase() === activeColor.toLowerCase();
+            const isJustSaved = lastSavedFavoriteSlot === index;
+
+            return (
+              <div
+                key={slotNumber}
+                className={`favorite-slot ${isSelected ? 'is-active' : ''} ${isJustSaved ? 'is-saved' : ''}`.trim()}
+              >
+                <button
+                  type="button"
+                  className="favorite-select-btn"
+                  style={{ backgroundColor: color }}
+                  aria-label={`Select favorite color ${slotNumber} (${color.toUpperCase()})`}
+                  aria-pressed={isSelected}
+                  title={`Key ${slotNumber} · Shift+${slotNumber} to save current color (${color.toUpperCase()}, right-click to overwrite)`}
+                  onClick={() => onSelectFavorite(index)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    onSaveFavorite(index);
+                  }}
+                >
+                  <span className="favorite-slot-badge">{slotNumber}</span>
+                </button>
+                <button
+                  type="button"
+                  className="favorite-save-btn"
+                  aria-label={`Save current color to favorite slot ${slotNumber}`}
+                  title={`Save current color to slot ${slotNumber} (Shift+${slotNumber})`}
+                  onClick={() => onSaveFavorite(index)}
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 5v14" />
+                    <path d="M5 12h14" />
+                  </svg>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="active-color-row">
         <div

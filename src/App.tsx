@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ExportModal } from './components/ExportModal';
 import { ImportModal } from './components/ImportModal';
 import { PalettePanel } from './components/PalettePanel';
@@ -28,6 +28,21 @@ import type {
   ResizeAnchor,
   ShapeFillMode,
 } from './types';
+
+const FAVORITE_COLORS_STORAGE_KEY = 'pixel-image-maker:favorite-colors';
+const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+const DEFAULT_FAVORITE_COLORS: readonly HexColor[] = [
+  '#000000',
+  '#ffffff',
+  '#ef4444',
+  '#f97316',
+  '#eab308',
+  '#22c55e',
+  '#3b82f6',
+  '#a855f7',
+  '#ec4899',
+];
 
 const DEFAULT_SWATCHES: readonly HexColor[] = [
   '#000000',
@@ -82,17 +97,74 @@ function computeBasePixelScale(width: number, height: number): number {
   return Math.max(4, Math.min(40, Math.floor(512 / longestSide)));
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
+function isEditableElement(element: EventTarget | null): boolean {
+  if (!(element instanceof HTMLElement)) {
     return false;
   }
-  const tagName = target.tagName.toLowerCase();
+  const tagName = element.tagName.toLowerCase();
   return (
     tagName === 'input' ||
     tagName === 'textarea' ||
     tagName === 'select' ||
-    target.isContentEditable
+    element.isContentEditable
   );
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  return (
+    isEditableElement(target) ||
+    (typeof document !== 'undefined' && isEditableElement(document.activeElement))
+  );
+}
+
+function loadFavoriteColors(): HexColor[] {
+  const fallback = [...DEFAULT_FAVORITE_COLORS];
+  if (typeof window === 'undefined') {
+    return fallback;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(FAVORITE_COLORS_STORAGE_KEY);
+    if (!raw) {
+      return fallback;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return fallback;
+    }
+
+    return DEFAULT_FAVORITE_COLORS.map((defaultColor, index) => {
+      const candidate: unknown = parsed[index];
+      if (typeof candidate === 'string' && HEX_COLOR_PATTERN.test(candidate.trim())) {
+        return candidate.trim().toLowerCase() as HexColor;
+      }
+      return defaultColor;
+    });
+  } catch {
+    return fallback;
+  }
+}
+
+function saveFavoriteColors(colors: readonly HexColor[]): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(FAVORITE_COLORS_STORAGE_KEY, JSON.stringify(colors));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+function getFavoriteSlotIndexFromEvent(event: KeyboardEvent): number | null {
+  const codeMatch = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
+  if (codeMatch?.[1]) {
+    return Number(codeMatch[1]) - 1;
+  }
+  if (/^[1-9]$/.test(event.key)) {
+    return Number(event.key) - 1;
+  }
+  return null;
 }
 
 export function App() {
@@ -102,7 +174,10 @@ export function App() {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [activeColor, setActiveColor] = useState<HexColor>('#6366f1');
+  const [favoriteColors, setFavoriteColors] = useState<HexColor[]>(loadFavoriteColors);
+  const [lastSavedFavoriteSlot, setLastSavedFavoriteSlot] = useState<number | null>(null);
   const [customSwatches, setCustomSwatches] = useState<HexColor[]>([]);
+  const savedFavoriteTimerRef = useRef<number | null>(null);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [zoomIndex, setZoomIndex] = useState<number>(DEFAULT_ZOOM_INDEX);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
@@ -165,6 +240,50 @@ export function App() {
   const handlePickColor = useCallback((color: HexColor) => {
     setActiveColor(color);
   }, []);
+
+  useEffect(() => {
+    saveFavoriteColors(favoriteColors);
+  }, [favoriteColors]);
+
+  useEffect(() => {
+    return () => {
+      if (savedFavoriteTimerRef.current !== null) {
+        window.clearTimeout(savedFavoriteTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSelectFavorite = useCallback(
+    (slotIndex: number) => {
+      const color = favoriteColors[slotIndex];
+      if (color) {
+        setActiveColor(color);
+      }
+    },
+    [favoriteColors],
+  );
+
+  const handleSaveFavorite = useCallback(
+    (slotIndex: number) => {
+      if (slotIndex < 0 || slotIndex >= DEFAULT_FAVORITE_COLORS.length) {
+        return;
+      }
+      const normalized = activeColor.toLowerCase() as HexColor;
+      setFavoriteColors((prev) =>
+        prev.map((color, index) => (index === slotIndex ? normalized : color)),
+      );
+      setLastSavedFavoriteSlot(slotIndex);
+
+      if (savedFavoriteTimerRef.current !== null) {
+        window.clearTimeout(savedFavoriteTimerRef.current);
+      }
+      savedFavoriteTimerRef.current = window.setTimeout(() => {
+        setLastSavedFavoriteSlot(null);
+        savedFavoriteTimerRef.current = null;
+      }, 1600);
+    },
+    [activeColor],
+  );
 
   const handleAddSwatch = useCallback((color: HexColor) => {
     setCustomSwatches((prev) => {
@@ -233,6 +352,21 @@ export function App() {
         return;
       }
 
+      const favoriteSlotIndex = getFavoriteSlotIndexFromEvent(event);
+      if (favoriteSlotIndex !== null) {
+        event.preventDefault();
+        if (event.shiftKey) {
+          handleSaveFavorite(favoriteSlotIndex);
+        } else {
+          handleSelectFavorite(favoriteSlotIndex);
+        }
+        return;
+      }
+
+      if (event.shiftKey) {
+        return;
+      }
+
       switch (key) {
         case 'b':
           event.preventDefault();
@@ -277,6 +411,8 @@ export function App() {
     handleZoomIn,
     handleZoomOut,
     handleZoomReset,
+    handleSelectFavorite,
+    handleSaveFavorite,
   ]);
 
   const hoveredColor = hoverPoint
@@ -330,9 +466,13 @@ export function App() {
           />
           <PalettePanel
             activeColor={activeColor}
+            favoriteColors={favoriteColors}
+            lastSavedFavoriteSlot={lastSavedFavoriteSlot}
             swatches={DEFAULT_SWATCHES}
             customSwatches={customSwatches}
             onSelectColor={setActiveColor}
+            onSelectFavorite={handleSelectFavorite}
+            onSaveFavorite={handleSaveFavorite}
             onAddSwatch={handleAddSwatch}
           />
         </div>
@@ -398,7 +538,7 @@ export function App() {
 
             <div className="status-group">
               <span>
-                Shortcuts: B Pen · E Eraser · G Fill · I Eyedropper · L Line · R Rect · C Ellipse (Shift: Square/Circle)
+                Shortcuts: B/E/G/I/L/R/C Tools · 1-9 Favorite Colors (Shift+1-9 Save)
               </span>
             </div>
           </footer>

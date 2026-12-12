@@ -418,6 +418,101 @@ button:disabled {
 }
 
 /* Palette Panel */
+.favorite-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.favorite-hint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.favorite-hint.is-saved {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.favorite-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.favorite-slot {
+  display: flex;
+  align-items: stretch;
+  height: 30px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--bg-surface);
+  transition: transform 0.1s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.favorite-slot:hover {
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.favorite-slot.is-active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 3.5px #ffffff;
+  z-index: 2;
+}
+
+.favorite-slot.is-saved {
+  border-color: var(--success);
+  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 3.5px var(--success);
+}
+
+.favorite-select-btn {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.favorite-slot-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(13, 16, 23, 0.78);
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+.favorite-save-btn {
+  width: 22px;
+  flex-shrink: 0;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.favorite-save-btn:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+
 .active-color-row {
   display: flex;
   align-items: center;
