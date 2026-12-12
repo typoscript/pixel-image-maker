@@ -7,11 +7,13 @@ export interface PalettePanelProps {
   activeColor: HexColor;
   favoriteColors: readonly HexColor[];
   lastSavedFavoriteSlot?: number | null;
+  isDefaultFavorites?: boolean;
   swatches: readonly HexColor[];
   customSwatches?: readonly HexColor[];
   onSelectColor: (color: HexColor) => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number, nextColor?: HexColor) => void;
+  onResetFavorites?: () => void;
   onAddSwatch?: (color: HexColor) => void;
 }
 
@@ -23,11 +25,13 @@ export function PalettePanel({
   activeColor,
   favoriteColors,
   lastSavedFavoriteSlot = null,
+  isDefaultFavorites = true,
   swatches,
   customSwatches = [],
   onSelectColor,
   onSelectFavorite,
   onSaveFavorite,
+  onResetFavorites,
   onAddSwatch,
 }: PalettePanelProps) {
   const favoritePickerRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -97,13 +101,25 @@ export function PalettePanel({
       <section className="favorite-section" aria-label="Favorite Colors">
         <div className="panel-header">
           <span className="field-label">Favorite Colors</span>
-          <span
-            className={`favorite-hint ${lastSavedFavoriteSlot !== null ? 'is-saved' : ''}`}
-          >
-            {lastSavedFavoriteSlot !== null
-              ? `Updated #${lastSavedFavoriteSlot + 1}`
-              : 'Keys 1-9 · Click edit'}
-          </span>
+          <div className="layers-header-actions">
+            <span
+              className={`favorite-hint ${lastSavedFavoriteSlot !== null ? 'is-saved' : ''}`}
+            >
+              {lastSavedFavoriteSlot !== null
+                ? `Updated #${lastSavedFavoriteSlot + 1}`
+                : 'Keys 1-9'}
+            </span>
+            {onResetFavorites && !isDefaultFavorites && (
+              <button
+                type="button"
+                className="link-action-btn"
+                title="Reset favorite colors to Rainbow + Black/White defaults"
+                onClick={onResetFavorites}
+              >
+                Reset
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="favorite-grid" role="group" aria-label="Favorite Color Slots 1 to 9">

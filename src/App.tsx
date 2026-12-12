@@ -38,8 +38,10 @@ export function App() {
   const {
     favoriteColors,
     lastSavedSlot: lastSavedFavoriteSlot,
+    isDefaultFavorites,
     selectFavorite: handleSelectFavorite,
     saveFavorite: handleSaveFavorite,
+    resetFavorites: handleResetFavorites,
   } = useFavoriteColors(activeColor, setActiveColor);
 
   const { activeDocument, activeStack, activeLayer, compositedBuffer } = workspace;
@@ -211,11 +213,13 @@ export function App() {
             activeColor={activeColor}
             favoriteColors={favoriteColors}
             lastSavedFavoriteSlot={lastSavedFavoriteSlot}
+            isDefaultFavorites={isDefaultFavorites}
             swatches={DEFAULT_SWATCHES}
             customSwatches={customSwatches}
             onSelectColor={setActiveColor}
             onSelectFavorite={handleSelectFavorite}
             onSaveFavorite={handleSaveFavorite}
+            onResetFavorites={handleResetFavorites}
             onAddSwatch={handleAddSwatch}
           />
           <LayersPanel

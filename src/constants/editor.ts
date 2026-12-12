@@ -7,15 +7,15 @@ import type { DrawingTool, HexColor } from '../types';
 export const FAVORITE_COLORS_STORAGE_KEY = 'pixel-image-maker:favorite-colors';
 
 export const DEFAULT_FAVORITE_COLORS: readonly HexColor[] = [
-  '#000000',
-  '#ffffff',
-  '#ef4444',
-  '#f97316',
-  '#eab308',
-  '#22c55e',
-  '#3b82f6',
-  '#a855f7',
-  '#ec4899',
+  '#ef4444', // 1: Red
+  '#f97316', // 2: Orange
+  '#eab308', // 3: Yellow
+  '#22c55e', // 4: Green
+  '#3b82f6', // 5: Blue
+  '#4f46e5', // 6: Indigo
+  '#a855f7', // 7: Purple
+  '#000000', // 8: Black
+  '#ffffff', // 9: White
 ];
 
 export const DEFAULT_SWATCHES: readonly HexColor[] = [
