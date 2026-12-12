@@ -6,14 +6,31 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 
 ## Features
 
-- **Customizable Grid Sizes:** Create icons and pixel art at any resolution from `8x8` up to `100x100`.
-- **High-Performance Canvas Rendering:** Renders the entire grid on a single HTML5 `<canvas>` with crisp integer scaling (`imageSmoothingEnabled = false`) instead of per-pixel DOM elements.
-- **Smooth Drawing Tools:** Designed for pencil, eraser, flood fill, and eyedropper workflows using Bresenham's line algorithm so fast mouse or touch drags leave no gaps.
-- **Undo / Redo History:** Immutable buffer snapshot stack for safe experimentation.
-- **Clean PNG & SVG Export:**
-  - Export scaled raster PNG images with optional transparency.
-  - Export minimal SVG files that merge contiguous runs of identical colors into compact `<rect>` elements while omitting transparent pixels.
+- **Customizable Grid Sizes (`8x8` to `100x100`):** Switch instantly between `8x8`, `16x16`, `32x32`, `64x64`, and `100x100` presets or enter custom width and height dimensions with `Top-Left` or `Center` resize anchoring while preserving existing pixels.
+- **High-Performance Canvas Rendering:** Renders the entire grid on a single HTML5 `<canvas>` with crisp integer scaling (`imageSmoothingEnabled = false`), transparency checkerboard background, optional grid lines, and smooth zoom controls (`25%` to `400%`).
+- **Complete Drawing Toolkit:**
+  - **Pen (`B`):** Continuous stroke drawing using Bresenham's line algorithm so fast mouse or touch drags leave no gaps.
+  - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation.
+  - **Flood Fill (`G`):** Iterative stack-based 4-connected fill engineered to run safely up to `100x100` without call-stack overflow.
+  - **Eyedropper (`I`):** Sample any color directly from the canvas into the active palette.
+- **Color Palette & Custom Picker:** Curated 32-color pixel-art swatch grid, live active color indicator, native color picker, `#RRGGBB` hex input, and custom swatch saving.
+- **Undo / Redo History:** Immutable buffer snapshot stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, or `Ctrl/Cmd+Shift+Z`) with automatic memory capping.
+- **Instant PNG & Optimized SVG Export:**
+  - **PNG:** Export crisp raster images at `1x`, `4x`, `8x`, or `16x` scale with transparent or solid background and live preview.
+  - **SVG:** Export clean vector files that omit transparent pixels and merge adjacent identical hex colors horizontally and vertically into minimal `<rect>` elements, with live preview, markup inspection, and one-click copy/download.
 - **100% Client-Side:** Runs completely in the browser with no backend required.
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `B` | Select **Pen** tool |
+| `E` | Select **Eraser** tool |
+| `G` | Select **Flood Fill** tool |
+| `I` | Select **Eyedropper** tool |
+| `Ctrl+Z` / `Cmd+Z` | **Undo** |
+| `Ctrl+Y` / `Cmd+Y` / `Ctrl+Shift+Z` / `Cmd+Shift+Z` | **Redo** |
+| `Esc` | Close Export dialog |
 
 ## Tech Stack
 
@@ -58,11 +75,11 @@ npm run preview
 
 ## Usage
 
-1. Choose your canvas dimensions (`8x8` through `100x100`) in the **Size Selector**.
-2. Pick a color from the **Palette Panel** and choose a drawing tool from the **Toolbar** (pencil, eraser, flood fill, or eyedropper).
-3. Draw directly on the **Pixel Canvas** using mouse or touch input.
-4. Use undo/redo or toggle the grid overlay as needed.
-5. Open the **Export** dialog to download your artwork as a crisp PNG or optimized SVG.
+1. Choose a preset (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`) or apply custom dimensions (`8`–`100`) in the **Grid Size** panel.
+2. Select a color from the **Color Palette** swatches, native color picker, or `#RRGGBB` input.
+3. Draw on the **Pixel Canvas** using **Pen**, **Eraser**, **Fill**, or **Eyedropper** tools (mouse, trackpad, or touch).
+4. Adjust zoom (`-`, `100%`, `+`), toggle **Grid** lines, **Undo/Redo**, or **Clear** the canvas from the top toolbar.
+5. Click **Export** to preview and download your artwork as a scaled **PNG** or optimized **SVG**.
 
 ## Architecture
 
