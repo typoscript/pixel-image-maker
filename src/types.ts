@@ -133,6 +133,26 @@ export interface CanvasDocument {
 }
 
 /**
+ * Edge drop zone detected while dragging a document tab over the canvas stage.
+ */
+export type SplitDropZone = 'top' | 'bottom' | 'left' | 'right';
+
+/**
+ * Split orientation for 1:1 dual-pane canvas editing.
+ */
+export type SplitDirection = 'horizontal' | 'vertical';
+
+/**
+ * Active 1:1 split view configuration pairing two canvas panes.
+ */
+export interface SplitLayout {
+  direction: SplitDirection;
+  firstDocumentId: string;
+  secondDocumentId: string;
+  activePaneIndex: 0 | 1;
+}
+
+/**
  * Anchor position used when resizing an existing pixel buffer.
  */
 export type ResizeAnchor = 'top-left' | 'center';

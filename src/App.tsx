@@ -1,19 +1,14 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { CanvasSplitStage } from './components/CanvasSplitStage';
 import { DocumentTabBar } from './components/DocumentTabBar';
 import { ExportModal } from './components/ExportModal';
 import { HelpModal } from './components/HelpModal';
 import { ImportModal } from './components/ImportModal';
 import { LayersPanel } from './components/LayersPanel';
 import { PalettePanel } from './components/PalettePanel';
-import { PixelCanvas } from './components/PixelCanvas';
 import { SizeSelector } from './components/SizeSelector';
 import { Toolbar } from './components/Toolbar';
-import {
-  DEFAULT_SWATCHES,
-  TOOL_LABELS,
-  ZOOM_STEPS,
-  computeBasePixelScale,
-} from './constants/editor';
+import { DEFAULT_SWATCHES, TOOL_LABELS, ZOOM_STEPS } from './constants/editor';
 import { canRedo, canUndo } from './engine/history';
 import { applyAutoOutline } from './engine/outline';
 import { getPixel } from './engine/pixelBuffer';
@@ -40,6 +35,8 @@ import type {
   ResizeAnchor,
   SelectionShape,
   ShapeFillMode,
+  SplitDropZone,
+  SplitLayout,
 } from './types';
 
 export function App() {
@@ -54,6 +51,8 @@ export function App() {
   const [customSwatches, setCustomSwatches] = useState<HexColor[]>([]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
+  const [splitLayout, setSplitLayout] = useState<SplitLayout | null>(null);
+  const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
@@ -76,10 +75,6 @@ export function App() {
 
   const { activeDocument, activeStack, activeLayer, compositedBuffer } = workspace;
   const zoom = ZOOM_STEPS[activeDocument.zoomIndex] ?? 1;
-  const basePixelScale = useMemo(
-    () => computeBasePixelScale(activeStack.width, activeStack.height),
-    [activeStack.width, activeStack.height],
-  );
 
   // --- Selection Lifecycle ---
 
@@ -206,24 +201,157 @@ export function App() {
       if (selection) {
         commitActiveSelection(selection);
       }
+      setSplitLayout((prev) => {
+        if (!prev) {
+          return null;
+        }
+        return prev.activePaneIndex === 0
+          ? { ...prev, firstDocumentId: documentId }
+          : { ...prev, secondDocumentId: documentId };
+      });
       workspace.selectDocument(documentId);
     },
     [selection, commitActiveSelection, workspace],
+  );
+
+  const handleCloseDocument = useCallback(
+    (documentId: string) => {
+      setSplitLayout((prev) => {
+        if (!prev) {
+          return null;
+        }
+        if (prev.firstDocumentId === documentId || prev.secondDocumentId === documentId) {
+          return null;
+        }
+        return prev;
+      });
+      workspace.closeDocument(documentId);
+    },
+    [workspace],
+  );
+
+  const handleDropTabToSplit = useCallback(
+    (droppedDocId: string, zone: SplitDropZone) => {
+      if (selection) {
+        commitActiveSelection(selection);
+      }
+      const baseDocId = activeDocument.id;
+
+      let nextLayout: SplitLayout;
+      switch (zone) {
+        case 'left':
+          nextLayout = {
+            direction: 'horizontal',
+            firstDocumentId: droppedDocId,
+            secondDocumentId: baseDocId,
+            activePaneIndex: 0,
+          };
+          break;
+        case 'right':
+          nextLayout = {
+            direction: 'horizontal',
+            firstDocumentId: baseDocId,
+            secondDocumentId: droppedDocId,
+            activePaneIndex: 1,
+          };
+          break;
+        case 'top':
+          nextLayout = {
+            direction: 'vertical',
+            firstDocumentId: droppedDocId,
+            secondDocumentId: baseDocId,
+            activePaneIndex: 0,
+          };
+          break;
+        case 'bottom':
+          nextLayout = {
+            direction: 'vertical',
+            firstDocumentId: baseDocId,
+            secondDocumentId: droppedDocId,
+            activePaneIndex: 1,
+          };
+          break;
+      }
+
+      setSplitLayout(nextLayout);
+      setDraggingTabId(null);
+      workspace.selectDocument(droppedDocId);
+    },
+    [selection, commitActiveSelection, activeDocument.id, workspace],
+  );
+
+  const handleFocusPane = useCallback(
+    (paneIndex: 0 | 1) => {
+      if (!splitLayout || splitLayout.activePaneIndex === paneIndex) {
+        return;
+      }
+      if (selection) {
+        commitActiveSelection(selection);
+      }
+      const targetDocId =
+        paneIndex === 0 ? splitLayout.firstDocumentId : splitLayout.secondDocumentId;
+      setSplitLayout((prev) => (prev ? { ...prev, activePaneIndex: paneIndex } : null));
+      workspace.selectDocument(targetDocId);
+    },
+    [splitLayout, selection, commitActiveSelection, workspace],
+  );
+
+  const handleAssignPaneDocument = useCallback(
+    (paneIndex: 0 | 1, documentId: string) => {
+      if (selection) {
+        commitActiveSelection(selection);
+      }
+      setSplitLayout((prev) => {
+        if (!prev) {
+          return null;
+        }
+        return paneIndex === 0
+          ? { ...prev, firstDocumentId: documentId, activePaneIndex: 0 }
+          : { ...prev, secondDocumentId: documentId, activePaneIndex: 1 };
+      });
+      workspace.selectDocument(documentId);
+    },
+    [selection, commitActiveSelection, workspace],
+  );
+
+  const handleCloseSplitPane = useCallback(
+    (closingPaneIndex: 0 | 1) => {
+      if (selection) {
+        commitActiveSelection(selection);
+      }
+      if (splitLayout) {
+        const remainingDocId =
+          closingPaneIndex === 0
+            ? splitLayout.secondDocumentId
+            : splitLayout.firstDocumentId;
+        workspace.selectDocument(remainingDocId);
+      }
+      setSplitLayout(null);
+    },
+    [selection, commitActiveSelection, splitLayout, workspace],
   );
 
   const handlePrevDocument = useCallback(() => {
     if (selection) {
       commitActiveSelection(selection);
     }
+    if (splitLayout) {
+      handleFocusPane(splitLayout.activePaneIndex === 0 ? 1 : 0);
+      return;
+    }
     workspace.prevDocument();
-  }, [selection, commitActiveSelection, workspace]);
+  }, [selection, commitActiveSelection, splitLayout, handleFocusPane, workspace]);
 
   const handleNextDocument = useCallback(() => {
     if (selection) {
       commitActiveSelection(selection);
     }
+    if (splitLayout) {
+      handleFocusPane(splitLayout.activePaneIndex === 0 ? 1 : 0);
+      return;
+    }
     workspace.nextDocument();
-  }, [selection, commitActiveSelection, workspace]);
+  }, [selection, commitActiveSelection, splitLayout, handleFocusPane, workspace]);
 
   const handleCreateDocument = useCallback(() => {
     if (selection) {
@@ -378,29 +506,36 @@ export function App() {
             activeDocumentId={activeDocument.id}
             onSelectDocument={handleSelectDocument}
             onCreateDocument={handleCreateDocument}
-            onCloseDocument={workspace.closeDocument}
+            onCloseDocument={handleCloseDocument}
             onRenameDocument={workspace.renameDocument}
             onReorderDocuments={workspace.reorderDocuments}
+            onTabDragStart={setDraggingTabId}
+            onTabDragEnd={() => setDraggingTabId(null)}
           />
 
-          <PixelCanvas
-            layerStack={activeStack}
-            compositedBuffer={compositedBuffer}
+          <CanvasSplitStage
+            documents={workspace.documents}
+            activeDocument={activeDocument}
+            activeCompositedBuffer={compositedBuffer}
+            splitLayout={splitLayout}
+            draggingTabId={draggingTabId}
             activeTool={activeTool}
             shapeFillMode={shapeFillMode}
             selectionShape={selectionShape}
             selection={selection}
             activeColor={activeColor}
             showGrid={showGrid}
-            pixelScale={basePixelScale}
-            zoom={zoom}
-            onCommitActiveLayerBuffer={workspace.commitActiveLayerBuffer}
+            onFocusPane={handleFocusPane}
+            onAssignPaneDocument={handleAssignPaneDocument}
+            onCloseSplitPane={handleCloseSplitPane}
+            onDropTabToSplit={handleDropTabToSplit}
+            onCommitLayerBuffer={workspace.commitLayerBufferForDocument}
             onChangeSelection={setSelection}
             onCommitSelection={commitActiveSelection}
             onPickColor={setActiveColor}
             onHoverPoint={setHoverPoint}
-            onZoomIn={workspace.zoomIn}
-            onZoomOut={workspace.zoomOut}
+            onZoomDocumentIn={workspace.zoomDocumentIn}
+            onZoomDocumentOut={workspace.zoomDocumentOut}
           />
 
           <footer className="status-bar" aria-label="Editor Status">

@@ -3,6 +3,8 @@ import type { DragEvent } from 'react';
 import type { CanvasDocument } from '../types';
 import { InlineEditableText } from './InlineEditableText';
 
+export const TAB_DRAG_MIME = 'application/x-pixel-image-maker-tab';
+
 export interface DocumentTabBarProps {
   documents: readonly CanvasDocument[];
   activeDocumentId: string;
@@ -15,6 +17,8 @@ export interface DocumentTabBarProps {
     targetDocumentId: string,
     position: 'before' | 'after',
   ) => void;
+  onTabDragStart?: (documentId: string) => void;
+  onTabDragEnd?: () => void;
 }
 
 interface DropIndicator {
@@ -35,27 +39,24 @@ export function DocumentTabBar({
   onCloseDocument,
   onRenameDocument,
   onReorderDocuments,
+  onTabDragStart,
+  onTabDragEnd,
 }: DocumentTabBarProps) {
   const [draggedDocId, setDraggedDocId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null);
 
   const canCloseTabs = documents.length > 1;
-  const canReorder = documents.length > 1;
 
   const clearDragState = (): void => {
     setDraggedDocId(null);
     setDropIndicator(null);
+    onTabDragEnd?.();
   };
 
   const handleDragStart = (
     event: DragEvent<HTMLDivElement>,
     docId: string,
   ): void => {
-    if (!canReorder) {
-      event.preventDefault();
-      return;
-    }
-
     if (
       event.target instanceof HTMLElement &&
       event.target.closest('input, button')
@@ -65,8 +66,10 @@ export function DocumentTabBar({
     }
 
     event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(TAB_DRAG_MIME, docId);
     event.dataTransfer.setData('text/plain', docId);
     setDraggedDocId(docId);
+    onTabDragStart?.(docId);
   };
 
   const handleDragOver = (
@@ -145,9 +148,9 @@ export function DocumentTabBar({
               role="tab"
               aria-selected={isActive}
               tabIndex={isActive ? 0 : -1}
-              draggable={canReorder}
+              draggable
               className={tabClassName}
-              title={`${doc.name} (${width}x${height}, ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'}) - Double-click to rename · Drag to reorder`}
+              title={`${doc.name} (${width}x${height}, ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'}) - Double-click to rename · Drag to reorder or drop on canvas edge to split`}
               onClick={() => onSelectDocument(doc.id)}
               onDragStart={(event) => handleDragStart(event, doc.id)}
               onDragOver={(event) => handleDragOver(event, doc.id)}

@@ -42,9 +42,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Stack multiple layers below the Color Palette. Toggle visibility, adjust opacity, reorder, duplicate, merge down, or double-click a layer name to rename it.',
   },
   {
-    title: 'Multi-Canvas Tabs',
+    title: 'Multi-Canvas Tabs & Split View',
     description:
-      'Open multiple independent canvases with + New or Alt+N. Each tab keeps its own grid size, layers, zoom, and Undo/Redo stack. Drag tabs to reorder, switch with [ / ], or double-click a tab to rename it.',
+      'Open multiple independent canvases with + New or Alt+N. Drag tabs horizontally to reorder, or drag any tab onto the top, bottom, left, or right edge of the canvas for a 1:1 split view. Switch tabs/panes with [ / ] or double-click a tab to rename.',
   },
   {
     title: 'Import & Export',

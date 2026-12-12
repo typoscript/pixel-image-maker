@@ -21,6 +21,7 @@ pixel-image-maker/
 │   └── architecture.md            # Directory structure, boundaries, and module responsibilities
 ├── src/
 │   ├── components/
+│   │   ├── CanvasSplitStage.tsx   # Single/1:1 split canvas stage with 4-way drag-to-split preview
 │   │   ├── DocumentTabBar.tsx     # Horizontal multi-canvas document tabs above the canvas
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
 │   │   ├── HelpModal.tsx          # Interactive Quick Guide and Keyboard Shortcuts reference modal
@@ -130,7 +131,8 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
 - **`src/components/PalettePanel.tsx`**: Provides 9 numbered favorite color slots (`1`-`9`) with active highlight, click-to-select, right-click/`+`/Shift+key overwrite, active color indicator, native color picker, `#RRGGBB` hex input, curated 32-color default swatches, and custom saved swatches.
 - **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, manages pointer interactions via a discriminated-union `InteractionSession` state machine (`idle` / `sample` / `stroke` / `shape`) with live non-destructive shape previews, and commits completed strokes and shapes atomically to history.
-- **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, close controls, and `+ New` canvas creation.
+- **`src/components/CanvasSplitStage.tsx`**: Wraps `PixelCanvas` to provide both single view and Windows 11-style drag-to-split 1:1 dual-pane editing (top/bottom/left/right translucent drop preview, per-pane document selector, and independent zoom/drawing).
+- **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, visibility toggles, inline renaming, opacity slider, reorder, duplicate, merge-down, and delete controls.
 - **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, destination selection (`New Layer`, `Replace Layer`, or `New Tab`), target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview.
 - **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).

@@ -88,6 +88,7 @@ export interface UseWorkspaceDocumentsResult {
     position: 'before' | 'after',
   ) => void;
   commitActiveLayerBuffer: (nextBuffer: PixelBuffer) => void;
+  commitLayerBufferForDocument: (documentId: string, nextBuffer: PixelBuffer) => void;
   importBuffer: (
     importedBuffer: PixelBuffer,
     destination: ImportDestination,
@@ -100,6 +101,8 @@ export interface UseWorkspaceDocumentsResult {
   zoomIn: () => void;
   zoomOut: () => void;
   zoomReset: () => void;
+  zoomDocumentIn: (documentId: string) => void;
+  zoomDocumentOut: (documentId: string) => void;
   selectActiveLayer: (layerId: string) => void;
   addNewLayer: () => void;
   duplicateLayerById: (layerId: string) => void;
@@ -324,6 +327,26 @@ export function useWorkspaceDocuments(
     [pushActiveStackChange],
   );
 
+  const commitLayerBufferForDocument = useCallback(
+    (documentId: string, nextBuffer: PixelBuffer) => {
+      opacityBaseRef.current = null;
+      setWorkspace((prev) => ({
+        ...prev,
+        documents: prev.documents.map((doc) => {
+          if (doc.id !== documentId) {
+            return doc;
+          }
+          const nextStack = updateActiveLayerBuffer(doc.history.present, nextBuffer);
+          return {
+            ...doc,
+            history: pushLayerHistorySnapshot(doc.history, nextStack),
+          };
+        }),
+      }));
+    },
+    [],
+  );
+
   const importBuffer = useCallback(
     (
       importedBuffer: PixelBuffer,
@@ -425,6 +448,28 @@ export function useWorkspaceDocuments(
       zoomIndex: DEFAULT_ZOOM_INDEX,
     }));
   }, [updateActiveDocument]);
+
+  const zoomDocumentIn = useCallback((documentId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      documents: prev.documents.map((doc) =>
+        doc.id === documentId
+          ? { ...doc, zoomIndex: Math.min(ZOOM_STEPS.length - 1, doc.zoomIndex + 1) }
+          : doc,
+      ),
+    }));
+  }, []);
+
+  const zoomDocumentOut = useCallback((documentId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      documents: prev.documents.map((doc) =>
+        doc.id === documentId
+          ? { ...doc, zoomIndex: Math.max(0, doc.zoomIndex - 1) }
+          : doc,
+      ),
+    }));
+  }, []);
 
   // --- Layer Operations ---
 
@@ -587,6 +632,7 @@ export function useWorkspaceDocuments(
     renameDocument,
     reorderDocuments,
     commitActiveLayerBuffer,
+    commitLayerBufferForDocument,
     importBuffer,
     undo,
     redo,
@@ -595,6 +641,8 @@ export function useWorkspaceDocuments(
     zoomIn,
     zoomOut,
     zoomReset,
+    zoomDocumentIn,
+    zoomDocumentOut,
     selectActiveLayer,
     addNewLayer,
     duplicateLayerById,
