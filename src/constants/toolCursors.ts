@@ -137,6 +137,17 @@ const SELECT_CURSORS: Record<SelectionShape, string> = {
     9,
     9,
   ),
+  wand: makeSvgCursor(
+    `
+      <path d="M5 5l14 14" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M5 5l14 14" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M5 5l3 3" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+      <path d="M5 1v2.2M5 6.8V9M1 5h2.2M6.8 5H9" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M5 1v2.2M5 6.8V9M1 5h2.2M6.8 5H9" stroke="#6366f1" stroke-width="1.2" stroke-linecap="round"/>
+    `,
+    5,
+    5,
+  ),
 };
 
 /**

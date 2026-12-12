@@ -424,7 +424,11 @@ export function App() {
                 <span className="status-item">
                   Mask:{' '}
                   <span className="status-mono">
-                    {selectionShape === 'rectangle' ? 'Rect' : 'Ellipse'}
+                    {selectionShape === 'rectangle'
+                      ? 'Rect'
+                      : selectionShape === 'ellipse'
+                        ? 'Ellipse'
+                        : 'Wand'}
                   </span>
                 </span>
               )}

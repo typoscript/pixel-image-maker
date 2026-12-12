@@ -236,6 +236,24 @@ export function Toolbar({
             </svg>
             <span>Ellipse</span>
           </button>
+          <button
+            type="button"
+            className={`toolbar-btn ${selectionShape === 'wand' ? 'is-active' : ''}`}
+            aria-pressed={selectionShape === 'wand'}
+            title="Magic Wand selection - Click a color region (Shift+Click selects entire connected shape)"
+            onClick={() => onChangeSelectionShape('wand')}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m15 4-1 1" />
+              <path d="m19 8 1-1" />
+              <path d="M5 19 15 9" />
+              <path d="M12 2v2" />
+              <path d="M22 12h-2" />
+              <path d="m18 14 2 2" />
+              <path d="m10 6-2-2" />
+            </svg>
+            <span>Wand</span>
+          </button>
         </div>
       ) : (
         <div

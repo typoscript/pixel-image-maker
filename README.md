@@ -13,7 +13,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
   - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation.
   - **Flood Fill (`G`):** Iterative stack-based 4-connected fill engineered to run safely up to `100x100` without call-stack overflow.
   - **Eyedropper (`I`):** Sample any color directly from the composited canvas into the active palette.
-  - **Select & Move (`M`):** Select rectangular or elliptical regions (reusing `Shift` square/circle constraints) or the full layer (`Ctrl/Cmd+A`), then drag or nudge with Arrow keys (`1px`, or `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
+  - **Select & Move (`M`):** Select regions using `Rect`, `Ellipse` (`Shift` locks square/circle), `Wand` (click a contiguous color region or `Shift+Click` an entire connected multi-color shape), or `Ctrl/Cmd+A` (full layer), then drag or nudge with Arrow keys (`1px`, `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
   - **Drag-Based Shapes (`L` Line, `R` Rectangle, `C` Ellipse):** Real-time non-destructive canvas preview during drag, `Outline` / `Filled` mode toggle, atomic single-step Undo on release, and `Shift` constraint for 45° lines, perfect squares, and circles.
   - **Auto Outline (`O`):** Automatically paints a crisp 1px outer border (`4-Way` cardinal edges or `8-Way` thick sticker corners) around opaque pixels in the current selection or entire active layer using its own dedicated outline color picker (defaults to `#000000`) without changing your brush color.
 - **Color Palette & Favorite Slots (`1`–`9`):** 9 persistent favorite color slots (`localStorage`) with instant `1`–`9` selection, direct inline color pickers on every slot (click the edit icon, double-click a slot, or click an already-selected slot), plus `Shift+1`–`9` / right-click save, curated 32-color pixel-art swatch grid, `#RRGGBB` hex input, and custom swatch saving.
@@ -35,7 +35,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `E` | Select **Eraser** tool |
 | `G` | Select **Flood Fill** tool |
 | `I` | Select **Eyedropper** tool |
-| `M` | Select **Marquee Select & Move** tool (`Rect` / `Ellipse`) |
+| `M` | Select **Marquee / Wand Select & Move** tool (`Rect` / `Ellipse` / `Wand`) |
 | `L` | Select **Line** tool (`Shift` snaps to 45°) |
 | `R` | Select **Rectangle** tool (`Shift` locks square) |
 | `C` | Select **Ellipse** tool (`Shift` locks circle) |

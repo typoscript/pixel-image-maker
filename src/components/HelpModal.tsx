@@ -29,7 +29,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Select, Move & Auto Outline',
     description:
-      'Use Select (M) with Rect or Ellipse mask (or Ctrl/Cmd+A) to drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate). Press Auto Outline (O) to add a 1px 4-Way or 8-Way outer border using its dedicated outline color picker (default #000000).',
+      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape) or Ctrl/Cmd+A. Drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate) or press Auto Outline (O) for a 1px 4-Way/8-Way outer border.',
   },
   {
     title: 'Favorite Colors (1-9)',
@@ -61,7 +61,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['E'], action: 'Eraser tool' },
       { keys: ['G'], action: 'Flood Fill tool' },
       { keys: ['I'], action: 'Eyedropper tool' },
-      { keys: ['M'], action: 'Select & Move tool (Rect / Ellipse)' },
+      { keys: ['M'], action: 'Select & Move tool (Rect / Ellipse / Wand)' },
       { keys: ['L'], action: 'Line tool (Shift: snap 45 deg)' },
       { keys: ['R'], action: 'Rectangle tool (Shift: square)' },
       { keys: ['C'], action: 'Ellipse tool (Shift: circle)' },

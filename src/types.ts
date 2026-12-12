@@ -50,9 +50,9 @@ export interface PixelBuffer {
 export type ShapeTool = 'line' | 'rectangle' | 'ellipse';
 
 /**
- * Shape mode used by the marquee selection tool.
+ * Shape mode used by the marquee / magic-wand selection tool.
  */
-export type SelectionShape = 'rectangle' | 'ellipse';
+export type SelectionShape = 'rectangle' | 'ellipse' | 'wand';
 
 /**
  * Neighbor connectivity mode used by the Auto Outline generator.

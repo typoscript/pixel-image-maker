@@ -15,7 +15,9 @@ import {
 } from '../engine/drawingTools';
 import { getActiveLayer } from '../engine/layers';
 import {
+  commitSelectionToBuffer,
   createSelectionFromBounds,
+  createWandSelection,
   getSelectionMaskPoints,
   getTranslatedSelectionPoints,
   isPointInSelection,
@@ -431,6 +433,21 @@ export function PixelCanvas({
 
       if (selection) {
         onCommitSelection(selection);
+      }
+
+      if (selectionShape === 'wand') {
+        const wandSourceBuffer =
+          selection && selection.floatingPixels !== null
+            ? commitSelectionToBuffer(activeLayerBuffer, selection).buffer
+            : activeLayerBuffer;
+        const wandSelection = createWandSelection(
+          wandSourceBuffer,
+          point,
+          event.shiftKey,
+        );
+        renderSelectionState(wandSelection);
+        onChangeSelection(wandSelection);
+        return;
       }
 
       const marqueeSession: Extract<InteractionSession, { kind: 'marquee' }> = {

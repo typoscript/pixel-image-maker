@@ -87,6 +87,95 @@ export function createSelectionFromBounds(
 }
 
 /**
+ * Creates a selection by flood-selecting a contiguous region from `origin`.
+ * - Default (`matchAnyOpaque = false`): selects all 4-connected pixels sharing the exact clicked color.
+ * - `matchAnyOpaque = true` (`Shift+Click`): selects the entire 4-connected opaque shape regardless of color.
+ * Returns `null` when clicking an empty transparent pixel or out-of-bounds coordinate.
+ */
+export function createWandSelection(
+  buffer: PixelBuffer,
+  origin: GridPoint,
+  matchAnyOpaque: boolean = false,
+): PixelSelection | null {
+  const startX = Math.trunc(origin.x);
+  const startY = Math.trunc(origin.y);
+
+  if (!isWithinBounds(buffer, startX, startY)) {
+    return null;
+  }
+
+  const targetColor = getPixel(buffer, startX, startY);
+  if (targetColor === null) {
+    return null;
+  }
+
+  const { width, height, pixels } = buffer;
+  const visited = new Uint8Array(width * height);
+  const startIndex = startY * width + startX;
+  visited[startIndex] = 1;
+
+  const stack: number[] = [startIndex];
+  const basePoints: GridPoint[] = [];
+
+  const matches = (index: number): boolean => {
+    const pixel = pixels[index];
+    if (pixel === null) {
+      return false;
+    }
+    return matchAnyOpaque ? true : pixel === targetColor;
+  };
+
+  while (stack.length > 0) {
+    const currentIndex = stack.pop();
+    if (currentIndex === undefined) {
+      break;
+    }
+
+    const x = currentIndex % width;
+    const y = (currentIndex - x) / width;
+    basePoints.push({ x, y });
+
+    if (x > 0) {
+      const left = currentIndex - 1;
+      if (visited[left] === 0 && matches(left)) {
+        visited[left] = 1;
+        stack.push(left);
+      }
+    }
+    if (x + 1 < width) {
+      const right = currentIndex + 1;
+      if (visited[right] === 0 && matches(right)) {
+        visited[right] = 1;
+        stack.push(right);
+      }
+    }
+    if (y > 0) {
+      const up = currentIndex - width;
+      if (visited[up] === 0 && matches(up)) {
+        visited[up] = 1;
+        stack.push(up);
+      }
+    }
+    if (y + 1 < height) {
+      const down = currentIndex + width;
+      if (visited[down] === 0 && matches(down)) {
+        visited[down] = 1;
+        stack.push(down);
+      }
+    }
+  }
+
+  return {
+    shape: 'wand',
+    basePoints,
+    offsetX: 0,
+    offsetY: 0,
+    floatingPixels: null,
+    baseLayerBuffer: null,
+  };
+}
+
+/**
  * Creates a rectangular selection covering the entire canvas (`Ctrl/Cmd+A`).
  */
 export function createFullCanvasSelection(bounds: GridDimensions): PixelSelection {

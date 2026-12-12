@@ -94,7 +94,7 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/outline.ts`**
   - Generates a 1px outer border (`applyAutoOutline`) around opaque pixels in either `4-way` (cardinal neighbors) or `8-way` (including diagonals) mode across the whole layer or scoped to an active selection mask without overwriting existing opaque pixels.
 - **`src/engine/selection.ts`**
-  - Reuses `getRectanglePixels` and `getEllipsePixels` from `shapeTools.ts` to compute rectangular or elliptical selection masks (`createSelectionFromBounds`, `createFullCanvasSelection`).
+  - Reuses `getRectanglePixels` and `getEllipsePixels` from `shapeTools.ts` for marquee masks (`createSelectionFromBounds`, `createFullCanvasSelection`) and provides iterative 4-connected Magic Wand flood selection (`createWandSelection`, supporting both same-color regions and `Shift+Click` whole-shape selection).
   - Handles lifting pixels off the active layer (cut or `Alt+Drag` duplicate), translating selections (`translateSelection`), committing floating pixels while preserving underlying pixels through transparent holes (`commitSelectionToBuffer`), and deleting selected regions (`deleteSelectionFromBuffer`).
 - **`src/engine/drawingTools.ts`**
   - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`), while re-exporting shape helpers from `shapeTools.ts`.
