@@ -143,18 +143,6 @@
   cursor: crosshair;
 }
 
-.pixel-canvas.tool-eyedropper {
-  cursor: copy;
-}
-
-.pixel-canvas.tool-fill {
-  cursor: cell;
-}
-
-.pixel-canvas.tool-locked {
-  cursor: not-allowed;
-}
-
 .canvas-hover-box {
   position: absolute;
   pointer-events: none;

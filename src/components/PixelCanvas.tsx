@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
+import { getToolCursor } from '../constants/toolCursors';
 import {
   clientPointToGridPoint,
   getCanvasDimensions,
@@ -442,15 +443,7 @@ export function PixelCanvas({
   const hoverRect = hoverPoint
     ? gridPointToCanvasRect(hoverPoint, { pixelScale, zoom })
     : null;
-
-  const toolClassName =
-    activeTool === 'eyedropper'
-      ? 'tool-eyedropper'
-      : activeTool === 'fill'
-        ? 'tool-fill'
-        : !isActiveLayerEditable
-          ? 'tool-locked'
-          : '';
+  const canvasCursor = getToolCursor(activeTool, shapeFillMode, !isActiveLayerEditable);
 
   return (
     <div ref={viewportRef} className="canvas-viewport" aria-label="Pixel Canvas Viewport">
@@ -463,7 +456,8 @@ export function PixelCanvas({
       >
         <canvas
           ref={canvasRef}
-          className={`pixel-canvas ${toolClassName}`.trim()}
+          className="pixel-canvas"
+          style={{ cursor: canvasCursor }}
           width={canvasDimensions.width}
           height={canvasDimensions.height}
           aria-label="Pixel Art Canvas"
