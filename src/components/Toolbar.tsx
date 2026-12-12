@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import type { DrawingTool } from '../types';
+import type { DrawingTool, ShapeFillMode } from '../types';
 
 export interface ToolbarProps {
   activeTool: DrawingTool;
+  shapeFillMode: ShapeFillMode;
   showGrid: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -10,6 +11,7 @@ export interface ToolbarProps {
   canZoomIn: boolean;
   canZoomOut: boolean;
   onSelectTool: (tool: DrawingTool) => void;
+  onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onToggleGrid: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -82,13 +84,48 @@ const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       </svg>
     ),
   },
+  {
+    id: 'line',
+    label: 'Line',
+    shortcut: 'L',
+    tooltip: 'Line Tool (L) - Hold Shift to snap to 45 deg',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <line x1="5" y1="19" x2="19" y2="5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'rectangle',
+    label: 'Rect',
+    shortcut: 'R',
+    tooltip: 'Rectangle Tool (R) - Hold Shift for square',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="4" y="5" width="16" height="14" rx="1" />
+      </svg>
+    ),
+  },
+  {
+    id: 'ellipse',
+    label: 'Ellipse',
+    shortcut: 'C',
+    tooltip: 'Ellipse Tool (C) - Hold Shift for circle',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <ellipse cx="12" cy="12" rx="9" ry="7" />
+      </svg>
+    ),
+  },
 ];
 
 /**
- * Primary editor toolbar providing drawing tools, undo/redo, grid toggle, zoom, clear, and export.
+ * Primary editor toolbar providing drawing and shape tools, outline/filled mode,
+ * undo/redo, grid toggle, zoom, clear, import, and export.
  */
 export function Toolbar({
   activeTool,
+  shapeFillMode,
   showGrid,
   canUndo,
   canRedo,
@@ -96,6 +133,7 @@ export function Toolbar({
   canZoomIn,
   canZoomOut,
   onSelectTool,
+  onChangeShapeFillMode,
   onToggleGrid,
   onUndo,
   onRedo,
@@ -107,6 +145,7 @@ export function Toolbar({
   onOpenExport,
 }: ToolbarProps) {
   const zoomPercent = Math.round(zoom * 100);
+  const isFillModeRelevant = activeTool === 'rectangle' || activeTool === 'ellipse';
 
   return (
     <section className="toolbar" aria-label="Editor Toolbar">
@@ -128,6 +167,46 @@ export function Toolbar({
             </button>
           );
         })}
+      </div>
+
+      <div
+        className="toolbar-group"
+        role="group"
+        aria-label="Shape Fill Mode"
+        title="Choose Outline or Filled mode for Rectangle and Ellipse tools"
+      >
+        <button
+          type="button"
+          className={`toolbar-btn ${shapeFillMode === 'outline' ? 'is-active' : ''}`}
+          aria-pressed={shapeFillMode === 'outline'}
+          title={
+            isFillModeRelevant
+              ? 'Draw shape outline only'
+              : 'Outline mode (applies to Rectangle and Ellipse tools)'
+          }
+          onClick={() => onChangeShapeFillMode('outline')}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="1" />
+          </svg>
+          <span>Outline</span>
+        </button>
+        <button
+          type="button"
+          className={`toolbar-btn ${shapeFillMode === 'filled' ? 'is-active' : ''}`}
+          aria-pressed={shapeFillMode === 'filled'}
+          title={
+            isFillModeRelevant
+              ? 'Draw solid filled shape'
+              : 'Filled mode (applies to Rectangle and Ellipse tools)'
+          }
+          onClick={() => onChangeShapeFillMode('filled')}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+          </svg>
+          <span>Filled</span>
+        </button>
       </div>
 
       <div className="toolbar-group" role="group" aria-label="History">

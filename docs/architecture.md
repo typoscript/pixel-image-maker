@@ -61,14 +61,15 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Creates, clones, clears, validates bounds on, reads, updates, and resizes flat row-major `PixelBuffer` instances.
   - Enforces grid dimensions within `[8, 100]`.
 - **`src/engine/drawingTools.ts`**
-  - Implements Bresenham's line algorithm (`getBresenhamLinePoints`) for gap-free pointer strokes.
-  - Implements stroke plotting (`drawStrokeSegment`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`).
+  - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) for gap-free pointer strokes and straight lines.
+  - Implements pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
+  - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`).
 - **`src/engine/history.ts`**
   - Manages immutable undo/redo snapshots (`HistoryState`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
   - Exposes pure state transitions (`createHistoryState`, `pushHistorySnapshot`, `undoHistory`, `redoHistory`, `canUndo`, `canRedo`).
 - **`src/engine/canvasRenderer.ts`**
-  - Renders the transparency checkerboard, pixel buffer cells, and optional grid overlay onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
-  - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint`).
+  - Renders the transparency checkerboard, pixel buffer cells, optional non-destructive drag preview overlay (`previewOverlay`), and optional grid overlay onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
+  - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint`, with optional edge clamping for shape drags).
 - **`src/engine/exporters.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels.
   - Serializes clean SVG markup (`exportBufferToSvgString`), renders scaled PNG blobs via an offscreen canvas (`exportBufferToPngBlob`), and triggers browser file downloads (`triggerBlobDownload`).
@@ -79,9 +80,9 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 ### UI Layer (`src/components/`, `src/App.tsx`, `src/index.css`)
 React components own presentation, user input events, and view state, delegating all pixel computation to `src/engine/`.
 
-- **`src/App.tsx`**: Orchestrates editor state (history stack, active tool, active color, custom swatches, grid toggle, zoom level, hovered coordinate, import/export modal state), binds global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I`), and renders the dark studio layout with status bar.
+- **`src/App.tsx`**: Orchestrates editor state (history stack, active tool, shape fill mode, active color, custom swatches, grid toggle, zoom level, hovered coordinate, import/export modal state), binds global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`), and renders the dark studio layout with status bar.
 - **`src/index.css`**: Defines the dark theme CSS custom properties, responsive workspace grid, toolbar/panel controls, canvas stage, and modal styling.
-- **`src/components/Toolbar.tsx`**: Displays tool buttons (Pen, Eraser, Fill, Eyedropper) with shortcut badges, undo/redo controls, grid visibility toggle, zoom in/out/reset controls, clear action, and export dialog button.
+- **`src/components/Toolbar.tsx`**: Displays drawing and shape tool buttons (Pen, Eraser, Fill, Eyedropper, Line, Rect, Ellipse) with shortcut badges, Outline/Filled mode toggle, undo/redo controls, grid visibility toggle, zoom in/out/reset controls, clear action, import button, and export dialog button.
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
 - **`src/components/PalettePanel.tsx`**: Provides the active color indicator, native color picker, `#RRGGBB` hex input, curated 32-color default swatches, and custom saved swatches.
 - **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, handles pointer capture and drag strokes via `drawingTools.ts` and `canvasRenderer.ts` with a lightweight hover highlight box, intercepts `Ctrl/Cmd + Wheel` / trackpad pinch gestures for canvas-only zoom, and commits completed strokes atomically to history.

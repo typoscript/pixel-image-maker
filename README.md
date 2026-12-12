@@ -13,6 +13,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
   - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation.
   - **Flood Fill (`G`):** Iterative stack-based 4-connected fill engineered to run safely up to `100x100` without call-stack overflow.
   - **Eyedropper (`I`):** Sample any color directly from the canvas into the active palette.
+  - **Drag-Based Shapes (`L` Line, `R` Rectangle, `C` Ellipse):** Real-time non-destructive canvas preview during drag, `Outline` / `Filled` mode toggle, atomic single-step Undo on release, and `Shift` constraint for 45° lines, perfect squares, and circles.
 - **Color Palette & Custom Picker:** Curated 32-color pixel-art swatch grid, live active color indicator, native color picker, `#RRGGBB` hex input, and custom swatch saving.
 - **Undo / Redo History:** Immutable buffer snapshot stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, or `Ctrl/Cmd+Shift+Z`) with automatic memory capping.
 - **Image Import & Pixel-Art Downsampling:** Upload or drag-and-drop any external image (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`) and downsample it to `8x8`–`100x100` with `Contain` / `Cover` / `Stretch` fit modes, `Smooth` / `Nearest` filtering, transparency thresholding, and optional median-cut color quantization (`8`, `16`, or `32` colors) with live preview.
@@ -29,6 +30,9 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `E` | Select **Eraser** tool |
 | `G` | Select **Flood Fill** tool |
 | `I` | Select **Eyedropper** tool |
+| `L` | Select **Line** tool (`Shift` snaps to 45°) |
+| `R` | Select **Rectangle** tool (`Shift` locks square) |
+| `C` | Select **Ellipse** tool (`Shift` locks circle) |
 | `Ctrl+Z` / `Cmd+Z` | **Undo** |
 | `Ctrl+Y` / `Cmd+Y` / `Ctrl+Shift+Z` / `Cmd+Shift+Z` | **Redo** |
 | `Ctrl++` / `Cmd++` (or `Ctrl/Cmd` + Wheel Up / Pinch Out) | **Zoom In** (canvas only) |

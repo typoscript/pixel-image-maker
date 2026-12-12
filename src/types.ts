@@ -45,9 +45,24 @@ export interface PixelBuffer {
 }
 
 /**
+ * Interactive shape tools driven by pointer drag (`start` to `end`).
+ */
+export type ShapeTool = 'line' | 'rectangle' | 'ellipse';
+
+/**
  * Available interactive drawing tools.
  */
-export type DrawingTool = 'pencil' | 'eraser' | 'fill' | 'eyedropper';
+export type DrawingTool = 'pencil' | 'eraser' | 'fill' | 'eyedropper' | ShapeTool;
+
+/**
+ * Alias for `DrawingTool`.
+ */
+export type ToolType = DrawingTool;
+
+/**
+ * Fill mode used when rasterizing closed shapes (`rectangle` and `ellipse`).
+ */
+export type ShapeFillMode = 'outline' | 'filled';
 
 /**
  * Undo/redo history stack containing immutable pixel buffer snapshots.
@@ -65,6 +80,16 @@ export interface HistoryState {
 export type ResizeAnchor = 'top-left' | 'center';
 
 /**
+ * Temporary preview pixels rendered on top of the canvas without mutating `PixelBuffer`.
+ */
+export interface CanvasPreviewOverlay {
+  points: readonly GridPoint[];
+  color: HexColor;
+  /** Opacity applied to preview pixels (`0..1`, defaults to `0.72`). */
+  alpha?: number;
+}
+
+/**
  * Options controlling how the pixel grid is drawn onto an HTML5 `<canvas>`.
  */
 export interface CanvasRenderOptions {
@@ -78,6 +103,8 @@ export interface CanvasRenderOptions {
   checkerboardColors?: readonly [HexColor, HexColor];
   /** Stroke color for optional grid overlay lines. */
   gridLineColor?: string;
+  /** Optional non-destructive preview pixels overlaid during drag-based shape drawing. */
+  previewOverlay?: CanvasPreviewOverlay | null;
 }
 
 /**

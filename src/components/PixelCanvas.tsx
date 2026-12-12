@@ -6,12 +6,25 @@ import {
   gridPointToCanvasRect,
   renderPixelBufferToCanvas,
 } from '../engine/canvasRenderer';
-import { applyDrawingTool } from '../engine/drawingTools';
-import type { DrawingTool, GridPoint, HexColor, PixelBuffer } from '../types';
+import {
+  applyDrawingTool,
+  drawPixelPoints,
+  getShapePixels,
+  isShapeTool,
+} from '../engine/drawingTools';
+import type {
+  CanvasPreviewOverlay,
+  DrawingTool,
+  GridPoint,
+  HexColor,
+  PixelBuffer,
+  ShapeFillMode,
+} from '../types';
 
 export interface PixelCanvasProps {
   buffer: PixelBuffer;
   activeTool: DrawingTool;
+  shapeFillMode: ShapeFillMode;
   activeColor: HexColor;
   showGrid: boolean;
   pixelScale: number;
@@ -23,13 +36,16 @@ export interface PixelCanvasProps {
   onZoomOut?: () => void;
 }
 
+const SHAPE_PREVIEW_ALPHA = 0.72;
+
 /**
  * Interactive single-`<canvas>` viewport that connects `canvasRenderer` and `drawingTools`
- * for lag-free pixel editing up to `100x100`.
+ * for lag-free pixel editing and live drag-based shape previews up to `100x100`.
  */
 export function PixelCanvas({
   buffer,
   activeTool,
+  shapeFillMode,
   activeColor,
   showGrid,
   pixelScale,
@@ -43,16 +59,24 @@ export function PixelCanvas({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wheelDeltaAccumulatorRef = useRef<number>(0);
+
+  // Freehand stroke state refs
   const isDrawingRef = useRef<boolean>(false);
   const isSamplingRef = useRef<boolean>(false);
   const draftBufferRef = useRef<PixelBuffer | null>(null);
   const lastPointRef = useRef<GridPoint | null>(null);
   const strokeChangedRef = useRef<boolean>(false);
 
+  // Drag-based shape preview state refs
+  const isShapingRef = useRef<boolean>(false);
+  const shapeStartRef = useRef<GridPoint | null>(null);
+  const shapeEndRef = useRef<GridPoint | null>(null);
+  const shiftPressedRef = useRef<boolean>(false);
+
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
 
   const drawBufferToCanvas = useCallback(
-    (targetBuffer: PixelBuffer) => {
+    (targetBuffer: PixelBuffer, previewOverlay: CanvasPreviewOverlay | null = null) => {
       const canvas = canvasRef.current;
       if (!canvas) {
         return;
@@ -65,17 +89,68 @@ export function PixelCanvas({
         pixelScale,
         zoom,
         showGrid,
+        previewOverlay,
       });
     },
     [pixelScale, zoom, showGrid],
   );
 
-  // Re-render whenever buffer, zoom, pixelScale, or grid visibility changes.
+  const renderActiveShapePreview = useCallback(() => {
+    if (
+      !isShapingRef.current ||
+      !shapeStartRef.current ||
+      !shapeEndRef.current ||
+      !isShapeTool(activeTool)
+    ) {
+      return;
+    }
+
+    const previewPoints = getShapePixels(
+      activeTool,
+      shapeStartRef.current,
+      shapeEndRef.current,
+      shapeFillMode,
+      shiftPressedRef.current,
+    );
+
+    drawBufferToCanvas(buffer, {
+      points: previewPoints,
+      color: activeColor,
+      alpha: SHAPE_PREVIEW_ALPHA,
+    });
+  }, [activeTool, shapeFillMode, buffer, activeColor, drawBufferToCanvas]);
+
+  // Re-render whenever buffer, zoom, pixelScale, grid visibility, or active preview options change.
   useEffect(() => {
+    if (isShapingRef.current) {
+      renderActiveShapePreview();
+      return;
+    }
     const activeBuffer =
       isDrawingRef.current && draftBufferRef.current ? draftBufferRef.current : buffer;
-    drawBufferToCanvas(activeBuffer);
-  }, [buffer, drawBufferToCanvas]);
+    drawBufferToCanvas(activeBuffer, null);
+  }, [buffer, drawBufferToCanvas, renderActiveShapePreview]);
+
+  // Live Shift key toggling during an active shape drag immediately snaps/unsnaps aspect ratio.
+  useEffect(() => {
+    const handleShiftChange = (event: KeyboardEvent): void => {
+      if (event.key !== 'Shift' || !isShapingRef.current) {
+        return;
+      }
+      const nextShift = event.type === 'keydown';
+      if (shiftPressedRef.current !== nextShift) {
+        shiftPressedRef.current = nextShift;
+        renderActiveShapePreview();
+      }
+    };
+
+    window.addEventListener('keydown', handleShiftChange);
+    window.addEventListener('keyup', handleShiftChange);
+    return () => {
+      window.removeEventListener('keydown', handleShiftChange);
+      window.removeEventListener('keyup', handleShiftChange);
+    };
+  }, [renderActiveShapePreview]);
 
   // Intercept Ctrl/Cmd + Wheel (including trackpad pinch) on the viewport for canvas-only zoom.
   useEffect(() => {
@@ -96,7 +171,6 @@ export function PixelCanvas({
         return;
       }
 
-      // Reset accumulated delta if scroll/pinch direction reverses.
       if (
         wheelDeltaAccumulatorRef.current !== 0 &&
         Math.sign(wheelDeltaAccumulatorRef.current) !== Math.sign(event.deltaY)
@@ -136,26 +210,60 @@ export function PixelCanvas({
     [onHoverPoint],
   );
 
-  const finalizeStroke = useCallback(() => {
-    if (isSamplingRef.current) {
-      isSamplingRef.current = false;
-    }
-    if (!isDrawingRef.current) {
-      return;
-    }
+  const finalizeInteraction = useCallback(
+    (cancelShape: boolean = false) => {
+      if (isSamplingRef.current) {
+        isSamplingRef.current = false;
+      }
 
-    isDrawingRef.current = false;
-    lastPointRef.current = null;
+      if (isShapingRef.current) {
+        const start = shapeStartRef.current;
+        const end = shapeEndRef.current;
+        const constrainAspect = shiftPressedRef.current;
 
-    const committedBuffer = draftBufferRef.current;
-    const didChange = strokeChangedRef.current;
-    draftBufferRef.current = null;
-    strokeChangedRef.current = false;
+        isShapingRef.current = false;
+        shapeStartRef.current = null;
+        shapeEndRef.current = null;
+        shiftPressedRef.current = false;
 
-    if (didChange && committedBuffer) {
-      onCommitBuffer(committedBuffer);
-    }
-  }, [onCommitBuffer]);
+        if (!cancelShape && start && end && isShapeTool(activeTool)) {
+          const finalPoints = getShapePixels(
+            activeTool,
+            start,
+            end,
+            shapeFillMode,
+            constrainAspect,
+          );
+          const result = drawPixelPoints(buffer, finalPoints, activeColor);
+          if (result.changed) {
+            drawBufferToCanvas(result.buffer, null);
+            onCommitBuffer(result.buffer);
+            return;
+          }
+        }
+
+        drawBufferToCanvas(buffer, null);
+        return;
+      }
+
+      if (!isDrawingRef.current) {
+        return;
+      }
+
+      isDrawingRef.current = false;
+      lastPointRef.current = null;
+
+      const committedBuffer = draftBufferRef.current;
+      const didChange = strokeChangedRef.current;
+      draftBufferRef.current = null;
+      strokeChangedRef.current = false;
+
+      if (didChange && committedBuffer) {
+        onCommitBuffer(committedBuffer);
+      }
+    },
+    [activeTool, shapeFillMode, buffer, activeColor, drawBufferToCanvas, onCommitBuffer],
+  );
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
     if (event.button !== 0) {
@@ -189,9 +297,18 @@ export function PixelCanvas({
     if (activeTool === 'fill') {
       const result = applyDrawingTool(buffer, 'fill', point, activeColor);
       if (result.changed) {
-        drawBufferToCanvas(result.buffer);
+        drawBufferToCanvas(result.buffer, null);
         onCommitBuffer(result.buffer);
       }
+      return;
+    }
+
+    if (isShapeTool(activeTool)) {
+      isShapingRef.current = true;
+      shapeStartRef.current = point;
+      shapeEndRef.current = point;
+      shiftPressedRef.current = event.shiftKey;
+      renderActiveShapePreview();
       return;
     }
 
@@ -203,13 +320,40 @@ export function PixelCanvas({
     strokeChangedRef.current = initialResult.changed;
 
     if (initialResult.changed) {
-      drawBufferToCanvas(initialResult.buffer);
+      drawBufferToCanvas(initialResult.buffer, null);
     }
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
     const canvas = canvasRef.current;
     if (!canvas) {
+      return;
+    }
+
+    if (isShapingRef.current) {
+      const clampedPoint = clientPointToGridPoint(
+        canvas,
+        buffer,
+        event.clientX,
+        event.clientY,
+        true,
+      );
+      updateHover(clampedPoint);
+
+      if (!clampedPoint) {
+        return;
+      }
+
+      const prevEnd = shapeEndRef.current;
+      const shiftChanged = shiftPressedRef.current !== event.shiftKey;
+      const pointChanged =
+        !prevEnd || prevEnd.x !== clampedPoint.x || prevEnd.y !== clampedPoint.y;
+
+      if (pointChanged || shiftChanged) {
+        shapeEndRef.current = clampedPoint;
+        shiftPressedRef.current = event.shiftKey;
+        renderActiveShapePreview();
+      }
       return;
     }
 
@@ -262,7 +406,7 @@ export function PixelCanvas({
 
     if (nextResult.changed) {
       strokeChangedRef.current = true;
-      drawBufferToCanvas(nextResult.buffer);
+      drawBufferToCanvas(nextResult.buffer, null);
     }
   };
 
@@ -271,11 +415,22 @@ export function PixelCanvas({
     if (canvas && canvas.hasPointerCapture(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId);
     }
-    finalizeStroke();
+    if (isShapingRef.current) {
+      shiftPressedRef.current = event.shiftKey;
+    }
+    finalizeInteraction(false);
+  };
+
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const canvas = canvasRef.current;
+    if (canvas && canvas.hasPointerCapture(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
+    finalizeInteraction(true);
   };
 
   const handlePointerLeave = (): void => {
-    if (!isDrawingRef.current && !isSamplingRef.current) {
+    if (!isDrawingRef.current && !isSamplingRef.current && !isShapingRef.current) {
       updateHover(null);
     }
   };
@@ -310,7 +465,7 @@ export function PixelCanvas({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
           onPointerLeave={handlePointerLeave}
           onContextMenu={(event) => event.preventDefault()}
         />

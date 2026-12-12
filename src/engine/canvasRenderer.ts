@@ -15,6 +15,9 @@ export const DEFAULT_GRID_LINE_COLOR = 'rgba(0, 0, 0, 0.14)';
 /** Minimum effective cell size (in canvas pixels) at which grid lines are drawn. */
 const MIN_GRID_LINE_CELL_SIZE = 3;
 
+/** Default opacity used when overlaying live shape preview pixels. */
+const DEFAULT_PREVIEW_ALPHA = 0.72;
+
 /**
  * Pixel rectangle in canvas backing-store coordinates.
  */
@@ -117,7 +120,28 @@ export function renderPixelBufferToCanvas(
     }
   }
 
-  // 3. Draw optional 1px crisp grid overlay.
+  // 3. Draw optional non-destructive preview overlay (e.g., active shape drag) without mutating `buffer`.
+  if (options.previewOverlay && options.previewOverlay.points.length > 0) {
+    const rawAlpha = options.previewOverlay.alpha ?? DEFAULT_PREVIEW_ALPHA;
+    const clampedAlpha = Number.isFinite(rawAlpha)
+      ? Math.max(0.05, Math.min(1, rawAlpha))
+      : DEFAULT_PREVIEW_ALPHA;
+
+    ctx.save();
+    ctx.globalAlpha = clampedAlpha;
+    ctx.fillStyle = options.previewOverlay.color;
+
+    for (const point of options.previewOverlay.points) {
+      if (!isWithinBounds(buffer, point.x, point.y)) {
+        continue;
+      }
+      ctx.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
+    }
+
+    ctx.restore();
+  }
+
+  // 4. Draw optional 1px crisp grid overlay.
   if (options.showGrid && cellSize >= MIN_GRID_LINE_CELL_SIZE) {
     ctx.strokeStyle = options.gridLineColor ?? DEFAULT_GRID_LINE_COLOR;
     ctx.lineWidth = 1;
@@ -142,13 +166,15 @@ export function renderPixelBufferToCanvas(
 /**
  * Maps client pointer coordinates on the canvas element to integer pixel grid coordinates.
  * Automatically accounts for CSS scaling and zoom via `getBoundingClientRect()`.
- * Returns `null` if the pointer lies outside the pixel grid.
+ * When `clampToBounds` is `true`, out-of-bounds coordinates are clamped to the nearest edge cell
+ * (useful during drag-based shape drawing).
  */
 export function clientPointToGridPoint(
   canvas: HTMLCanvasElement,
   buffer: PixelBuffer,
   clientX: number,
   clientY: number,
+  clampToBounds: boolean = false,
 ): GridPoint | null {
   const rect = canvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) {
@@ -159,22 +185,30 @@ export function clientPointToGridPoint(
   const relativeY = clientY - rect.top;
 
   if (
-    relativeX < 0 ||
-    relativeY < 0 ||
-    relativeX >= rect.width ||
-    relativeY >= rect.height
+    !clampToBounds &&
+    (relativeX < 0 ||
+      relativeY < 0 ||
+      relativeX >= rect.width ||
+      relativeY >= rect.height)
   ) {
     return null;
   }
 
-  const x = Math.floor((relativeX / rect.width) * buffer.width);
-  const y = Math.floor((relativeY / rect.height) * buffer.height);
+  const rawX = Math.floor((relativeX / rect.width) * buffer.width);
+  const rawY = Math.floor((relativeY / rect.height) * buffer.height);
 
-  if (!isWithinBounds(buffer, x, y)) {
+  if (clampToBounds) {
+    return {
+      x: Math.max(0, Math.min(buffer.width - 1, rawX)),
+      y: Math.max(0, Math.min(buffer.height - 1, rawY)),
+    };
+  }
+
+  if (!isWithinBounds(buffer, rawX, rawY)) {
     return null;
   }
 
-  return { x, y };
+  return { x: rawX, y: rawY };
 }
 
 /**

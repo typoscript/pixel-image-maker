@@ -26,6 +26,7 @@ import type {
   HexColor,
   PixelBuffer,
   ResizeAnchor,
+  ShapeFillMode,
 } from './types';
 
 const DEFAULT_SWATCHES: readonly HexColor[] = [
@@ -71,6 +72,9 @@ const TOOL_LABELS: Record<DrawingTool, string> = {
   eraser: 'Eraser',
   fill: 'Fill',
   eyedropper: 'Eyedropper',
+  line: 'Line',
+  rectangle: 'Rectangle',
+  ellipse: 'Ellipse',
 };
 
 function computeBasePixelScale(width: number, height: number): number {
@@ -96,6 +100,7 @@ export function App() {
     createHistoryState(createPixelBuffer(16, 16)),
   );
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
+  const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [activeColor, setActiveColor] = useState<HexColor>('#6366f1');
   const [customSwatches, setCustomSwatches] = useState<HexColor[]>([]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -245,6 +250,18 @@ export function App() {
           event.preventDefault();
           setActiveTool('eyedropper');
           break;
+        case 'l':
+          event.preventDefault();
+          setActiveTool('line');
+          break;
+        case 'r':
+          event.preventDefault();
+          setActiveTool('rectangle');
+          break;
+        case 'c':
+          event.preventDefault();
+          setActiveTool('ellipse');
+          break;
         default:
           break;
       }
@@ -284,6 +301,7 @@ export function App() {
 
         <Toolbar
           activeTool={activeTool}
+          shapeFillMode={shapeFillMode}
           showGrid={showGrid}
           canUndo={canUndo(history)}
           canRedo={canRedo(history)}
@@ -291,6 +309,7 @@ export function App() {
           canZoomIn={zoomIndex < ZOOM_STEPS.length - 1}
           canZoomOut={zoomIndex > 0}
           onSelectTool={setActiveTool}
+          onChangeShapeFillMode={setShapeFillMode}
           onToggleGrid={() => setShowGrid((prev) => !prev)}
           onUndo={handleUndo}
           onRedo={handleRedo}
@@ -322,6 +341,7 @@ export function App() {
           <PixelCanvas
             buffer={currentBuffer}
             activeTool={activeTool}
+            shapeFillMode={shapeFillMode}
             activeColor={activeColor}
             showGrid={showGrid}
             pixelScale={basePixelScale}
@@ -344,6 +364,14 @@ export function App() {
               <span className="status-item">
                 Tool: <span className="status-mono">{TOOL_LABELS[activeTool]}</span>
               </span>
+              {(activeTool === 'rectangle' || activeTool === 'ellipse') && (
+                <span className="status-item">
+                  Mode:{' '}
+                  <span className="status-mono">
+                    {shapeFillMode === 'outline' ? 'Outline' : 'Filled'}
+                  </span>
+                </span>
+              )}
               <span className="status-item">
                 Cursor:{' '}
                 <span className="status-mono">
@@ -370,7 +398,7 @@ export function App() {
 
             <div className="status-group">
               <span>
-                Shortcuts: B Pen · E Eraser · G Fill · I Eyedropper · Ctrl/Cmd+Z/Y · Ctrl/Cmd +/-/0 Zoom
+                Shortcuts: B Pen · E Eraser · G Fill · I Eyedropper · L Line · R Rect · C Ellipse (Shift: Square/Circle)
               </span>
             </div>
           </footer>
