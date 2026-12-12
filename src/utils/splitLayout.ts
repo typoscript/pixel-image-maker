@@ -1,5 +1,5 @@
 /**
- * Pure layout tree helpers for multi-pane canvas splitting (up to 4 panes).
+ * Pure layout tree helpers for multi-pane canvas splitting (up to 8 panes).
  * Supports equal-ratio horizontal/vertical splits (1:1, 1:1:1, 1:1:1:1),
  * nested layouts such as 2x2 grids and 1+2 combinations, duplicate-document
  * prevention, and drag-to-rearrange pane movement.
@@ -326,7 +326,7 @@ export function splitPaneInLayout(
 /**
  * Moves an existing split pane (`sourcePaneId`) to the specified edge (`zone`)
  * of another split pane (`targetPaneId`), rearranging the tree without changing
- * the total pane count (so 4-pane layouts can be freely reorganized).
+ * the total pane count (so max-capacity layouts can be freely reorganized).
  */
 export function movePaneInLayout(
   layout: SplitLayout,

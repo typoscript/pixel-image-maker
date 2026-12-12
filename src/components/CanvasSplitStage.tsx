@@ -473,7 +473,7 @@ function SplitPaneView({
 
 /**
  * Canvas stage supporting full-screen single view and multi-pane drag-to-split
- * layouts up to 4 panes (1:1, 1:1:1, 1:1:1:1 horizontal/vertical, 2x2, and 1+2).
+ * layouts up to 8 panes (horizontal/vertical equal rows/columns, 2x2, 4x2, and custom nested splits).
  * Prevents duplicate tabs in split view and supports dragging pane headers to rearrange.
  */
 export function CanvasSplitStage({
@@ -668,9 +668,11 @@ export function CanvasSplitStage({
     [singleStack.width, singleStack.height],
   );
 
+  const isCompactLayout = paneCount >= 5;
+
   return (
     <div
-      className="canvas-split-stage"
+      className={`canvas-split-stage ${isCompactLayout ? 'is-compact' : ''}`}
       onDragOver={handleStageDragOver}
       onDragLeave={handleStageDragLeave}
       onDrop={handleStageDrop}

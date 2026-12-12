@@ -44,7 +44,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Multi-Canvas Tabs & Split View',
     description:
-      'Open multiple independent canvases with + New or Alt+N. Drag tabs horizontally to reorder, or drag any other tab onto the top, bottom, left, or right edge of a canvas pane to split up to 4 unique panes (1:1, 1:1:1, 1:1:1:1, or 2x2). Drag any split pane header onto another pane edge to rearrange panes freely, or press [ / ] to switch.',
+      'Open multiple independent canvases with + New or Alt+N. Drag tabs horizontally to reorder, or drag any other tab onto the top, bottom, left, or right edge of a canvas pane to split up to 8 unique panes (1:1, 1:1:1, 2x2, 4x2, and custom grids). Drag any split pane header onto another pane edge to rearrange panes freely, or press [ / ] to switch.',
   },
   {
     title: 'Import & Export',

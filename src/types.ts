@@ -133,7 +133,7 @@ export interface CanvasDocument {
 }
 
 /** Maximum number of simultaneous split canvas panes allowed in the viewport. */
-export const MAX_SPLIT_PANES = 4;
+export const MAX_SPLIT_PANES = 8;
 
 /**
  * Edge drop zone detected while dragging a document tab over a canvas pane.
