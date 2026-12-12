@@ -17,9 +17,15 @@ import type {
   SplitNode,
   SplitPaneLeaf,
 } from '../types';
-import { countSplitPanes } from '../utils/splitLayout';
+import {
+  countSplitPanes,
+  findSplitPane,
+  listSplitDocumentIds,
+} from '../utils/splitLayout';
 import { TAB_DRAG_MIME } from './DocumentTabBar';
 import { PixelCanvas } from './PixelCanvas';
+
+export const PANE_DRAG_MIME = 'application/x-pixel-image-maker-pane';
 
 export interface CanvasSplitStageProps {
   documents: readonly CanvasDocument[];
@@ -41,6 +47,11 @@ export interface CanvasSplitStageProps {
     targetPaneId: string | null,
     zone: SplitDropZone,
   ) => void;
+  onMoveSplitPane: (
+    sourcePaneId: string,
+    targetPaneId: string,
+    zone: SplitDropZone,
+  ) => void;
   onCommitLayerBuffer: (documentId: string, nextBuffer: PixelBuffer) => void;
   onChangeSelection: (nextSelection: PixelSelection | null) => void;
   onCommitSelection: (selectionToCommit?: PixelSelection | null) => void;
@@ -52,14 +63,24 @@ export interface CanvasSplitStageProps {
 
 type StageHoverTarget =
   | { targetPaneId: null; mode: 'split'; zone: SplitDropZone }
+  | { targetPaneId: null; mode: 'blocked' }
   | { targetPaneId: string; mode: 'split'; zone: SplitDropZone }
-  | { targetPaneId: string; mode: 'replace' };
+  | { targetPaneId: string; mode: 'move'; zone: SplitDropZone }
+  | { targetPaneId: string; mode: 'replace' }
+  | { targetPaneId: string; mode: 'blocked' };
 
-const ZONE_LABELS: Record<SplitDropZone, string> = {
+const SPLIT_ZONE_LABELS: Record<SplitDropZone, string> = {
   left: 'Split Left',
   right: 'Split Right',
   top: 'Split Top',
   bottom: 'Split Bottom',
+};
+
+const MOVE_ZONE_LABELS: Record<SplitDropZone, string> = {
+  left: 'Move Left',
+  right: 'Move Right',
+  top: 'Move Top',
+  bottom: 'Move Bottom',
 };
 
 function detectSplitDropZone(
@@ -97,6 +118,16 @@ function isTabDragEvent(
   );
 }
 
+function isPaneDragEvent(
+  event: DragEvent<HTMLDivElement>,
+  draggingPaneId: string | null,
+): boolean {
+  return (
+    draggingPaneId !== null ||
+    Array.from(event.dataTransfer.types).includes(PANE_DRAG_MIME)
+  );
+}
+
 function resolveDroppedDocumentId(
   event: DragEvent<HTMLDivElement>,
   draggingTabId: string | null,
@@ -117,10 +148,13 @@ interface SplitPaneViewProps {
   pane: SplitPaneLeaf;
   document: CanvasDocument;
   documents: readonly CanvasDocument[];
+  openDocumentIds: ReadonlySet<string>;
   isActivePane: boolean;
   isAtMaxPanes: boolean;
   draggingTabId: string | null;
-  draggingDocName: string | null;
+  draggingTabName: string | null;
+  draggingPaneId: string | null;
+  draggingPaneName: string | null;
   hoverTarget: StageHoverTarget | null;
   activeTool: DrawingTool;
   shapeFillMode: ShapeFillMode;
@@ -129,11 +163,18 @@ interface SplitPaneViewProps {
   activeColor: HexColor;
   showGrid: boolean;
   onSetHoverTarget: (next: StageHoverTarget | null) => void;
+  onStartPaneDrag: (paneId: string) => void;
+  onEndPaneDrag: () => void;
   onFocusPane: (paneId: string) => void;
   onAssignDocument: (paneId: string, documentId: string) => void;
   onClosePane: (paneId: string) => void;
   onDropTabOnPane: (
     documentId: string,
+    targetPaneId: string,
+    zone: SplitDropZone,
+  ) => void;
+  onDropPaneOnPane: (
+    sourcePaneId: string,
     targetPaneId: string,
     zone: SplitDropZone,
   ) => void;
@@ -150,10 +191,13 @@ function SplitPaneView({
   pane,
   document: doc,
   documents,
+  openDocumentIds,
   isActivePane,
   isAtMaxPanes,
   draggingTabId,
-  draggingDocName,
+  draggingTabName,
+  draggingPaneId,
+  draggingPaneName,
   hoverTarget,
   activeTool,
   shapeFillMode,
@@ -162,10 +206,13 @@ function SplitPaneView({
   activeColor,
   showGrid,
   onSetHoverTarget,
+  onStartPaneDrag,
+  onEndPaneDrag,
   onFocusPane,
   onAssignDocument,
   onClosePane,
   onDropTabOnPane,
+  onDropPaneOnPane,
   onCommitLayerBuffer,
   onChangeSelection,
   onCommitSelection,
@@ -182,16 +229,67 @@ function SplitPaneView({
     [stack.width, stack.height],
   );
 
+  const isBeingDragged = draggingPaneId === pane.id;
   const paneHover =
     hoverTarget && hoverTarget.targetPaneId === pane.id ? hoverTarget : null;
 
+  const handleHeaderDragStart = (event: DragEvent<HTMLDivElement>): void => {
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.closest('select, button, input')
+    ) {
+      event.preventDefault();
+      return;
+    }
+
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(PANE_DRAG_MIME, pane.id);
+    onStartPaneDrag(pane.id);
+  };
+
+  const handleHeaderDragEnd = (): void => {
+    onEndPaneDrag();
+  };
+
   const handlePaneDragOver = (event: DragEvent<HTMLDivElement>): void => {
+    // 1. Rearranging an existing split pane by dragging its header
+    if (isPaneDragEvent(event, draggingPaneId)) {
+      if (draggingPaneId === pane.id) {
+        if (paneHover) {
+          onSetHoverTarget(null);
+        }
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = 'move';
+
+      const rect = event.currentTarget.getBoundingClientRect();
+      const zone = detectSplitDropZone(rect, event.clientX, event.clientY);
+      if (paneHover?.mode !== 'move' || paneHover.zone !== zone) {
+        onSetHoverTarget({ targetPaneId: pane.id, mode: 'move', zone });
+      }
+      return;
+    }
+
+    // 2. Dragging a document tab from the top tab bar
     if (!isTabDragEvent(event, draggingTabId)) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
+
+    const isDuplicate = draggingTabId !== null && openDocumentIds.has(draggingTabId);
+    if (isDuplicate) {
+      event.dataTransfer.dropEffect = 'none';
+      if (paneHover?.mode !== 'blocked') {
+        onSetHoverTarget({ targetPaneId: pane.id, mode: 'blocked' });
+      }
+      return;
+    }
+
     event.dataTransfer.dropEffect = 'move';
 
     if (isAtMaxPanes) {
@@ -209,8 +307,25 @@ function SplitPaneView({
   };
 
   const handlePaneDrop = (event: DragEvent<HTMLDivElement>): void => {
-    const sourceId = resolveDroppedDocumentId(event, draggingTabId, documents);
-    if (!sourceId) {
+    // 1. Drop from another split pane's header
+    const sourcePaneId =
+      draggingPaneId || event.dataTransfer.getData(PANE_DRAG_MIME);
+    if (sourcePaneId) {
+      event.preventDefault();
+      event.stopPropagation();
+      onSetHoverTarget(null);
+      if (sourcePaneId !== pane.id) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const zone = detectSplitDropZone(rect, event.clientX, event.clientY);
+        onDropPaneOnPane(sourcePaneId, pane.id, zone);
+      }
+      onEndPaneDrag();
+      return;
+    }
+
+    // 2. Drop from the top document tab bar
+    const sourceDocId = resolveDroppedDocumentId(event, draggingTabId, documents);
+    if (!sourceDocId) {
       onSetHoverTarget(null);
       return;
     }
@@ -219,19 +334,43 @@ function SplitPaneView({
     event.stopPropagation();
     onSetHoverTarget(null);
 
+    if (openDocumentIds.has(sourceDocId)) {
+      return;
+    }
+
     if (isAtMaxPanes) {
-      onAssignDocument(pane.id, sourceId);
+      onAssignDocument(pane.id, sourceDocId);
       return;
     }
 
     const rect = event.currentTarget.getBoundingClientRect();
     const zone = detectSplitDropZone(rect, event.clientX, event.clientY);
-    onDropTabOnPane(sourceId, pane.id, zone);
+    onDropTabOnPane(sourceDocId, pane.id, zone);
   };
+
+  let previewClassName = '';
+  let previewLabel = '';
+  if (paneHover) {
+    if (paneHover.mode === 'blocked') {
+      previewClassName = 'split-drop-preview is-blocked';
+      previewLabel = 'Already in Split View · Drag pane header to move';
+    } else if (paneHover.mode === 'replace') {
+      previewClassName = 'split-drop-preview is-replace';
+      previewLabel = `Replace Pane${draggingTabName ? ` · ${draggingTabName}` : ''} (Max ${MAX_SPLIT_PANES})`;
+    } else if (paneHover.mode === 'move') {
+      previewClassName = `split-drop-preview is-move is-${paneHover.zone}`;
+      previewLabel = `${MOVE_ZONE_LABELS[paneHover.zone]}${draggingPaneName ? ` · ${draggingPaneName}` : ''}`;
+    } else {
+      previewClassName = `split-drop-preview is-${paneHover.zone}`;
+      previewLabel = `${SPLIT_ZONE_LABELS[paneHover.zone]}${draggingTabName ? ` · ${draggingTabName}` : ''}`;
+    }
+  }
 
   return (
     <div
-      className={`split-pane ${isActivePane ? 'is-active' : ''}`}
+      className={`split-pane ${isActivePane ? 'is-active' : ''} ${
+        isBeingDragged ? 'is-dragging' : ''
+      }`}
       onPointerDownCapture={() => {
         if (!isActivePane) {
           onFocusPane(pane.id);
@@ -240,8 +379,24 @@ function SplitPaneView({
       onDragOver={handlePaneDragOver}
       onDrop={handlePaneDrop}
     >
-      <div className="split-pane-header">
+      <div
+        className="split-pane-header"
+        draggable
+        title="Drag this pane header onto another pane's edge to reposition it"
+        onDragStart={handleHeaderDragStart}
+        onDragEnd={handleHeaderDragEnd}
+      >
         <div className="split-pane-title-group">
+          <span className="split-pane-grip" aria-hidden="true">
+            <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor">
+              <circle cx="3" cy="2.5" r="1.1" />
+              <circle cx="7" cy="2.5" r="1.1" />
+              <circle cx="3" cy="6" r="1.1" />
+              <circle cx="7" cy="6" r="1.1" />
+              <circle cx="3" cy="9.5" r="1.1" />
+              <circle cx="7" cy="9.5" r="1.1" />
+            </svg>
+          </span>
           <span
             className={`split-pane-dot ${isActivePane ? 'is-active' : ''}`}
             aria-hidden="true"
@@ -252,11 +407,19 @@ function SplitPaneView({
             aria-label={`Select canvas for ${doc.name}`}
             onChange={(event) => onAssignDocument(pane.id, event.target.value)}
           >
-            {documents.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name}
-              </option>
-            ))}
+            {documents.map((candidate) => {
+              const isUsedElsewhere =
+                candidate.id !== doc.id && openDocumentIds.has(candidate.id);
+              return (
+                <option
+                  key={candidate.id}
+                  value={candidate.id}
+                  disabled={isUsedElsewhere}
+                >
+                  {isUsedElsewhere ? `${candidate.name} (Open)` : candidate.name}
+                </option>
+              );
+            })}
           </select>
           <span className="document-tab-size">
             {stack.width}x{stack.height}
@@ -300,17 +463,8 @@ function SplitPaneView({
       />
 
       {paneHover && (
-        <div
-          className={`split-drop-preview ${
-            paneHover.mode === 'replace' ? 'is-replace' : `is-${paneHover.zone}`
-          }`}
-          aria-hidden="true"
-        >
-          <span className="split-drop-pill">
-            {paneHover.mode === 'replace'
-              ? `Replace Pane${draggingDocName ? ` · ${draggingDocName}` : ''} (Max ${MAX_SPLIT_PANES})`
-              : `${ZONE_LABELS[paneHover.zone]}${draggingDocName ? ` · ${draggingDocName}` : ''}`}
-          </span>
+        <div className={previewClassName} aria-hidden="true">
+          <span className="split-drop-pill">{previewLabel}</span>
         </div>
       )}
     </div>
@@ -320,6 +474,7 @@ function SplitPaneView({
 /**
  * Canvas stage supporting full-screen single view and multi-pane drag-to-split
  * layouts up to 4 panes (1:1, 1:1:1, 1:1:1:1 horizontal/vertical, 2x2, and 1+2).
+ * Prevents duplicate tabs in split view and supports dragging pane headers to rearrange.
  */
 export function CanvasSplitStage({
   documents,
@@ -337,6 +492,7 @@ export function CanvasSplitStage({
   onAssignPaneDocument,
   onCloseSplitPane,
   onDropTabToSplit,
+  onMoveSplitPane,
   onCommitLayerBuffer,
   onChangeSelection,
   onCommitSelection,
@@ -346,16 +502,39 @@ export function CanvasSplitStage({
   onZoomDocumentOut,
 }: CanvasSplitStageProps) {
   const [hoverTarget, setHoverTarget] = useState<StageHoverTarget | null>(null);
+  const [draggingPaneId, setDraggingPaneId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!draggingTabId) {
+    if (!draggingTabId && !draggingPaneId) {
       setHoverTarget(null);
     }
-  }, [draggingTabId]);
+  }, [draggingTabId, draggingPaneId]);
 
-  const draggingDoc = useMemo(
-    () => (draggingTabId ? documents.find((doc) => doc.id === draggingTabId) ?? null : null),
+  const draggingTabDoc = useMemo(
+    () =>
+      draggingTabId
+        ? documents.find((doc) => doc.id === draggingTabId) ?? null
+        : null,
     [documents, draggingTabId],
+  );
+
+  const draggingPaneDoc = useMemo(() => {
+    if (!draggingPaneId || !splitLayout) {
+      return null;
+    }
+    const pane = findSplitPane(splitLayout.root, draggingPaneId);
+    if (!pane) {
+      return null;
+    }
+    return documents.find((doc) => doc.id === pane.documentId) ?? null;
+  }, [draggingPaneId, splitLayout, documents]);
+
+  const openDocumentIds = useMemo(
+    () =>
+      splitLayout
+        ? listSplitDocumentIds(splitLayout.root)
+        : new Set<string>([activeDocument.id]),
+    [splitLayout, activeDocument.id],
   );
 
   const paneCount = useMemo(
@@ -373,8 +552,16 @@ export function CanvasSplitStage({
     }
 
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
 
+    if (draggingTabId === activeDocument.id) {
+      event.dataTransfer.dropEffect = 'none';
+      if (!hoverTarget || hoverTarget.targetPaneId !== null || hoverTarget.mode !== 'blocked') {
+        setHoverTarget({ targetPaneId: null, mode: 'blocked' });
+      }
+      return;
+    }
+
+    event.dataTransfer.dropEffect = 'move';
     const rect = event.currentTarget.getBoundingClientRect();
     const zone = detectSplitDropZone(rect, event.clientX, event.clientY);
     if (
@@ -400,7 +587,7 @@ export function CanvasSplitStage({
     }
 
     const sourceId = resolveDroppedDocumentId(event, draggingTabId, documents);
-    if (!sourceId) {
+    if (!sourceId || sourceId === activeDocument.id) {
       setHoverTarget(null);
       return;
     }
@@ -424,10 +611,13 @@ export function CanvasSplitStage({
           pane={node}
           document={paneDoc}
           documents={documents}
+          openDocumentIds={openDocumentIds}
           isActivePane={splitLayout?.activePaneId === node.id}
           isAtMaxPanes={isAtMaxPanes}
           draggingTabId={draggingTabId}
-          draggingDocName={draggingDoc?.name ?? null}
+          draggingTabName={draggingTabDoc?.name ?? null}
+          draggingPaneId={draggingPaneId}
+          draggingPaneName={draggingPaneDoc?.name ?? null}
           hoverTarget={hoverTarget}
           activeTool={activeTool}
           shapeFillMode={shapeFillMode}
@@ -436,12 +626,18 @@ export function CanvasSplitStage({
           activeColor={activeColor}
           showGrid={showGrid}
           onSetHoverTarget={setHoverTarget}
+          onStartPaneDrag={setDraggingPaneId}
+          onEndPaneDrag={() => {
+            setDraggingPaneId(null);
+            setHoverTarget(null);
+          }}
           onFocusPane={onFocusPane}
           onAssignDocument={onAssignPaneDocument}
           onClosePane={onCloseSplitPane}
           onDropTabOnPane={(docId, targetPaneId, zone) =>
             onDropTabToSplit(docId, targetPaneId, zone)
           }
+          onDropPaneOnPane={onMoveSplitPane}
           onCommitLayerBuffer={onCommitLayerBuffer}
           onChangeSelection={onChangeSelection}
           onCommitSelection={onCommitSelection}
@@ -507,12 +703,17 @@ export function CanvasSplitStage({
 
       {!splitLayout && hoverTarget && hoverTarget.targetPaneId === null && (
         <div
-          className={`split-drop-preview is-${hoverTarget.zone}`}
+          className={`split-drop-preview ${
+            hoverTarget.mode === 'blocked' ? 'is-blocked' : `is-${hoverTarget.zone}`
+          }`}
           aria-hidden="true"
         >
           <span className="split-drop-pill">
-            {ZONE_LABELS[hoverTarget.zone]}
-            {draggingDoc ? ` · ${draggingDoc.name}` : ''}
+            {hoverTarget.mode === 'blocked'
+              ? 'Already open on canvas · Drag a different tab to split'
+              : `${SPLIT_ZONE_LABELS[hoverTarget.zone]}${
+                  draggingTabDoc ? ` · ${draggingTabDoc.name}` : ''
+                }`}
           </span>
         </div>
       )}

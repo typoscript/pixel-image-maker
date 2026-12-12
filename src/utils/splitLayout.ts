@@ -1,7 +1,8 @@
 /**
  * Pure layout tree helpers for multi-pane canvas splitting (up to 4 panes).
- * Supports equal-ratio horizontal/vertical splits (1:1, 1:1:1, 1:1:1:1)
- * as well as nested layouts such as 2x2 grids and 1+2 combinations.
+ * Supports equal-ratio horizontal/vertical splits (1:1, 1:1:1, 1:1:1:1),
+ * nested layouts such as 2x2 grids and 1+2 combinations, duplicate-document
+ * prevention, and drag-to-rearrange pane movement.
  * Keep this module framework-agnostic (zero React dependencies).
  */
 
@@ -64,6 +65,17 @@ export function listSplitPanes(node: SplitNode): SplitPaneLeaf[] {
 }
 
 /**
+ * Collects the set of document IDs currently displayed in a split layout tree.
+ */
+export function listSplitDocumentIds(node: SplitNode): Set<string> {
+  const ids = new Set<string>();
+  for (const pane of listSplitPanes(node)) {
+    ids.add(pane.documentId);
+  }
+  return ids;
+}
+
+/**
  * Finds a leaf pane by ID within a split tree.
  */
 export function findSplitPane(node: SplitNode, paneId: string): SplitPaneLeaf | null {
@@ -72,6 +84,25 @@ export function findSplitPane(node: SplitNode, paneId: string): SplitPaneLeaf | 
   }
   for (const child of node.children) {
     const found = findSplitPane(child, paneId);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Finds the first leaf pane currently displaying `documentId`, if any.
+ */
+export function findPaneByDocumentId(
+  node: SplitNode,
+  documentId: string,
+): SplitPaneLeaf | null {
+  if (node.type === 'pane') {
+    return node.documentId === documentId ? node : null;
+  }
+  for (const child of node.children) {
+    const found = findPaneByDocumentId(child, documentId);
     if (found) {
       return found;
     }
@@ -115,13 +146,95 @@ function normalizeSplitNode(node: SplitNode): SplitNode | null {
 }
 
 /**
+ * Inserts a leaf pane relative to `targetPaneId` along `zone`, flattening into a
+ * same-direction parent group so siblings stay equal (1:1:1, 1:1:1:1).
+ */
+function insertPaneRelativeToTarget(
+  root: SplitNode,
+  targetPaneId: string,
+  paneToInsert: SplitPaneLeaf,
+  zone: SplitDropZone,
+): { root: SplitNode; inserted: boolean } {
+  const direction = zoneToDirection(zone);
+  const insertBefore = isInsertBefore(zone);
+  let inserted = false;
+
+  const walk = (node: SplitNode): SplitNode => {
+    if (node.type === 'pane') {
+      if (node.id !== targetPaneId) {
+        return node;
+      }
+      inserted = true;
+      return {
+        type: 'split',
+        id: generateNodeId('split'),
+        direction,
+        children: insertBefore ? [paneToInsert, node] : [node, paneToInsert],
+      };
+    }
+
+    if (node.direction === direction) {
+      const targetIndex = node.children.findIndex(
+        (child) => child.type === 'pane' && child.id === targetPaneId,
+      );
+      if (targetIndex !== -1) {
+        inserted = true;
+        const nextChildren = [...node.children];
+        const insertIndex = insertBefore ? targetIndex : targetIndex + 1;
+        nextChildren.splice(insertIndex, 0, paneToInsert);
+        return {
+          ...node,
+          children: nextChildren,
+        };
+      }
+    }
+
+    return {
+      ...node,
+      children: node.children.map(walk),
+    };
+  };
+
+  const updated = walk(root);
+  return {
+    root: normalizeSplitNode(updated) ?? root,
+    inserted,
+  };
+}
+
+function prunePaneNode(node: SplitNode, paneId: string): SplitNode | null {
+  if (node.type === 'pane') {
+    return node.id === paneId ? null : node;
+  }
+  const nextChildren: SplitNode[] = [];
+  for (const child of node.children) {
+    const pruned = prunePaneNode(child, paneId);
+    if (pruned) {
+      nextChildren.push(pruned);
+    }
+  }
+  if (nextChildren.length === 0) {
+    return null;
+  }
+  return {
+    ...node,
+    children: nextChildren,
+  };
+}
+
+/**
  * Creates a new 2-pane split layout from a single-canvas view.
+ * Returns `null` if `baseDocumentId === droppedDocumentId` to prevent duplicates.
  */
 export function createInitialSplitLayout(
   baseDocumentId: string,
   droppedDocumentId: string,
   zone: SplitDropZone,
-): SplitLayout {
+): SplitLayout | null {
+  if (baseDocumentId === droppedDocumentId) {
+    return null;
+  }
+
   const basePane = createPaneLeaf(baseDocumentId);
   const droppedPane = createPaneLeaf(droppedDocumentId);
   const direction = zoneToDirection(zone);
@@ -144,12 +257,22 @@ export function createInitialSplitLayout(
 
 /**
  * Updates the document assigned to a specific leaf pane and focuses that pane.
+ * If another pane already displays `documentId`, focuses that existing pane instead
+ * of creating a duplicate.
  */
 export function assignPaneDocument(
   layout: SplitLayout,
   paneId: string,
   documentId: string,
 ): SplitLayout {
+  const existingPane = findPaneByDocumentId(layout.root, documentId);
+  if (existingPane && existingPane.id !== paneId) {
+    return {
+      ...layout,
+      activePaneId: existingPane.id,
+    };
+  }
+
   const updateNode = (node: SplitNode): SplitNode => {
     if (node.type === 'pane') {
       return node.id === paneId ? { ...node, documentId } : node;
@@ -169,8 +292,8 @@ export function assignPaneDocument(
 /**
  * Splits a specific leaf pane along `zone` (flattening into its parent group when
  * the split axis matches for equal 1:1:1 / 1:1:1:1 layout, or nesting for 2x2 / 1+2).
- * When the maximum pane limit (`MAX_SPLIT_PANES`) is already reached, replaces
- * the target pane's document instead.
+ * Prevents adding a document that is already open in the split layout.
+ * When `MAX_SPLIT_PANES` is reached, replaces the target pane's document instead.
  */
 export function splitPaneInLayout(
   layout: SplitLayout,
@@ -178,57 +301,65 @@ export function splitPaneInLayout(
   droppedDocumentId: string,
   zone: SplitDropZone,
 ): SplitLayout {
+  if (findPaneByDocumentId(layout.root, droppedDocumentId)) {
+    return layout;
+  }
+
   if (countSplitPanes(layout.root) >= MAX_SPLIT_PANES) {
     return assignPaneDocument(layout, targetPaneId, droppedDocumentId);
   }
 
-  const direction = zoneToDirection(zone);
-  const insertBefore = isInsertBefore(zone);
   const newPane = createPaneLeaf(droppedDocumentId);
-  let inserted = false;
+  const { root, inserted } = insertPaneRelativeToTarget(
+    layout.root,
+    targetPaneId,
+    newPane,
+    zone,
+  );
 
-  const insertIntoNode = (node: SplitNode): SplitNode => {
-    if (node.type === 'pane') {
-      if (node.id !== targetPaneId) {
-        return node;
-      }
-      inserted = true;
-      return {
-        type: 'split',
-        id: generateNodeId('split'),
-        direction,
-        children: insertBefore ? [newPane, node] : [node, newPane],
-      };
-    }
-
-    // If the target pane is a direct child of a same-direction split group,
-    // insert directly into `children` so siblings stay equal (1:1:1, 1:1:1:1).
-    if (node.direction === direction) {
-      const targetIndex = node.children.findIndex(
-        (child) => child.type === 'pane' && child.id === targetPaneId,
-      );
-      if (targetIndex !== -1) {
-        inserted = true;
-        const nextChildren = [...node.children];
-        const insertIndex = insertBefore ? targetIndex : targetIndex + 1;
-        nextChildren.splice(insertIndex, 0, newPane);
-        return {
-          ...node,
-          children: nextChildren,
-        };
-      }
-    }
-
-    return {
-      ...node,
-      children: node.children.map(insertIntoNode),
-    };
-  };
-
-  const nextRoot = normalizeSplitNode(insertIntoNode(layout.root)) ?? layout.root;
   return {
-    root: nextRoot,
+    root,
     activePaneId: inserted ? newPane.id : layout.activePaneId,
+  };
+}
+
+/**
+ * Moves an existing split pane (`sourcePaneId`) to the specified edge (`zone`)
+ * of another split pane (`targetPaneId`), rearranging the tree without changing
+ * the total pane count (so 4-pane layouts can be freely reorganized).
+ */
+export function movePaneInLayout(
+  layout: SplitLayout,
+  sourcePaneId: string,
+  targetPaneId: string,
+  zone: SplitDropZone,
+): SplitLayout {
+  if (sourcePaneId === targetPaneId) {
+    return layout;
+  }
+
+  const sourcePane = findSplitPane(layout.root, sourcePaneId);
+  const targetPane = findSplitPane(layout.root, targetPaneId);
+  if (!sourcePane || !targetPane) {
+    return layout;
+  }
+
+  const pruned = prunePaneNode(layout.root, sourcePaneId);
+  const normalizedWithoutSource = pruned ? normalizeSplitNode(pruned) : null;
+  if (!normalizedWithoutSource) {
+    return layout;
+  }
+
+  const { root, inserted } = insertPaneRelativeToTarget(
+    normalizedWithoutSource,
+    targetPaneId,
+    sourcePane,
+    zone,
+  );
+
+  return {
+    root,
+    activePaneId: inserted ? sourcePane.id : layout.activePaneId,
   };
 }
 
@@ -243,27 +374,7 @@ export function removePaneFromLayout(
   const beforePanes = listSplitPanes(layout.root);
   const removedIndex = beforePanes.findIndex((pane) => pane.id === paneId);
 
-  const pruneNode = (node: SplitNode): SplitNode | null => {
-    if (node.type === 'pane') {
-      return node.id === paneId ? null : node;
-    }
-    const nextChildren: SplitNode[] = [];
-    for (const child of node.children) {
-      const pruned = pruneNode(child);
-      if (pruned) {
-        nextChildren.push(pruned);
-      }
-    }
-    if (nextChildren.length === 0) {
-      return null;
-    }
-    return {
-      ...node,
-      children: nextChildren,
-    };
-  };
-
-  const prunedRoot = pruneNode(layout.root);
+  const prunedRoot = prunePaneNode(layout.root, paneId);
   const normalized = prunedRoot ? normalizeSplitNode(prunedRoot) : null;
 
   if (!normalized) {

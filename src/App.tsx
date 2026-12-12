@@ -26,8 +26,10 @@ import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
 import {
   assignPaneDocument,
   createInitialSplitLayout,
+  findPaneByDocumentId,
   findSplitPane,
   getAdjacentSplitPane,
+  movePaneInLayout,
   removeDocumentFromLayout,
   removePaneFromLayout,
   splitPaneInLayout,
@@ -210,9 +212,16 @@ export function App() {
       if (selection) {
         commitActiveSelection(selection);
       }
-      setSplitLayout((prev) =>
-        prev ? assignPaneDocument(prev, prev.activePaneId, documentId) : null,
-      );
+      setSplitLayout((prev) => {
+        if (!prev) {
+          return null;
+        }
+        const existingPane = findPaneByDocumentId(prev.root, documentId);
+        if (existingPane) {
+          return { ...prev, activePaneId: existingPane.id };
+        }
+        return assignPaneDocument(prev, prev.activePaneId, documentId);
+      });
       workspace.selectDocument(documentId);
     },
     [selection, commitActiveSelection, workspace],
@@ -236,20 +245,63 @@ export function App() {
 
   const handleDropTabToSplit = useCallback(
     (droppedDocId: string, targetPaneId: string | null, zone: SplitDropZone) => {
+      setDraggingTabId(null);
+
+      if (!splitLayout) {
+        if (droppedDocId === activeDocument.id) {
+          return;
+        }
+        const initial = createInitialSplitLayout(
+          activeDocument.id,
+          droppedDocId,
+          zone,
+        );
+        if (!initial) {
+          return;
+        }
+        if (selection) {
+          commitActiveSelection(selection);
+        }
+        setSplitLayout(initial);
+        workspace.selectDocument(droppedDocId);
+        return;
+      }
+
+      if (findPaneByDocumentId(splitLayout.root, droppedDocId)) {
+        return;
+      }
       if (selection) {
         commitActiveSelection(selection);
       }
-
-      setSplitLayout((prev) => {
-        if (!prev || !targetPaneId) {
-          return createInitialSplitLayout(activeDocument.id, droppedDocId, zone);
-        }
-        return splitPaneInLayout(prev, targetPaneId, droppedDocId, zone);
-      });
-      setDraggingTabId(null);
+      if (!targetPaneId) {
+        return;
+      }
+      setSplitLayout((prev) =>
+        prev ? splitPaneInLayout(prev, targetPaneId, droppedDocId, zone) : null,
+      );
       workspace.selectDocument(droppedDocId);
     },
-    [selection, commitActiveSelection, activeDocument.id, workspace],
+    [splitLayout, selection, commitActiveSelection, activeDocument.id, workspace],
+  );
+
+  const handleMoveSplitPane = useCallback(
+    (sourcePaneId: string, targetPaneId: string, zone: SplitDropZone) => {
+      if (!splitLayout || sourcePaneId === targetPaneId) {
+        return;
+      }
+      const sourcePane = findSplitPane(splitLayout.root, sourcePaneId);
+      if (!sourcePane) {
+        return;
+      }
+      if (selection) {
+        commitActiveSelection(selection);
+      }
+      setSplitLayout((prev) =>
+        prev ? movePaneInLayout(prev, sourcePaneId, targetPaneId, zone) : null,
+      );
+      workspace.selectDocument(sourcePane.documentId);
+    },
+    [splitLayout, selection, commitActiveSelection, workspace],
   );
 
   const handleFocusPane = useCallback(
@@ -504,6 +556,7 @@ export function App() {
             onAssignPaneDocument={handleAssignPaneDocument}
             onCloseSplitPane={handleCloseSplitPane}
             onDropTabToSplit={handleDropTabToSplit}
+            onMoveSplitPane={handleMoveSplitPane}
             onCommitLayerBuffer={workspace.commitLayerBufferForDocument}
             onChangeSelection={setSelection}
             onCommitSelection={commitActiveSelection}
