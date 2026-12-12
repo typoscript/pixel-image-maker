@@ -24,6 +24,31 @@ function generateNodeId(prefix: 'pane' | 'split'): string {
   return id;
 }
 
+/**
+ * Advances the internal split node ID counter past any IDs present in a restored
+ * layout so subsequent split operations never collide with loaded IDs.
+ */
+export function syncSplitNodeCounterFromLayout(layout: SplitLayout | null): void {
+  if (!layout) {
+    return;
+  }
+  const visit = (node: SplitNode): void => {
+    const match = /^(?:pane|split)-(\d+)$/.exec(node.id);
+    if (match?.[1]) {
+      const parsed = Number(match[1]);
+      if (parsed >= nextSplitNodeCounter) {
+        nextSplitNodeCounter = parsed + 1;
+      }
+    }
+    if (node.type === 'split') {
+      for (const child of node.children) {
+        visit(child);
+      }
+    }
+  };
+  visit(layout.root);
+}
+
 function createPaneLeaf(documentId: string): SplitPaneLeaf {
   return {
     type: 'pane',

@@ -349,6 +349,49 @@ function prepareCanvasSurface(
   ctx.imageSmoothingEnabled = false;
 }
 
+function drawSymmetryGuides(
+  ctx: CanvasRenderingContext2D,
+  gridWidth: number,
+  gridHeight: number,
+  cellSize: number,
+  options: CanvasRenderOptions,
+): void {
+  const mode = options.symmetryMode ?? 'none';
+  if (mode === 'none') {
+    return;
+  }
+
+  const canvasWidth = gridWidth * cellSize;
+  const canvasHeight = gridHeight * cellSize;
+  const centerX = Math.floor((gridWidth * cellSize) / 2) + 0.5;
+  const centerY = Math.floor((gridHeight * cellSize) / 2) + 0.5;
+
+  const strokeAxis = (): void => {
+    ctx.beginPath();
+    if (mode === 'horizontal' || mode === 'both') {
+      ctx.moveTo(centerX, 0);
+      ctx.lineTo(centerX, canvasHeight);
+    }
+    if (mode === 'vertical' || mode === 'both') {
+      ctx.moveTo(0, centerY);
+      ctx.lineTo(canvasWidth, centerY);
+    }
+    ctx.stroke();
+  };
+
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(13, 16, 23, 0.72)';
+  ctx.setLineDash([6, 4]);
+  strokeAxis();
+
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.95)';
+  ctx.setLineDash([6, 4]);
+  strokeAxis();
+  ctx.restore();
+}
+
 /**
  * Renders a single pixel buffer, transparency checkerboard, optional preview overlay,
  * and optional grid overlay onto a 2D canvas context using crisp integer scaling.
@@ -368,6 +411,7 @@ export function renderPixelBufferToCanvas(
   }
 
   drawGridOverlay(ctx, buffer.width, buffer.height, cellSize, options);
+  drawSymmetryGuides(ctx, buffer.width, buffer.height, cellSize, options);
 }
 
 /**
@@ -418,6 +462,7 @@ export function renderLayerStackToCanvas(
   }
 
   drawGridOverlay(ctx, stack.width, stack.height, cellSize, options);
+  drawSymmetryGuides(ctx, stack.width, stack.height, cellSize, options);
 
   if (options.selectionOverlay) {
     drawSelectionOutline(ctx, stack, cellSize, options.selectionOverlay);

@@ -22,9 +22,9 @@ interface ShortcutGroup {
 
 const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
-    title: 'Drawing & Shapes',
+    title: 'Drawing, Shapes & Mirror Symmetry',
     description:
-      'Drag with Pen or Eraser for gap-free pixel strokes. Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap to 45 deg, squares, or circles.',
+      'Drag with Pen or Eraser for gap-free pixel strokes. Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap to 45 deg, squares, or circles. Press X to cycle Mirror Symmetry (Horizontal, Vertical, or 4-Way) with live dashed center guide lines.',
   },
   {
     title: 'Select, Move & Auto Outline',
@@ -47,9 +47,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Open multiple independent canvases with + New or Alt+N. Drag tabs horizontally to reorder, or drag any other tab onto the top, bottom, left, or right edge of a canvas pane to split up to 8 unique panes (1:1, 1:1:1, 2x2, 4x2, and custom grids). Drag any split pane header onto another pane edge to rearrange panes freely, or press [ / ] to switch.',
   },
   {
-    title: 'Import & Export',
+    title: 'Auto-Save, Project Files & Export',
     description:
-      'Import PNG, JPG, WebP, GIF, SVG, BMP, ICO, or AVIF images into a New Layer, Replace Layer, or New Tab with color quantization. Export flattened visible layers as PNG, SVG, WebP, JPG, or multi-size ICO (Favicon).',
+      'Your workspace tabs, layers, and split layout auto-save locally in IndexedDB so refreshes restore your session. Use Save (Ctrl/Cmd+S) and Open for portable .pim.json project files, Import for external images, or Export for PNG, SVG, WebP, JPG, and multi-size ICO.',
   },
 ];
 
@@ -66,6 +66,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['R'], action: 'Rectangle tool (Shift: square)' },
       { keys: ['C'], action: 'Ellipse tool (Shift: circle)' },
       { keys: ['O'], action: 'Apply 1px Auto Outline (4-Way / 8-Way)' },
+      { keys: ['X'], action: 'Cycle Mirror Symmetry (Off / H / V / 4-Way)' },
     ],
   },
   {
@@ -81,6 +82,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl/Cmd', '+', 'A'], action: 'Select entire active layer' },
       { keys: ['Arrows'], action: 'Nudge selection 1px (Shift: 5px)' },
       { keys: ['Enter', '/', 'Del'], action: 'Apply / Delete active selection' },
+      { keys: ['Ctrl/Cmd', '+', 'S'], action: 'Save workspace project (.pim.json)' },
       { keys: ['Ctrl/Cmd', '+', 'Z'], action: 'Undo' },
       { keys: ['Ctrl/Cmd', '+', 'Y'], action: 'Redo (or Shift+Z)' },
       { keys: ['Ctrl/Cmd', '+', '+ / -'], action: 'Zoom canvas in / out' },

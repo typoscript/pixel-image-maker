@@ -10,6 +10,7 @@ import {
   removeDocumentFromLayout,
   removePaneFromLayout,
   splitPaneInLayout,
+  syncSplitNodeCounterFromLayout,
 } from '../utils/splitLayout';
 
 export interface UseSplitViewParams {
@@ -25,6 +26,7 @@ export interface UseSplitViewResult {
   splitLayout: SplitLayout | null;
   draggingTabId: string | null;
   setDraggingTabId: (documentId: string | null) => void;
+  restoreSplitLayout: (layout: SplitLayout | null) => void;
   selectDocument: (documentId: string) => void;
   closeDocument: (documentId: string) => void;
   syncCreatedDocument: (documentId: string) => void;
@@ -60,6 +62,12 @@ export function useSplitView({
 }: UseSplitViewParams): UseSplitViewResult {
   const [splitLayout, setSplitLayout] = useState<SplitLayout | null>(null);
   const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
+
+  const restoreSplitLayout = useCallback((layout: SplitLayout | null) => {
+    syncSplitNodeCounterFromLayout(layout);
+    setDraggingTabId(null);
+    setSplitLayout(layout);
+  }, []);
 
   const selectDocument = useCallback(
     (documentId: string) => {
@@ -226,6 +234,7 @@ export function useSplitView({
     splitLayout,
     draggingTabId,
     setDraggingTabId,
+    restoreSplitLayout,
     selectDocument,
     closeDocument,
     syncCreatedDocument,

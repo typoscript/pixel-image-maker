@@ -16,6 +16,8 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
   - **Select & Move (`M`):** Select regions using `Rect`, `Ellipse` (`Shift` locks square/circle), `Wand` (click a contiguous color region or `Shift+Click` an entire connected multi-color shape), or `Ctrl/Cmd+A` (full layer), then drag or nudge with Arrow keys (`1px`, `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
   - **Drag-Based Shapes (`L` Line, `R` Rectangle, `C` Ellipse):** Real-time non-destructive canvas preview during drag, `Outline` / `Filled` mode toggle, atomic single-step Undo on release, and `Shift` constraint for 45° lines, perfect squares, and circles.
   - **Auto Outline (`O`):** Automatically paints a crisp 1px outer border (`4-Way` cardinal edges or `8-Way` thick sticker corners) around opaque pixels in the current selection or entire active layer using its own dedicated outline color picker (defaults to `#000000`) without changing your brush color.
+  - **Mirror Symmetry (`X`):** Toggle live `Horizontal` (left/right), `Vertical` (top/bottom), or `4-Way` quadrant mirroring across Pen, Eraser, Flood Fill, Line, Rectangle, and Ellipse with crisp dashed center guide lines.
+- **Auto-Save & Project Files (`.pim.json`):** Workspaces (all tabs, layers, visibility/opacity, zoom, and split layouts) automatically save locally via IndexedDB (with `localStorage` fallback) and restore on page reload. Save (`Ctrl/Cmd+S`) or open portable `.pim.json` project files anytime to back up or share multi-layer work.
 - **Color Palette & Favorite Slots (`1`–`9`):** 9 persistent favorite color slots (`localStorage`) with instant `1`–`9` selection, direct inline color pickers on every slot (click the edit icon, double-click a slot, or click an already-selected slot), plus `Shift+1`–`9` / right-click save, curated 32-color pixel-art swatch grid, `#RRGGBB` hex input, and custom swatch saving.
 - **Multi-Canvas Tabs & Drag-to-Split View (Up to 8 Unique Panes):** Work on multiple independent pixel artworks via the document tab bar (drag tabs to reorder, double-click to rename, `[` / `]` to switch). Drag any non-duplicate tab onto the top, bottom, left, or right edge of any canvas pane to preview and snap into multi-pane layouts up to 8 panes (`1:1`, `1:1:1`, `2x2`, `4x2`, or custom horizontal/vertical combinations), and drag any split pane's header bar onto another pane's edge to freely rearrange the split layout.
 - **Photoshop-Style Layers:** Stack multiple layers per canvas with live mini thumbnails, visibility toggles, opacity slider (`0%`–`100%`), inline renaming, reordering (`Up`/`Down`), duplication, merge-down, deletion, and automatic Porter-Duff compositing on PNG/SVG export.
@@ -40,6 +42,8 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `R` | Select **Rectangle** tool (`Shift` locks square) |
 | `C` | Select **Ellipse** tool (`Shift` locks circle) |
 | `O` | Apply **1px Auto Outline** (`4-Way` / `8-Way`) around selection or active layer |
+| `X` | Cycle **Mirror Symmetry** (`Off` → `Horizontal` → `Vertical` → `4-Way`) |
+| `Ctrl+S` / `Cmd+S` | **Save Project** file (`.pim.json`) with all tabs, layers, and split layout |
 | `Ctrl+A` / `Cmd+A` | **Select All** pixels on the active layer |
 | `Arrow Keys` | **Nudge** active selection `1px` (`Shift+Arrow`: `5px`) |
 | `Alt+Drag` | **Duplicate** and move active selection |

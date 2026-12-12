@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { CanvasSplitStage } from './components/CanvasSplitStage';
 import { DocumentTabBar } from './components/DocumentTabBar';
 import { ExportModal } from './components/ExportModal';
@@ -21,10 +22,18 @@ import {
   liftSelectionPixels,
   translateSelection,
 } from './engine/selection';
+import { getNextSymmetryMode } from './engine/symmetry';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
 import { useSplitView } from './hooks/useSplitView';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
+import {
+  downloadProjectFile,
+  loadAutoSaveProject,
+  parseProjectJson,
+  saveAutoSaveProject,
+  serializeWorkspaceToProject,
+} from './utils/projectStorage';
 import type {
   CanvasToolOptions,
   DrawingTool,
@@ -38,12 +47,14 @@ import type {
   ResizeAnchor,
   SelectionShape,
   ShapeFillMode,
+  SymmetryMode,
 } from './types';
 
 export function App() {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
+  const [symmetryMode, setSymmetryMode] = useState<SymmetryMode>('none');
   const [outlineColor, setOutlineColor] = useState<HexColor>('#000000');
   const [outlineConnectivity, setOutlineConnectivity] =
     useState<OutlineConnectivity>('4-way');
@@ -55,6 +66,18 @@ export function App() {
   const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
+  const [hasHydratedAutoSave, setHasHydratedAutoSave] = useState<boolean>(false);
+  const [autoSaveState, setAutoSaveState] = useState<
+    'idle' | 'saving' | 'saved' | 'restored'
+  >('idle');
+  const [projectNotice, setProjectNotice] = useState<{
+    kind: 'info' | 'error';
+    text: string;
+  } | null>(null);
+
+  const projectFileInputRef = useRef<HTMLInputElement | null>(null);
+  const skipInitialAutoSaveRef = useRef<boolean>(true);
+  const noticeTimerRef = useRef<number | null>(null);
 
   const clearTransientOverlay = useCallback(() => {
     setHoverPoint(null);
@@ -80,11 +103,34 @@ export function App() {
       activeTool,
       shapeFillMode,
       selectionShape,
+      symmetryMode,
       activeColor,
       showGrid,
     }),
-    [activeTool, shapeFillMode, selectionShape, activeColor, showGrid],
+    [activeTool, shapeFillMode, selectionShape, symmetryMode, activeColor, showGrid],
   );
+
+  const showProjectNotice = useCallback(
+    (kind: 'info' | 'error', text: string) => {
+      setProjectNotice({ kind, text });
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+      noticeTimerRef.current = window.setTimeout(() => {
+        setProjectNotice(null);
+        noticeTimerRef.current = null;
+      }, kind === 'error' ? 5000 : 3000);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
 
   // --- Selection & Auto Outline Actions ---
 
@@ -116,6 +162,115 @@ export function App() {
     onPrevWorkspaceDocument: workspace.prevDocument,
     onNextWorkspaceDocument: workspace.nextDocument,
   });
+
+  // Restore auto-saved workspace from IndexedDB / localStorage on startup.
+  const { restoreWorkspace } = workspace;
+  const { restoreSplitLayout } = splitView;
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadAutoSaveProject().then((restored) => {
+      if (cancelled) {
+        return;
+      }
+      if (restored) {
+        restoreWorkspace(restored.documents, restored.activeDocumentId);
+        restoreSplitLayout(restored.splitLayout);
+        setAutoSaveState('restored');
+      }
+      setHasHydratedAutoSave(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [restoreWorkspace, restoreSplitLayout]);
+
+  // Debounced automatic persistence whenever workspace documents or split layout change.
+  useEffect(() => {
+    if (!hasHydratedAutoSave) {
+      return;
+    }
+    if (skipInitialAutoSaveRef.current) {
+      skipInitialAutoSaveRef.current = false;
+      return;
+    }
+
+    setAutoSaveState('saving');
+    const timer = window.setTimeout(() => {
+      const project = serializeWorkspaceToProject(
+        workspace.documents,
+        activeDocument.id,
+        splitView.splitLayout,
+      );
+      void saveAutoSaveProject(project).then(() => {
+        setAutoSaveState('saved');
+      });
+    }, 600);
+
+    return () => window.clearTimeout(timer);
+  }, [hasHydratedAutoSave, workspace.documents, activeDocument.id, splitView.splitLayout]);
+
+  const handleCycleSymmetryMode = useCallback(() => {
+    setSymmetryMode((prev) => getNextSymmetryMode(prev));
+  }, []);
+
+  const handleSaveProject = useCallback(() => {
+    flushSelectionIfPresent();
+    const project = serializeWorkspaceToProject(
+      workspace.documents,
+      activeDocument.id,
+      splitView.splitLayout,
+    );
+    void saveAutoSaveProject(project);
+    downloadProjectFile(project, activeDocument.name);
+    setAutoSaveState('saved');
+    showProjectNotice('info', `Saved ${activeDocument.name}.pim.json`);
+  }, [
+    flushSelectionIfPresent,
+    workspace.documents,
+    activeDocument.id,
+    activeDocument.name,
+    splitView.splitLayout,
+    showProjectNotice,
+  ]);
+
+  const handleOpenProject = useCallback(() => {
+    projectFileInputRef.current?.click();
+  }, []);
+
+  const handleProjectFileSelected = useCallback(
+    async (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) {
+        return;
+      }
+
+      try {
+        const text = await file.text();
+        const parsed = parseProjectJson(text);
+        if (!parsed.ok) {
+          showProjectNotice('error', parsed.error);
+          return;
+        }
+
+        setSelection(null);
+        restoreWorkspace(parsed.data.documents, parsed.data.activeDocumentId);
+        restoreSplitLayout(parsed.data.splitLayout);
+        const snapshot = serializeWorkspaceToProject(
+          parsed.data.documents,
+          parsed.data.activeDocumentId,
+          parsed.data.splitLayout,
+        );
+        void saveAutoSaveProject(snapshot);
+        setAutoSaveState('saved');
+        showProjectNotice('info', `Loaded ${file.name}`);
+      } catch {
+        showProjectNotice('error', 'Could not read the selected project file.');
+      }
+    },
+    [restoreWorkspace, restoreSplitLayout, showProjectNotice],
+  );
 
   const handleCancelSelection = useCallback(() => {
     setSelection(null);
@@ -307,6 +462,8 @@ export function App() {
     onCancelSelection: handleCancelSelection,
     onDeleteSelection: handleDeleteSelection,
     onApplyAutoOutline: handleApplyAutoOutline,
+    onCycleSymmetryMode: handleCycleSymmetryMode,
+    onSaveProject: handleSaveProject,
     onSelectFavorite: handleSelectFavorite,
     onSaveFavorite: handleSaveFavorite,
     onPrevDocument: splitView.prevDocumentOrPane,
@@ -318,6 +475,17 @@ export function App() {
   const hoveredColor = hoverPoint
     ? getPixel(compositedBuffer, hoverPoint.x, hoverPoint.y)
     : null;
+
+  const saveStatusText = projectNotice
+    ? projectNotice.text
+    : autoSaveState === 'saving'
+      ? 'Saving...'
+      : autoSaveState === 'saved'
+        ? 'Auto-saved'
+        : autoSaveState === 'restored'
+          ? 'Session restored'
+          : null;
+  const saveStatusIsError = projectNotice?.kind === 'error';
 
   return (
     <div className="app-shell">
@@ -339,6 +507,7 @@ export function App() {
           activeTool={activeTool}
           shapeFillMode={shapeFillMode}
           selectionShape={selectionShape}
+          symmetryMode={symmetryMode}
           outlineColor={outlineColor}
           outlineConnectivity={outlineConnectivity}
           canApplyAutoOutline={activeLayer.visible}
@@ -351,6 +520,7 @@ export function App() {
           onSelectTool={handleSelectTool}
           onChangeShapeFillMode={setShapeFillMode}
           onChangeSelectionShape={setSelectionShape}
+          onCycleSymmetryMode={handleCycleSymmetryMode}
           onChangeOutlineColor={setOutlineColor}
           onApplyAutoOutline={handleApplyAutoOutline}
           onToggleOutlineConnectivity={handleToggleOutlineConnectivity}
@@ -361,6 +531,8 @@ export function App() {
           onZoomOut={workspace.zoomOut}
           onZoomReset={workspace.zoomReset}
           onClear={handleClearLayer}
+          onOpenProject={handleOpenProject}
+          onSaveProject={handleSaveProject}
           onOpenImport={() => setIsImportOpen(true)}
           onOpenExport={handleOpenExport}
           onOpenHelp={() => setIsHelpOpen(true)}
@@ -410,9 +582,12 @@ export function App() {
             activeTool={activeTool}
             selectionShape={selectionShape}
             shapeFillMode={shapeFillMode}
+            symmetryMode={symmetryMode}
             hoverPoint={hoverPoint}
             hoveredColor={hoveredColor}
             selection={selection}
+            saveStatusText={saveStatusText}
+            saveStatusIsError={saveStatusIsError}
           />
         </main>
 
@@ -480,6 +655,15 @@ export function App() {
       />
 
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+
+      <input
+        ref={projectFileInputRef}
+        type="file"
+        accept=".pim.json,.json,application/json"
+        style={{ display: 'none' }}
+        aria-hidden="true"
+        onChange={handleProjectFileSelected}
+      />
     </div>
   );
 }

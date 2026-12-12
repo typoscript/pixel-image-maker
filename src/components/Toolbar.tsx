@@ -6,12 +6,14 @@ import type {
   OutlineConnectivity,
   SelectionShape,
   ShapeFillMode,
+  SymmetryMode,
 } from '../types';
 
 export interface ToolbarProps {
   activeTool: DrawingTool;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  symmetryMode: SymmetryMode;
   outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
   canApplyAutoOutline: boolean;
@@ -24,6 +26,7 @@ export interface ToolbarProps {
   onSelectTool: (tool: DrawingTool) => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
+  onCycleSymmetryMode: () => void;
   onChangeOutlineColor: (color: HexColor) => void;
   onApplyAutoOutline: () => void;
   onToggleOutlineConnectivity: () => void;
@@ -34,6 +37,8 @@ export interface ToolbarProps {
   onZoomOut: () => void;
   onZoomReset: () => void;
   onClear: () => void;
+  onOpenProject: () => void;
+  onSaveProject: () => void;
   onOpenImport: () => void;
   onOpenExport: () => void;
   onOpenHelp: () => void;
@@ -154,6 +159,7 @@ export function Toolbar({
   activeTool,
   shapeFillMode,
   selectionShape,
+  symmetryMode,
   outlineColor,
   outlineConnectivity,
   canApplyAutoOutline,
@@ -166,6 +172,7 @@ export function Toolbar({
   onSelectTool,
   onChangeShapeFillMode,
   onChangeSelectionShape,
+  onCycleSymmetryMode,
   onChangeOutlineColor,
   onApplyAutoOutline,
   onToggleOutlineConnectivity,
@@ -176,12 +183,26 @@ export function Toolbar({
   onZoomOut,
   onZoomReset,
   onClear,
+  onOpenProject,
+  onSaveProject,
   onOpenImport,
   onOpenExport,
   onOpenHelp,
 }: ToolbarProps) {
   const zoomPercent = Math.round(zoom * 100);
   const isFillModeRelevant = activeTool === 'rectangle' || activeTool === 'ellipse';
+  const symmetryLabels: Record<SymmetryMode, string> = {
+    none: 'Off',
+    horizontal: 'H',
+    vertical: 'V',
+    both: '4-Way',
+  };
+  const symmetryDescriptions: Record<SymmetryMode, string> = {
+    none: 'Off',
+    horizontal: 'Horizontal (Left/Right)',
+    vertical: 'Vertical (Top/Bottom)',
+    both: '4-Way Quadrant',
+  };
 
   return (
     <section className="toolbar" aria-label="Editor Toolbar">
@@ -348,6 +369,22 @@ export function Toolbar({
 
         <button
           type="button"
+          className={`toolbar-btn ${symmetryMode !== 'none' ? 'is-active' : ''}`}
+          aria-pressed={symmetryMode !== 'none'}
+          title={`Mirror Symmetry: ${symmetryDescriptions[symmetryMode]} - Click or press X to cycle (Off -> H -> V -> 4-Way)`}
+          onClick={onCycleSymmetryMode}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <line x1="12" y1="3" x2="12" y2="21" strokeDasharray="3 2.5" />
+            <polygon points="9 7 4 12 9 17 9 7" />
+            <polygon points="15 7 20 12 15 17 15 7" />
+          </svg>
+          <span>Mirror: {symmetryLabels[symmetryMode]}</span>
+          <kbd className="toolbar-kbd">X</kbd>
+        </button>
+
+        <button
+          type="button"
           className="toolbar-btn"
           disabled={!canZoomOut}
           title="Zoom Out (Ctrl/Cmd+-)"
@@ -444,6 +481,33 @@ export function Toolbar({
           onClick={onToggleOutlineConnectivity}
         >
           {outlineConnectivity === '4-way' ? '4-Way' : '8-Way'}
+        </button>
+      </div>
+
+      <div className="toolbar-group" role="group" aria-label="Project Files">
+        <button
+          type="button"
+          className="toolbar-btn"
+          title="Open saved project file (.pim.json)"
+          onClick={onOpenProject}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+          </svg>
+          <span>Open</span>
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn"
+          title="Save full workspace project (.pim.json) (Ctrl/Cmd+S)"
+          onClick={onSaveProject}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+            <polyline points="17 21 17 13 7 13 7 21" />
+            <polyline points="7 3 7 8 15 8" />
+          </svg>
+          <span>Save</span>
         </button>
       </div>
 

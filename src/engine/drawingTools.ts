@@ -12,9 +12,11 @@ import type {
   PixelBuffer,
   PixelColor,
   ShapeFillMode,
+  SymmetryMode,
 } from '../types';
 import { getPixel, getPixelIndex, isWithinBounds } from './pixelBuffer';
 import { getBresenhamLinePoints, getShapePixels } from './shapeTools';
+import { expandPointsWithSymmetry, getSymmetricPoints } from './symmetry';
 
 export {
   constrainShapeEndPoint,
@@ -44,10 +46,15 @@ export function drawPixelPoints(
   buffer: PixelBuffer,
   points: readonly GridPoint[],
   color: PixelColor,
+  symmetryMode: SymmetryMode = 'none',
 ): ToolOperationResult {
+  const effectivePoints =
+    symmetryMode === 'none'
+      ? points
+      : expandPointsWithSymmetry(points, buffer, symmetryMode);
   let nextPixels: PixelColor[] | null = null;
 
-  for (const point of points) {
+  for (const point of effectivePoints) {
     if (!isWithinBounds(buffer, point.x, point.y)) {
       continue;
     }
@@ -90,15 +97,46 @@ export function drawStrokeSegment(
   start: GridPoint,
   end: GridPoint,
   color: PixelColor,
+  symmetryMode: SymmetryMode = 'none',
 ): ToolOperationResult {
-  return drawPixelPoints(buffer, getBresenhamLinePoints(start, end), color);
+  return drawPixelPoints(
+    buffer,
+    getBresenhamLinePoints(start, end),
+    color,
+    symmetryMode,
+  );
 }
 
 /**
- * Performs an iterative 4-connected flood fill starting from `origin`.
+ * Performs an iterative 4-connected flood fill starting from `origin` (and its
+ * mirrored seed coordinates when `symmetryMode` is enabled).
  * Uses an explicit stack of flat indices to avoid call-stack overflow even on `100x100` grids.
  */
 export function floodFill(
+  buffer: PixelBuffer,
+  origin: GridPoint,
+  replacementColor: PixelColor,
+  symmetryMode: SymmetryMode = 'none',
+): ToolOperationResult {
+  const seeds = getSymmetricPoints(origin, buffer, symmetryMode);
+  let currentBuffer = buffer;
+  let anyChanged = false;
+
+  for (const seed of seeds) {
+    const step = floodFillSingle(currentBuffer, seed, replacementColor);
+    if (step.changed) {
+      currentBuffer = step.buffer;
+      anyChanged = true;
+    }
+  }
+
+  return {
+    buffer: currentBuffer,
+    changed: anyChanged,
+  };
+}
+
+function floodFillSingle(
   buffer: PixelBuffer,
   origin: GridPoint,
   replacementColor: PixelColor,
@@ -192,14 +230,27 @@ export function applyDrawingTool(
   previousPoint?: GridPoint,
   shapeFillMode: ShapeFillMode = 'outline',
   constrainAspect: boolean = false,
+  symmetryMode: SymmetryMode = 'none',
 ): ToolOperationResult {
   switch (tool) {
     case 'pencil':
-      return drawStrokeSegment(buffer, previousPoint ?? point, point, activeColor);
+      return drawStrokeSegment(
+        buffer,
+        previousPoint ?? point,
+        point,
+        activeColor,
+        symmetryMode,
+      );
     case 'eraser':
-      return drawStrokeSegment(buffer, previousPoint ?? point, point, null);
+      return drawStrokeSegment(
+        buffer,
+        previousPoint ?? point,
+        point,
+        null,
+        symmetryMode,
+      );
     case 'fill':
-      return floodFill(buffer, point, activeColor);
+      return floodFill(buffer, point, activeColor, symmetryMode);
     case 'eyedropper':
       return {
         buffer,
@@ -221,7 +272,7 @@ export function applyDrawingTool(
         shapeFillMode,
         constrainAspect,
       );
-      return drawPixelPoints(buffer, shapePoints, activeColor);
+      return drawPixelPoints(buffer, shapePoints, activeColor, symmetryMode);
     }
   }
 }

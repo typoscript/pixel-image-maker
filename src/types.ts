@@ -81,12 +81,18 @@ export type ToolType = DrawingTool;
 export type ShapeFillMode = 'outline' | 'filled';
 
 /**
+ * Mirror symmetry axis mode applied during drawing, erasing, filling, and shape creation.
+ */
+export type SymmetryMode = 'none' | 'horizontal' | 'vertical' | 'both';
+
+/**
  * Shared editor tool and rendering options passed into canvas viewports.
  */
 export interface CanvasToolOptions {
   activeTool: DrawingTool;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  symmetryMode: SymmetryMode;
   activeColor: HexColor;
   showGrid: boolean;
 }
@@ -244,6 +250,8 @@ export interface CanvasRenderOptions {
   previewOverlay?: CanvasPreviewOverlay | null;
   /** Optional marquee selection border and lifted floating pixels. */
   selectionOverlay?: CanvasSelectionOverlay | null;
+  /** Optional mirror symmetry guide axis mode (`none` draws no guide lines). */
+  symmetryMode?: SymmetryMode;
 }
 
 /**

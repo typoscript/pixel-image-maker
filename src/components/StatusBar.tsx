@@ -7,6 +7,7 @@ import type {
   PixelSelection,
   SelectionShape,
   ShapeFillMode,
+  SymmetryMode,
 } from '../types';
 
 export interface StatusBarProps {
@@ -16,14 +17,23 @@ export interface StatusBarProps {
   activeTool: DrawingTool;
   selectionShape: SelectionShape;
   shapeFillMode: ShapeFillMode;
+  symmetryMode: SymmetryMode;
   hoverPoint: GridPoint | null;
   hoveredColor: PixelColor;
   selection: PixelSelection | null;
+  saveStatusText: string | null;
+  saveStatusIsError?: boolean;
 }
+
+const SYMMETRY_STATUS_LABELS: Record<Exclude<SymmetryMode, 'none'>, string> = {
+  horizontal: 'Horizontal',
+  vertical: 'Vertical',
+  both: '4-Way',
+};
 
 /**
  * Bottom status bar displaying active canvas dimensions, layer name, active tool,
- * hovered pixel coordinates/color, and contextual keyboard hints.
+ * symmetry mode, hovered pixel coordinates/color, auto-save status, and hints.
  */
 export function StatusBar({
   dimensions,
@@ -32,9 +42,12 @@ export function StatusBar({
   activeTool,
   selectionShape,
   shapeFillMode,
+  symmetryMode,
   hoverPoint,
   hoveredColor,
   selection,
+  saveStatusText,
+  saveStatusIsError = false,
 }: StatusBarProps) {
   return (
     <footer className="status-bar" aria-label="Editor Status">
@@ -75,6 +88,14 @@ export function StatusBar({
             </span>
           </span>
         )}
+        {symmetryMode !== 'none' && (
+          <span className="status-item">
+            Mirror:{' '}
+            <span className="status-mono status-accent">
+              {SYMMETRY_STATUS_LABELS[symmetryMode]}
+            </span>
+          </span>
+        )}
         <span className="status-item">
           Cursor:{' '}
           <span className="status-mono">
@@ -100,10 +121,18 @@ export function StatusBar({
       </div>
 
       <div className="status-group">
+        {saveStatusText && (
+          <span
+            className={`status-save-badge ${saveStatusIsError ? 'is-error' : ''}`}
+            role={saveStatusIsError ? 'alert' : 'status'}
+          >
+            {saveStatusText}
+          </span>
+        )}
         <span>
           {selection
             ? `Selected ${selection.basePoints.length} px · Drag / Arrows to move · Enter apply · Del clear · Esc cancel`
-            : '[ / ] Tabs · 1-9 Colors · M Select · ? Help'}
+            : 'X Mirror · Ctrl+S Save · [ / ] Tabs · ? Help'}
         </span>
       </div>
     </footer>

@@ -16,6 +16,8 @@ export interface UseEditorShortcutsOptions {
   onCancelSelection: () => void;
   onDeleteSelection: () => void;
   onApplyAutoOutline: () => void;
+  onCycleSymmetryMode: () => void;
+  onSaveProject: () => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number) => void;
   onPrevDocument: () => void;
@@ -87,6 +89,8 @@ export function useEditorShortcuts({
   onCancelSelection,
   onDeleteSelection,
   onApplyAutoOutline,
+  onCycleSymmetryMode,
+  onSaveProject,
   onSelectFavorite,
   onSaveFavorite,
   onPrevDocument,
@@ -104,6 +108,11 @@ export function useEditorShortcuts({
       const hasPrimaryModifier = event.ctrlKey || event.metaKey;
 
       if (hasPrimaryModifier) {
+        if (key === 's') {
+          event.preventDefault();
+          onSaveProject();
+          return;
+        }
         if (key === 'a') {
           event.preventDefault();
           onSelectAll();
@@ -236,6 +245,12 @@ export function useEditorShortcuts({
         return;
       }
 
+      if (key === 'x') {
+        event.preventDefault();
+        onCycleSymmetryMode();
+        return;
+      }
+
       const nextTool = TOOL_SHORTCUT_MAP[key];
       if (nextTool) {
         event.preventDefault();
@@ -260,6 +275,8 @@ export function useEditorShortcuts({
     onCancelSelection,
     onDeleteSelection,
     onApplyAutoOutline,
+    onCycleSymmetryMode,
+    onSaveProject,
     onSelectFavorite,
     onSaveFavorite,
     onPrevDocument,

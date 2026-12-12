@@ -77,6 +77,10 @@ export interface UseWorkspaceDocumentsResult {
   activeLayer: Layer;
   compositedBuffer: PixelBuffer;
   selectDocument: (documentId: string) => void;
+  restoreWorkspace: (
+    documents: CanvasDocument[],
+    activeDocumentId: string,
+  ) => void;
   prevDocument: () => void;
   nextDocument: () => void;
   createDocument: () => string;
@@ -209,6 +213,37 @@ export function useWorkspaceDocuments(
           ? prev
           : { ...prev, activeDocumentId: documentId },
       );
+      onDocumentContextChange?.();
+    },
+    [onDocumentContextChange],
+  );
+
+  const restoreWorkspace = useCallback(
+    (documents: CanvasDocument[], activeDocumentId: string) => {
+      if (documents.length === 0) {
+        return;
+      }
+      opacityBaseRef.current = null;
+
+      let maxNum = documents.length;
+      for (const doc of documents) {
+        const match = /^doc-(\d+)$/.exec(doc.id);
+        if (match?.[1]) {
+          maxNum = Math.max(maxNum, Number(match[1]));
+        }
+      }
+      const nextNum = maxNum + 1;
+      nextDocNumberRef.current = nextNum;
+
+      const resolvedActiveId = documents.some((doc) => doc.id === activeDocumentId)
+        ? activeDocumentId
+        : documents[0]!.id;
+
+      setWorkspace({
+        documents,
+        activeDocumentId: resolvedActiveId,
+        nextDocNumber: nextNum,
+      });
       onDocumentContextChange?.();
     },
     [onDocumentContextChange],
@@ -644,6 +679,7 @@ export function useWorkspaceDocuments(
     activeLayer,
     compositedBuffer,
     selectDocument,
+    restoreWorkspace,
     prevDocument,
     nextDocument,
     createDocument,

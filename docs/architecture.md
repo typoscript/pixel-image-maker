@@ -52,7 +52,8 @@ pixel-image-maker/
 │   │   ├── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
 │   │   ├── selection.ts           # Rect/Ellipse marquee selection, floating pixel lift/move & delete
 │   │   ├── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
-│   │   └── svgExporter.ts         # Contiguous-run SVG rectangle optimizer & markup serializer
+│   │   ├── svgExporter.ts         # Contiguous-run SVG rectangle optimizer & markup serializer
+│   │   └── symmetry.ts            # Mirror symmetry coordinate expansion (H / V / 4-Way)
 │   ├── hooks/
 │   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shape/marquee/move)
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
@@ -67,6 +68,7 @@ pixel-image-maker/
 │   │   ├── panels.css             # Size Selector, Palette/Favorites, and Layers inspector panels
 │   │   └── tokens.css             # Dark theme CSS variables, base resets, and shared form primitives
 │   ├── utils/
+│   │   ├── projectStorage.ts      # `.pim.json` project serialization, validation & IndexedDB auto-save
 │   │   └── splitLayout.ts         # Pure recursive split-tree helpers (up to 8 panes: 1:1..2x2..4x2)
 │   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
 │   ├── index.css                  # Root stylesheet importing modular `src/styles/*` + responsive rules
@@ -100,6 +102,8 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Implements weighted median-cut color quantization (`buildMedianCutPalette`, `findNearestPaletteColor`, `buildQuantizedHexLookup`) for reducing RGB sets to compact pixel-art palettes.
 - **`src/engine/shapeTools.ts`**
   - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) and pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
+- **`src/engine/symmetry.ts`**
+  - Expands single points and pixel arrays across horizontal, vertical, or 4-way quadrant mirror axes (`getSymmetricPoints`, `expandPointsWithSymmetry`, `getNextSymmetryMode`) for mirrored strokes, flood fills, and shape previews/commits.
 - **`src/engine/outline.ts`**
   - Generates a 1px outer border (`applyAutoOutline`) around opaque pixels in either `4-way` (cardinal neighbors) or `8-way` (including diagonals) mode across the whole layer or scoped to an active selection mask without overwriting existing opaque pixels.
 - **`src/engine/selection.ts`**
@@ -147,6 +151,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/CanvasSplitStage.tsx`**: Coordinates single view and recursive multi-pane drag-to-split layout trees up to 8 unique panes with compact styling at 5+ panes.
 - **`src/components/SplitPaneView.tsx`**: Renders an individual split pane with a draggable header bar for rearranging panes, duplicate-protected document selector, close button, and per-pane drop preview overlays.
 - **`src/components/StatusBar.tsx`**: Renders the bottom editor status bar showing active canvas size, layer name, active tool/mode, cursor coordinates, hovered pixel hex color, and contextual shortcut hints.
+- **`src/utils/projectStorage.ts`**: Framework-agnostic `.pim.json` workspace serializer, strict runtime JSON validator/sanitizer, file download helper, and IndexedDB auto-save persistence with `localStorage` fallback.
 - **`src/utils/splitLayout.ts`**: Framework-agnostic pure tree utilities managing recursive multi-pane split layouts (same-axis flattening for equal splits, cross-axis nesting for `2x2` / `4x2` grids, duplicate-document prevention, drag-to-rearrange `movePaneInLayout`, max-8-pane cap, normalization on pane/tab close, and adjacent pane cycling).
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, visibility toggles, inline renaming, opacity slider, reorder, duplicate, merge-down, and delete controls.

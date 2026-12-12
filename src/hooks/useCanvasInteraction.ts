@@ -21,6 +21,7 @@ import {
   isPointInSelection,
   liftSelectionPixels,
 } from '../engine/selection';
+import { expandPointsWithSymmetry } from '../engine/symmetry';
 import type {
   CanvasPreviewOverlay,
   CanvasSelectionOverlay,
@@ -113,8 +114,14 @@ export function useCanvasInteraction({
   onPickColor,
   onHoverPoint,
 }: UseCanvasInteractionParams): UseCanvasInteractionResult {
-  const { activeTool, shapeFillMode, selectionShape, activeColor, showGrid } =
-    toolOptions;
+  const {
+    activeTool,
+    shapeFillMode,
+    selectionShape,
+    symmetryMode,
+    activeColor,
+    showGrid,
+  } = toolOptions;
 
   const sessionRef = useRef<InteractionSession>(IDLE_SESSION);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
@@ -144,23 +151,29 @@ export function useCanvasInteraction({
           pixelScale,
           zoom,
           showGrid,
+          symmetryMode,
           previewOverlay,
           selectionOverlay,
         },
         activeLayerDraft,
       );
     },
-    [canvasRef, layerStack, pixelScale, zoom, showGrid],
+    [canvasRef, layerStack, pixelScale, zoom, showGrid, symmetryMode],
   );
 
   const renderShapeSession = useCallback(
     (session: Extract<InteractionSession, { kind: 'shape' }>) => {
-      const previewPoints = getShapePixels(
+      const basePreviewPoints = getShapePixels(
         session.tool,
         session.start,
         session.end,
         shapeFillMode,
         session.shiftPressed,
+      );
+      const previewPoints = expandPointsWithSymmetry(
+        basePreviewPoints,
+        layerStack,
+        symmetryMode,
       );
 
       drawStackToCanvas(null, {
@@ -169,7 +182,7 @@ export function useCanvasInteraction({
         alpha: SHAPE_PREVIEW_ALPHA,
       });
     },
-    [shapeFillMode, activeColor, drawStackToCanvas],
+    [shapeFillMode, layerStack, symmetryMode, activeColor, drawStackToCanvas],
   );
 
   const renderMarqueeSession = useCallback(
@@ -290,7 +303,12 @@ export function useCanvasInteraction({
               shapeFillMode,
               session.shiftPressed,
             );
-            const result = drawPixelPoints(activeLayerBuffer, finalPoints, activeColor);
+            const result = drawPixelPoints(
+              activeLayerBuffer,
+              finalPoints,
+              activeColor,
+              symmetryMode,
+            );
             if (result.changed) {
               drawStackToCanvas(result.buffer, null, null);
               onCommitActiveLayerBuffer(result.buffer);
@@ -336,6 +354,7 @@ export function useCanvasInteraction({
     },
     [
       shapeFillMode,
+      symmetryMode,
       activeLayerBuffer,
       activeColor,
       layerStack,
@@ -440,7 +459,16 @@ export function useCanvasInteraction({
     }
 
     if (activeTool === 'fill') {
-      const result = applyDrawingTool(activeLayerBuffer, 'fill', point, activeColor);
+      const result = applyDrawingTool(
+        activeLayerBuffer,
+        'fill',
+        point,
+        activeColor,
+        undefined,
+        shapeFillMode,
+        false,
+        symmetryMode,
+      );
       if (result.changed) {
         drawStackToCanvas(result.buffer, null, null);
         onCommitActiveLayerBuffer(result.buffer);
@@ -466,6 +494,10 @@ export function useCanvasInteraction({
       activeTool,
       point,
       activeColor,
+      undefined,
+      shapeFillMode,
+      false,
+      symmetryMode,
     );
     sessionRef.current = {
       kind: 'stroke',
@@ -597,6 +629,9 @@ export function useCanvasInteraction({
       point,
       activeColor,
       session.lastPoint ?? undefined,
+      shapeFillMode,
+      false,
+      symmetryMode,
     );
 
     session.draftBuffer = nextResult.buffer;
