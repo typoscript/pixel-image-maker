@@ -46,6 +46,7 @@ export function App() {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
+  const [outlineColor, setOutlineColor] = useState<HexColor>('#000000');
   const [outlineConnectivity, setOutlineConnectivity] =
     useState<OutlineConnectivity>('4-way');
   const [selection, setSelection] = useState<PixelSelection | null>(null);
@@ -130,7 +131,7 @@ export function App() {
 
     const outlined = applyAutoOutline(
       targetBuffer,
-      activeColor,
+      outlineColor,
       outlineConnectivity,
       maskPoints,
     );
@@ -146,7 +147,7 @@ export function App() {
     activeLayer.visible,
     activeLayer.buffer,
     selection,
-    activeColor,
+    outlineColor,
     outlineConnectivity,
     workspace,
   ]);
@@ -342,6 +343,7 @@ export function App() {
           activeTool={activeTool}
           shapeFillMode={shapeFillMode}
           selectionShape={selectionShape}
+          outlineColor={outlineColor}
           outlineConnectivity={outlineConnectivity}
           canApplyAutoOutline={activeLayer.visible}
           showGrid={showGrid}
@@ -353,6 +355,7 @@ export function App() {
           onSelectTool={handleSelectTool}
           onChangeShapeFillMode={setShapeFillMode}
           onChangeSelectionShape={setSelectionShape}
+          onChangeOutlineColor={setOutlineColor}
           onApplyAutoOutline={handleApplyAutoOutline}
           onToggleOutlineConnectivity={handleToggleOutlineConnectivity}
           onToggleGrid={() => setShowGrid((prev) => !prev)}

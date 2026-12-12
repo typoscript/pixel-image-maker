@@ -29,7 +29,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Select, Move & Auto Outline',
     description:
-      'Use Select (M) with Rect or Ellipse mask (or Ctrl/Cmd+A) to drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate). Press Auto Outline (O) to add a 1px 4-Way or 8-Way outer border in the active color around your selection or entire layer.',
+      'Use Select (M) with Rect or Ellipse mask (or Ctrl/Cmd+A) to drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate). Press Auto Outline (O) to add a 1px 4-Way or 8-Way outer border using its dedicated outline color picker (default #000000).',
   },
   {
     title: 'Favorite Colors (1-9)',

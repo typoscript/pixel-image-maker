@@ -185,11 +185,16 @@ export function PalettePanel({
       </section>
 
       <div className="active-color-row">
-        <div
+        <label
           className="active-color-preview"
           style={{ backgroundColor: activeColor }}
-          title="Open custom color picker"
+          title={`Active Color (${activeColor.toUpperCase()}) - Click to open color picker`}
         >
+          <span className="active-color-picker-badge" aria-hidden="true">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+            </svg>
+          </span>
           <input
             type="color"
             className="native-color-input"
@@ -197,7 +202,7 @@ export function PalettePanel({
             aria-label="Custom Color Picker"
             onChange={handleNativePickerChange}
           />
-        </div>
+        </label>
 
         <form className="active-color-controls" onSubmit={handleHexSubmit} noValidate>
           <span className="field-label">Active Color (#RRGGBB)</span>

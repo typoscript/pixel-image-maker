@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { normalizeHexColor } from '../engine/colorUtils';
 import type {
   DrawingTool,
+  HexColor,
   OutlineConnectivity,
   SelectionShape,
   ShapeFillMode,
@@ -10,6 +12,7 @@ export interface ToolbarProps {
   activeTool: DrawingTool;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
   canApplyAutoOutline: boolean;
   showGrid: boolean;
@@ -21,6 +24,7 @@ export interface ToolbarProps {
   onSelectTool: (tool: DrawingTool) => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
+  onChangeOutlineColor: (color: HexColor) => void;
   onApplyAutoOutline: () => void;
   onToggleOutlineConnectivity: () => void;
   onToggleGrid: () => void;
@@ -150,6 +154,7 @@ export function Toolbar({
   activeTool,
   shapeFillMode,
   selectionShape,
+  outlineColor,
   outlineConnectivity,
   canApplyAutoOutline,
   showGrid,
@@ -161,6 +166,7 @@ export function Toolbar({
   onSelectTool,
   onChangeShapeFillMode,
   onChangeSelectionShape,
+  onChangeOutlineColor,
   onApplyAutoOutline,
   onToggleOutlineConnectivity,
   onToggleGrid,
@@ -358,7 +364,7 @@ export function Toolbar({
           type="button"
           className="toolbar-btn"
           disabled={!canApplyAutoOutline}
-          title="Add 1px Auto Outline around opaque pixels in selection or active layer using active color (O)"
+          title={`Add 1px Auto Outline in ${outlineColor.toUpperCase()} around selection or active layer (O)`}
           onClick={onApplyAutoOutline}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -368,9 +374,48 @@ export function Toolbar({
           <span>Auto Outline</span>
           <kbd className="toolbar-kbd">O</kbd>
         </button>
+
+        <label
+          className={`toolbar-color-btn ${!canApplyAutoOutline ? 'is-disabled' : ''}`.trim()}
+          title={`Outline Color (${outlineColor.toUpperCase()}) - Click to change`}
+        >
+          <span
+            className="toolbar-color-swatch"
+            style={{ backgroundColor: outlineColor }}
+            aria-hidden="true"
+          />
+          <svg
+            className="toolbar-color-caret"
+            width="10"
+            height="10"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+          <input
+            type="color"
+            className="native-color-input"
+            value={outlineColor}
+            disabled={!canApplyAutoOutline}
+            aria-label="Auto Outline Color"
+            onChange={(event) => {
+              const normalized = normalizeHexColor(event.target.value);
+              if (normalized) {
+                onChangeOutlineColor(normalized);
+              }
+            }}
+          />
+        </label>
+
         <button
           type="button"
-          className="toolbar-btn zoom-readout"
+          className="toolbar-btn toolbar-toggle-pill"
           disabled={!canApplyAutoOutline}
           title={
             outlineConnectivity === '4-way'
