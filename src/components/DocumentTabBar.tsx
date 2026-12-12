@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
 import type { CanvasDocument } from '../types';
+import { InlineEditableText } from './InlineEditableText';
 
 export interface DocumentTabBarProps {
   documents: readonly CanvasDocument[];
@@ -22,30 +22,6 @@ export function DocumentTabBar({
   onCloseDocument,
   onRenameDocument,
 }: DocumentTabBarProps) {
-  const [editingDocId, setEditingDocId] = useState<string | null>(null);
-  const [draftName, setDraftName] = useState<string>('');
-  const renameInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (editingDocId) {
-      renameInputRef.current?.focus();
-      renameInputRef.current?.select();
-    }
-  }, [editingDocId]);
-
-  const startRename = (doc: CanvasDocument): void => {
-    setEditingDocId(doc.id);
-    setDraftName(doc.name);
-  };
-
-  const commitRename = (docId: string): void => {
-    const trimmed = draftName.trim();
-    if (trimmed) {
-      onRenameDocument(docId, trimmed);
-    }
-    setEditingDocId(null);
-  };
-
   const canCloseTabs = documents.length > 1;
 
   return (
@@ -53,7 +29,6 @@ export function DocumentTabBar({
       <div className="document-tabs-scroll">
         {documents.map((doc) => {
           const isActive = doc.id === activeDocumentId;
-          const isEditing = editingDocId === doc.id;
           const { width, height, layers } = doc.history.present;
 
           return (
@@ -66,43 +41,18 @@ export function DocumentTabBar({
               title={`${doc.name} (${width}x${height}, ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'}) - Double-click to rename`}
               onClick={() => onSelectDocument(doc.id)}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && !isEditing) {
+                if (event.key === 'Enter' && event.target === event.currentTarget) {
                   onSelectDocument(doc.id);
                 }
               }}
             >
-              {isEditing ? (
-                <input
-                  ref={renameInputRef}
-                  type="text"
-                  className="inline-rename-input"
-                  value={draftName}
-                  maxLength={32}
-                  aria-label="Rename canvas tab"
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={(event) => setDraftName(event.target.value)}
-                  onBlur={() => commitRename(doc.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      commitRename(doc.id);
-                    } else if (event.key === 'Escape') {
-                      event.preventDefault();
-                      setEditingDocId(null);
-                    }
-                  }}
-                />
-              ) : (
-                <span
-                  className="document-tab-name"
-                  onDoubleClick={(event) => {
-                    event.stopPropagation();
-                    startRename(doc);
-                  }}
-                >
-                  {doc.name}
-                </span>
-              )}
+              <InlineEditableText
+                value={doc.name}
+                maxLength={32}
+                className="document-tab-name"
+                inputAriaLabel="Rename canvas tab"
+                onCommit={(nextName) => onRenameDocument(doc.id, nextName)}
+              />
 
               <span className="document-tab-size">
                 {width}x{height}

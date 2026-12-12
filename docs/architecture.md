@@ -25,6 +25,7 @@ pixel-image-maker/
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
 │   │   ├── HelpModal.tsx          # Interactive Quick Guide and Keyboard Shortcuts reference modal
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
+│   │   ├── InlineEditableText.tsx # Reusable double-click inline rename text input component
 │   │   ├── LayersPanel.tsx        # Photoshop-style Layers inspector panel below Color Palette
 │   │   ├── Modal.tsx              # Reusable accessible modal shell (Escape/backdrop dismissal)
 │   │   ├── PalettePanel.tsx       # Favorite color slots (1-9), color picker, and swatch palette UI
@@ -47,7 +48,8 @@ pixel-image-maker/
 │   ├── hooks/
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts with input-focus protection
-│   │   └── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
+│   │   ├── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
+│   │   └── useWorkspaceDocuments.ts # Atomic multi-canvas documents, layers, history & opacity commits
 │   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
 │   ├── index.css                  # Base global styles
 │   ├── main.tsx                   # React application entry point
@@ -106,6 +108,8 @@ React components own presentation, user input events, and view state, delegating
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
 - **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
 - **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.
+- **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing (free of nested `setState`), per-document layer stacks, undo/redo history, zoom levels, and single-snapshot opacity slider commits.
+- **`src/components/InlineEditableText.tsx`**: Reusable double-click inline renaming component shared by `DocumentTabBar.tsx` and `LayersPanel.tsx`.
 - **`src/components/Modal.tsx`**: Reusable accessible modal dialog shell handling `Escape`-key dismissal, backdrop clicks, header, and footer slots.
 - **`src/components/Toolbar.tsx`**: Displays drawing and shape tool buttons (Pen, Eraser, Fill, Eyedropper, Line, Rect, Ellipse) with shortcut badges, Outline/Filled mode toggle, undo/redo controls, grid visibility toggle, zoom in/out/reset controls, clear action, import button, and export dialog button.
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).

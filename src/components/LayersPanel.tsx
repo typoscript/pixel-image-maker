@@ -1,7 +1,8 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { renderPixelBufferToCanvas } from '../engine/canvasRenderer';
 import { getActiveLayer, getActiveLayerIndex } from '../engine/layers';
 import type { Layer, LayerStack, PixelBuffer } from '../types';
+import { InlineEditableText } from './InlineEditableText';
 
 export interface LayersPanelProps {
   stack: LayerStack;
@@ -11,7 +12,8 @@ export interface LayersPanelProps {
   onDeleteLayer: (layerId: string) => void;
   onRenameLayer: (layerId: string, nextName: string) => void;
   onToggleVisibility: (layerId: string, visible: boolean) => void;
-  onChangeOpacity: (layerId: string, opacity: number) => void;
+  onPreviewOpacity: (layerId: string, opacity: number) => void;
+  onCommitOpacity: () => void;
   onMoveLayer: (layerId: string, direction: 'up' | 'down') => void;
   onMergeLayerDown: (layerId: string) => void;
 }
@@ -48,7 +50,7 @@ const LayerThumbnail = memo(function LayerThumbnail({ buffer }: LayerThumbnailPr
 /**
  * Photoshop-style Layers inspector panel placed below the Color Palette.
  * Displays layers top-to-bottom with live thumbnails, visibility toggles,
- * inline renaming, ordering, duplication, merge-down, deletion, and opacity control.
+ * inline renaming, ordering, duplication, merge-down, deletion, and single-undo opacity control.
  */
 export function LayersPanel({
   stack,
@@ -58,21 +60,11 @@ export function LayersPanel({
   onDeleteLayer,
   onRenameLayer,
   onToggleVisibility,
-  onChangeOpacity,
+  onPreviewOpacity,
+  onCommitOpacity,
   onMoveLayer,
   onMergeLayerDown,
 }: LayersPanelProps) {
-  const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
-  const [draftName, setDraftName] = useState<string>('');
-  const renameInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (editingLayerId) {
-      renameInputRef.current?.focus();
-      renameInputRef.current?.select();
-    }
-  }, [editingLayerId]);
-
   const activeLayer = getActiveLayer(stack);
   const activeIndex = getActiveLayerIndex(stack);
   const canMoveUp = activeIndex < stack.layers.length - 1;
@@ -82,19 +74,6 @@ export function LayersPanel({
 
   // Render layers top-to-bottom so the topmost layer appears first in the list.
   const displayLayers: Layer[] = [...stack.layers].reverse();
-
-  const startRename = (layer: Layer): void => {
-    setEditingLayerId(layer.id);
-    setDraftName(layer.name);
-  };
-
-  const commitRename = (layerId: string): void => {
-    const trimmed = draftName.trim();
-    if (trimmed) {
-      onRenameLayer(layerId, trimmed);
-    }
-    setEditingLayerId(null);
-  };
 
   return (
     <section className="panel-card" aria-label="Layers">
@@ -117,7 +96,6 @@ export function LayersPanel({
       <div className="layers-list" role="listbox" aria-label="Layer Stack">
         {displayLayers.map((layer) => {
           const isActive = layer.id === activeLayer.id;
-          const isEditing = editingLayerId === layer.id;
 
           return (
             <div
@@ -156,39 +134,14 @@ export function LayersPanel({
               <LayerThumbnail buffer={layer.buffer} />
 
               <div className="layer-meta">
-                {isEditing ? (
-                  <input
-                    ref={renameInputRef}
-                    type="text"
-                    className="inline-rename-input"
-                    value={draftName}
-                    maxLength={28}
-                    aria-label="Rename layer"
-                    onClick={(event) => event.stopPropagation()}
-                    onChange={(event) => setDraftName(event.target.value)}
-                    onBlur={() => commitRename(layer.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        commitRename(layer.id);
-                      } else if (event.key === 'Escape') {
-                        event.preventDefault();
-                        setEditingLayerId(null);
-                      }
-                    }}
-                  />
-                ) : (
-                  <span
-                    className="layer-name"
-                    title={`${layer.name} - Double-click to rename`}
-                    onDoubleClick={(event) => {
-                      event.stopPropagation();
-                      startRename(layer);
-                    }}
-                  >
-                    {layer.name}
-                  </span>
-                )}
+                <InlineEditableText
+                  value={layer.name}
+                  maxLength={28}
+                  className="layer-name"
+                  title={`${layer.name} - Double-click to rename`}
+                  inputAriaLabel="Rename layer"
+                  onCommit={(nextName) => onRenameLayer(layer.id, nextName)}
+                />
                 <span className="layer-opacity-label">
                   {Math.round(layer.opacity * 100)}%
                 </span>
@@ -212,8 +165,11 @@ export function LayersPanel({
           value={Math.round(activeLayer.opacity * 100)}
           aria-label="Active Layer Opacity"
           onChange={(event) =>
-            onChangeOpacity(activeLayer.id, Number(event.target.value) / 100)
+            onPreviewOpacity(activeLayer.id, Number(event.target.value) / 100)
           }
+          onPointerUp={onCommitOpacity}
+          onKeyUp={onCommitOpacity}
+          onBlur={onCommitOpacity}
         />
       </label>
 
