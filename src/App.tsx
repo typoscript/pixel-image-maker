@@ -178,24 +178,6 @@ export function App() {
       </header>
 
       <div className="app-workspace">
-        <div className="app-sidebar">
-          <SizeSelector
-            dimensions={{ width: currentBuffer.width, height: currentBuffer.height }}
-            onChangeDimensions={handleChangeDimensions}
-          />
-          <PalettePanel
-            activeColor={activeColor}
-            favoriteColors={favoriteColors}
-            lastSavedFavoriteSlot={lastSavedFavoriteSlot}
-            swatches={DEFAULT_SWATCHES}
-            customSwatches={customSwatches}
-            onSelectColor={setActiveColor}
-            onSelectFavorite={handleSelectFavorite}
-            onSaveFavorite={handleSaveFavorite}
-            onAddSwatch={handleAddSwatch}
-          />
-        </div>
-
         <main className="canvas-stage-column">
           <PixelCanvas
             buffer={currentBuffer}
@@ -262,6 +244,24 @@ export function App() {
             </div>
           </footer>
         </main>
+
+        <div className="app-sidebar">
+          <SizeSelector
+            dimensions={{ width: currentBuffer.width, height: currentBuffer.height }}
+            onChangeDimensions={handleChangeDimensions}
+          />
+          <PalettePanel
+            activeColor={activeColor}
+            favoriteColors={favoriteColors}
+            lastSavedFavoriteSlot={lastSavedFavoriteSlot}
+            swatches={DEFAULT_SWATCHES}
+            customSwatches={customSwatches}
+            onSelectColor={setActiveColor}
+            onSelectFavorite={handleSelectFavorite}
+            onSaveFavorite={handleSaveFavorite}
+            onAddSwatch={handleAddSwatch}
+          />
+        </div>
       </div>
 
       <ImportModal

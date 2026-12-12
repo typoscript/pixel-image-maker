@@ -217,7 +217,7 @@ button:disabled {
 /* Workspace Body */
 .app-workspace {
   display: grid;
-  grid-template-columns: 296px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 296px;
   flex: 1;
   min-height: 0;
 }
@@ -228,7 +228,7 @@ button:disabled {
   gap: 14px;
   padding: 14px;
   background: var(--bg-surface);
-  border-right: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border-subtle);
   overflow-y: auto;
 }
 
@@ -941,8 +941,8 @@ button:disabled {
   }
 
   .app-sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--border-subtle);
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
   }
 
   .modal-grid {
