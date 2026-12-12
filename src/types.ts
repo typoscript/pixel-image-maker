@@ -132,24 +132,49 @@ export interface CanvasDocument {
   zoomIndex: number;
 }
 
+/** Maximum number of simultaneous split canvas panes allowed in the viewport. */
+export const MAX_SPLIT_PANES = 4;
+
 /**
- * Edge drop zone detected while dragging a document tab over the canvas stage.
+ * Edge drop zone detected while dragging a document tab over a canvas pane.
  */
 export type SplitDropZone = 'top' | 'bottom' | 'left' | 'right';
 
 /**
- * Split orientation for 1:1 dual-pane canvas editing.
+ * Split orientation for a group of sibling panes (`horizontal` = side by side, `vertical` = stacked).
  */
 export type SplitDirection = 'horizontal' | 'vertical';
 
 /**
- * Active 1:1 split view configuration pairing two canvas panes.
+ * Leaf node in the split layout tree representing a single canvas viewport pane.
+ */
+export interface SplitPaneLeaf {
+  type: 'pane';
+  id: string;
+  documentId: string;
+}
+
+/**
+ * Container node dividing space equally among two or more child nodes along one axis.
+ */
+export interface SplitGroupNode {
+  type: 'split';
+  id: string;
+  direction: SplitDirection;
+  children: SplitNode[];
+}
+
+/**
+ * Recursive layout tree supporting 1:1, 1:1:1, 1:1:1:1, and 2x2 multi-pane splits.
+ */
+export type SplitNode = SplitPaneLeaf | SplitGroupNode;
+
+/**
+ * Active multi-pane split view configuration (2 to `MAX_SPLIT_PANES` panes).
  */
 export interface SplitLayout {
-  direction: SplitDirection;
-  firstDocumentId: string;
-  secondDocumentId: string;
-  activePaneIndex: 0 | 1;
+  root: SplitNode;
+  activePaneId: string;
 }
 
 /**

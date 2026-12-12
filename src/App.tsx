@@ -23,6 +23,15 @@ import {
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
+import {
+  assignPaneDocument,
+  createInitialSplitLayout,
+  findSplitPane,
+  getAdjacentSplitPane,
+  removeDocumentFromLayout,
+  removePaneFromLayout,
+  splitPaneInLayout,
+} from './utils/splitLayout';
 import type {
   DrawingTool,
   GridDimensions,
@@ -201,14 +210,9 @@ export function App() {
       if (selection) {
         commitActiveSelection(selection);
       }
-      setSplitLayout((prev) => {
-        if (!prev) {
-          return null;
-        }
-        return prev.activePaneIndex === 0
-          ? { ...prev, firstDocumentId: documentId }
-          : { ...prev, secondDocumentId: documentId };
-      });
+      setSplitLayout((prev) =>
+        prev ? assignPaneDocument(prev, prev.activePaneId, documentId) : null,
+      );
       workspace.selectDocument(documentId);
     },
     [selection, commitActiveSelection, workspace],
@@ -216,64 +220,32 @@ export function App() {
 
   const handleCloseDocument = useCallback(
     (documentId: string) => {
-      setSplitLayout((prev) => {
-        if (!prev) {
-          return null;
-        }
-        if (prev.firstDocumentId === documentId || prev.secondDocumentId === documentId) {
-          return null;
-        }
-        return prev;
-      });
+      const nextSplit = splitLayout
+        ? removeDocumentFromLayout(splitLayout, documentId)
+        : null;
+      if (splitLayout) {
+        setSplitLayout(nextSplit?.layout ?? null);
+      }
       workspace.closeDocument(documentId);
+      if (nextSplit?.fallbackDocumentId && nextSplit.fallbackDocumentId !== documentId) {
+        workspace.selectDocument(nextSplit.fallbackDocumentId);
+      }
     },
-    [workspace],
+    [splitLayout, workspace],
   );
 
   const handleDropTabToSplit = useCallback(
-    (droppedDocId: string, zone: SplitDropZone) => {
+    (droppedDocId: string, targetPaneId: string | null, zone: SplitDropZone) => {
       if (selection) {
         commitActiveSelection(selection);
       }
-      const baseDocId = activeDocument.id;
 
-      let nextLayout: SplitLayout;
-      switch (zone) {
-        case 'left':
-          nextLayout = {
-            direction: 'horizontal',
-            firstDocumentId: droppedDocId,
-            secondDocumentId: baseDocId,
-            activePaneIndex: 0,
-          };
-          break;
-        case 'right':
-          nextLayout = {
-            direction: 'horizontal',
-            firstDocumentId: baseDocId,
-            secondDocumentId: droppedDocId,
-            activePaneIndex: 1,
-          };
-          break;
-        case 'top':
-          nextLayout = {
-            direction: 'vertical',
-            firstDocumentId: droppedDocId,
-            secondDocumentId: baseDocId,
-            activePaneIndex: 0,
-          };
-          break;
-        case 'bottom':
-          nextLayout = {
-            direction: 'vertical',
-            firstDocumentId: baseDocId,
-            secondDocumentId: droppedDocId,
-            activePaneIndex: 1,
-          };
-          break;
-      }
-
-      setSplitLayout(nextLayout);
+      setSplitLayout((prev) => {
+        if (!prev || !targetPaneId) {
+          return createInitialSplitLayout(activeDocument.id, droppedDocId, zone);
+        }
+        return splitPaneInLayout(prev, targetPaneId, droppedDocId, zone);
+      });
       setDraggingTabId(null);
       workspace.selectDocument(droppedDocId);
     },
@@ -281,52 +253,49 @@ export function App() {
   );
 
   const handleFocusPane = useCallback(
-    (paneIndex: 0 | 1) => {
-      if (!splitLayout || splitLayout.activePaneIndex === paneIndex) {
+    (paneId: string) => {
+      if (!splitLayout || splitLayout.activePaneId === paneId) {
+        return;
+      }
+      const targetPane = findSplitPane(splitLayout.root, paneId);
+      if (!targetPane) {
         return;
       }
       if (selection) {
         commitActiveSelection(selection);
       }
-      const targetDocId =
-        paneIndex === 0 ? splitLayout.firstDocumentId : splitLayout.secondDocumentId;
-      setSplitLayout((prev) => (prev ? { ...prev, activePaneIndex: paneIndex } : null));
-      workspace.selectDocument(targetDocId);
+      setSplitLayout((prev) => (prev ? { ...prev, activePaneId: paneId } : null));
+      workspace.selectDocument(targetPane.documentId);
     },
     [splitLayout, selection, commitActiveSelection, workspace],
   );
 
   const handleAssignPaneDocument = useCallback(
-    (paneIndex: 0 | 1, documentId: string) => {
+    (paneId: string, documentId: string) => {
       if (selection) {
         commitActiveSelection(selection);
       }
-      setSplitLayout((prev) => {
-        if (!prev) {
-          return null;
-        }
-        return paneIndex === 0
-          ? { ...prev, firstDocumentId: documentId, activePaneIndex: 0 }
-          : { ...prev, secondDocumentId: documentId, activePaneIndex: 1 };
-      });
+      setSplitLayout((prev) =>
+        prev ? assignPaneDocument(prev, paneId, documentId) : null,
+      );
       workspace.selectDocument(documentId);
     },
     [selection, commitActiveSelection, workspace],
   );
 
   const handleCloseSplitPane = useCallback(
-    (closingPaneIndex: 0 | 1) => {
+    (closingPaneId: string) => {
       if (selection) {
         commitActiveSelection(selection);
       }
-      if (splitLayout) {
-        const remainingDocId =
-          closingPaneIndex === 0
-            ? splitLayout.secondDocumentId
-            : splitLayout.firstDocumentId;
-        workspace.selectDocument(remainingDocId);
+      if (!splitLayout) {
+        return;
       }
-      setSplitLayout(null);
+      const result = removePaneFromLayout(splitLayout, closingPaneId);
+      setSplitLayout(result.layout);
+      if (result.fallbackDocumentId) {
+        workspace.selectDocument(result.fallbackDocumentId);
+      }
     },
     [selection, commitActiveSelection, splitLayout, workspace],
   );
@@ -336,7 +305,10 @@ export function App() {
       commitActiveSelection(selection);
     }
     if (splitLayout) {
-      handleFocusPane(splitLayout.activePaneIndex === 0 ? 1 : 0);
+      const prevPane = getAdjacentSplitPane(splitLayout, -1);
+      if (prevPane) {
+        handleFocusPane(prevPane.id);
+      }
       return;
     }
     workspace.prevDocument();
@@ -347,7 +319,10 @@ export function App() {
       commitActiveSelection(selection);
     }
     if (splitLayout) {
-      handleFocusPane(splitLayout.activePaneIndex === 0 ? 1 : 0);
+      const nextPane = getAdjacentSplitPane(splitLayout, 1);
+      if (nextPane) {
+        handleFocusPane(nextPane.id);
+      }
       return;
     }
     workspace.nextDocument();
