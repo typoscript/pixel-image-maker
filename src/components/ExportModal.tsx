@@ -13,24 +13,40 @@ import { Modal } from './Modal';
 export interface ExportModalProps {
   isOpen: boolean;
   buffer: PixelBuffer;
+  documentName?: string;
   onClose: () => void;
 }
 
 const EXPORT_SCALES: readonly number[] = [1, 4, 8, 16];
 
+function buildDefaultFilename(documentName: string | undefined, width: number, height: number): string {
+  const sanitized = (documentName ?? 'pixel-art')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const base = sanitized || 'pixel-art';
+  return `${base}-${width}x${height}`;
+}
+
 /**
  * Modal dialog for previewing and downloading crisp PNG (1x/4x/8x/16x)
  * and optimized SVG (contiguous same-color `<rect>` merging) exports.
  */
-export function ExportModal({ isOpen, buffer, onClose }: ExportModalProps) {
+export function ExportModal({
+  isOpen,
+  buffer,
+  documentName,
+  onClose,
+}: ExportModalProps) {
   const copyTimerRef = useRef<number | null>(null);
 
   const [format, setFormat] = useState<ExportFormat>('png');
   const [scale, setScale] = useState<number>(8);
   const [useBackground, setUseBackground] = useState<boolean>(false);
   const [backgroundColor, setBackgroundColor] = useState<HexColor>('#ffffff');
-  const [filename, setFilename] = useState<string>(
-    `pixel-art-${buffer.width}x${buffer.height}`,
+  const [filename, setFilename] = useState<string>(() =>
+    buildDefaultFilename(documentName, buffer.width, buffer.height),
   );
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -45,13 +61,13 @@ export function ExportModal({ isOpen, buffer, onClose }: ExportModalProps) {
 
   useEffect(() => {
     if (isOpen) {
-      setFilename(`pixel-art-${buffer.width}x${buffer.height}`);
+      setFilename(buildDefaultFilename(documentName, buffer.width, buffer.height));
       setCopyStatus('idle');
       setErrorMessage(null);
     } else {
       clearCopyTimer();
     }
-  }, [isOpen, buffer.width, buffer.height]);
+  }, [isOpen, documentName, buffer.width, buffer.height]);
 
   useEffect(() => clearCopyTimer, []);
 

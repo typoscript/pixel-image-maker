@@ -21,23 +21,26 @@ pixel-image-maker/
 │   └── architecture.md            # Directory structure, boundaries, and module responsibilities
 ├── src/
 │   ├── components/
+│   │   ├── DocumentTabBar.tsx     # Horizontal multi-canvas document tabs above the canvas
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
+│   │   ├── LayersPanel.tsx        # Photoshop-style Layers inspector panel below Color Palette
 │   │   ├── Modal.tsx              # Reusable accessible modal shell (Escape/backdrop dismissal)
 │   │   ├── PalettePanel.tsx       # Favorite color slots (1-9), color picker, and swatch palette UI
-│   │   ├── PixelCanvas.tsx        # Single-<canvas> interactive drawing viewport wrapper
+│   │   ├── PixelCanvas.tsx        # Single-<canvas> multi-layer interactive drawing viewport
 │   │   ├── SizeSelector.tsx       # Preset and custom grid dimension controls (8x8 to 100x100)
 │   │   └── Toolbar.tsx            # Tool selection, shape fill mode, zoom, history & actions
 │   ├── constants/
 │   │   └── editor.ts              # Default palettes, favorite defaults, zoom steps, and tool labels
 │   ├── engine/
-│   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> renderer and pointer-to-grid mapping
+│   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> single-buffer & multi-layer renderer
 │   │   ├── colorQuantizer.ts      # Weighted median-cut RGB palette quantization
 │   │   ├── colorUtils.ts          # Hex/RGB validation, normalization, and formatting helpers
 │   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
 │   │   ├── exporters.ts           # PNG raster export and optimized contiguous-run SVG export
-│   │   ├── history.ts             # Immutable undo/redo snapshot stack
+│   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
+│   │   ├── layers.ts              # Multi-layer stack management & Porter-Duff compositing
 │   │   ├── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
 │   │   └── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
 │   ├── hooks/
@@ -78,9 +81,11 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) and pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
 - **`src/engine/drawingTools.ts`**
   - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`), while re-exporting shape helpers from `shapeTools.ts`.
+- **`src/engine/layers.ts`**
+  - Manages ordered bottom-to-top `LayerStack` operations (`addLayer`, `duplicateLayer`, `deleteLayer`, `renameLayer`, `setLayerVisibility`, `setLayerOpacity`, `moveLayer`, `mergeLayerDown`, `flattenVisibleLayers`, `resizeLayerStack`, `clearActiveLayer`, `updateActiveLayerBuffer`).
+  - Composites visible layers using Porter-Duff `source-over` alpha blending (`compositeLayers`, `compositeLayerList`) for PNG/SVG export and composite eyedropper sampling.
 - **`src/engine/history.ts`**
-  - Manages immutable undo/redo snapshots (`HistoryState`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
-  - Exposes pure state transitions (`createHistoryState`, `pushHistorySnapshot`, `undoHistory`, `redoHistory`, `canUndo`, `canRedo`).
+  - Manages immutable undo/redo snapshots for both `PixelBuffer` and multi-layer `LayerStack` states (`HistoryStack<T>`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
 - **`src/engine/canvasRenderer.ts`**
   - Renders the transparency checkerboard, pixel buffer cells, optional non-destructive drag preview overlay (`previewOverlay`), and optional grid overlay onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
   - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint`, with optional edge clamping for shape drags).
@@ -105,7 +110,9 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
 - **`src/components/PalettePanel.tsx`**: Provides 9 numbered favorite color slots (`1`-`9`) with active highlight, click-to-select, right-click/`+`/Shift+key overwrite, active color indicator, native color picker, `#RRGGBB` hex input, curated 32-color default swatches, and custom saved swatches.
 - **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, manages pointer interactions via a discriminated-union `InteractionSession` state machine (`idle` / `sample` / `stroke` / `shape`) with live non-destructive shape previews, and commits completed strokes and shapes atomically to history.
-- **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview before importing into the undoable canvas buffer.
+- **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, close controls, and `+ New` canvas creation.
+- **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, visibility toggles, inline renaming, opacity slider, reorder, duplicate, merge-down, and delete controls.
+- **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, destination selection (`New Layer`, `Replace Layer`, or `New Tab`), target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview.
 - **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG (`1x`, `4x`, `8x`, `16x` scale) and optimized SVG (computing merged `<rect>` descriptors once and reusing them for stats, markup preview, and Data URL preview), plus transparent/solid background selection.
 
 ## Data Flow

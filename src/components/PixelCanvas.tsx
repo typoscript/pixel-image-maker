@@ -4,7 +4,7 @@ import {
   clientPointToGridPoint,
   getCanvasDimensions,
   gridPointToCanvasRect,
-  renderPixelBufferToCanvas,
+  renderLayerStackToCanvas,
 } from '../engine/canvasRenderer';
 import {
   applyDrawingTool,
@@ -12,26 +12,29 @@ import {
   getShapePixels,
   isShapeTool,
 } from '../engine/drawingTools';
+import { getActiveLayer } from '../engine/layers';
 import { useCanvasWheelZoom } from '../hooks/useCanvasWheelZoom';
 import type {
   CanvasPreviewOverlay,
   DrawingTool,
   GridPoint,
   HexColor,
+  LayerStack,
   PixelBuffer,
   ShapeFillMode,
   ShapeTool,
 } from '../types';
 
 export interface PixelCanvasProps {
-  buffer: PixelBuffer;
+  layerStack: LayerStack;
+  compositedBuffer: PixelBuffer;
   activeTool: DrawingTool;
   shapeFillMode: ShapeFillMode;
   activeColor: HexColor;
   showGrid: boolean;
   pixelScale: number;
   zoom: number;
-  onCommitBuffer: (nextBuffer: PixelBuffer) => void;
+  onCommitActiveLayerBuffer: (nextBuffer: PixelBuffer) => void;
   onPickColor: (color: HexColor) => void;
   onHoverPoint?: (point: GridPoint | null) => void;
   onZoomIn?: () => void;
@@ -60,18 +63,19 @@ const IDLE_SESSION: InteractionSession = { kind: 'idle' };
 const SHAPE_PREVIEW_ALPHA = 0.72;
 
 /**
- * Interactive single-`<canvas>` viewport that connects `canvasRenderer` and `drawingTools`
- * for lag-free pixel editing and live drag-based shape previews up to `100x100`.
+ * Interactive single-`<canvas>` viewport that renders multi-layer stacks via `canvasRenderer`
+ * and applies drawing/shape tools to the active layer (with eyedropper sampling the composite).
  */
 export function PixelCanvas({
-  buffer,
+  layerStack,
+  compositedBuffer,
   activeTool,
   shapeFillMode,
   activeColor,
   showGrid,
   pixelScale,
   zoom,
-  onCommitBuffer,
+  onCommitActiveLayerBuffer,
   onPickColor,
   onHoverPoint,
   onZoomIn,
@@ -83,10 +87,17 @@ export function PixelCanvas({
 
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
 
+  const activeLayer = getActiveLayer(layerStack);
+  const activeLayerBuffer = activeLayer.buffer;
+  const isActiveLayerEditable = activeLayer.visible;
+
   useCanvasWheelZoom(viewportRef, onZoomIn, onZoomOut);
 
-  const drawBufferToCanvas = useCallback(
-    (targetBuffer: PixelBuffer, previewOverlay: CanvasPreviewOverlay | null = null) => {
+  const drawStackToCanvas = useCallback(
+    (
+      activeLayerDraft: PixelBuffer | null = null,
+      previewOverlay: CanvasPreviewOverlay | null = null,
+    ) => {
       const canvas = canvasRef.current;
       if (!canvas) {
         return;
@@ -95,14 +106,19 @@ export function PixelCanvas({
       if (!ctx) {
         return;
       }
-      renderPixelBufferToCanvas(ctx, targetBuffer, {
-        pixelScale,
-        zoom,
-        showGrid,
-        previewOverlay,
-      });
+      renderLayerStackToCanvas(
+        ctx,
+        layerStack,
+        {
+          pixelScale,
+          zoom,
+          showGrid,
+          previewOverlay,
+        },
+        activeLayerDraft,
+      );
     },
-    [pixelScale, zoom, showGrid],
+    [layerStack, pixelScale, zoom, showGrid],
   );
 
   const renderShapeSession = useCallback(
@@ -115,25 +131,30 @@ export function PixelCanvas({
         session.shiftPressed,
       );
 
-      drawBufferToCanvas(buffer, {
+      drawStackToCanvas(null, {
         points: previewPoints,
         color: activeColor,
         alpha: SHAPE_PREVIEW_ALPHA,
       });
     },
-    [shapeFillMode, buffer, activeColor, drawBufferToCanvas],
+    [shapeFillMode, activeColor, drawStackToCanvas],
   );
 
-  // Re-render whenever buffer, zoom, pixelScale, grid visibility, or active preview options change.
+  // Cancel any stale session if the active layer or canvas dimensions change externally.
+  useEffect(() => {
+    sessionRef.current = IDLE_SESSION;
+  }, [layerStack.activeLayerId, layerStack.width, layerStack.height]);
+
+  // Re-render whenever layer stack, zoom, pixelScale, grid visibility, or preview options change.
   useEffect(() => {
     const session = sessionRef.current;
     if (session.kind === 'shape') {
       renderShapeSession(session);
       return;
     }
-    const targetBuffer = session.kind === 'stroke' ? session.draftBuffer : buffer;
-    drawBufferToCanvas(targetBuffer, null);
-  }, [buffer, drawBufferToCanvas, renderShapeSession]);
+    const draft = session.kind === 'stroke' ? session.draftBuffer : null;
+    drawStackToCanvas(draft, null);
+  }, [drawStackToCanvas, renderShapeSession]);
 
   // Live Shift key toggling during an active shape drag immediately snaps/unsnaps aspect ratio.
   useEffect(() => {
@@ -189,25 +210,31 @@ export function PixelCanvas({
               shapeFillMode,
               session.shiftPressed,
             );
-            const result = drawPixelPoints(buffer, finalPoints, activeColor);
+            const result = drawPixelPoints(activeLayerBuffer, finalPoints, activeColor);
             if (result.changed) {
-              drawBufferToCanvas(result.buffer, null);
-              onCommitBuffer(result.buffer);
+              drawStackToCanvas(result.buffer, null);
+              onCommitActiveLayerBuffer(result.buffer);
               return;
             }
           }
-          drawBufferToCanvas(buffer, null);
+          drawStackToCanvas(null, null);
           return;
         }
         case 'stroke': {
           if (session.changed) {
-            onCommitBuffer(session.draftBuffer);
+            onCommitActiveLayerBuffer(session.draftBuffer);
           }
           return;
         }
       }
     },
-    [shapeFillMode, buffer, activeColor, drawBufferToCanvas, onCommitBuffer],
+    [
+      shapeFillMode,
+      activeLayerBuffer,
+      activeColor,
+      drawStackToCanvas,
+      onCommitActiveLayerBuffer,
+    ],
   );
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
@@ -223,7 +250,12 @@ export function PixelCanvas({
     event.preventDefault();
     canvas.setPointerCapture(event.pointerId);
 
-    const point = clientPointToGridPoint(canvas, buffer, event.clientX, event.clientY);
+    const point = clientPointToGridPoint(
+      canvas,
+      layerStack,
+      event.clientX,
+      event.clientY,
+    );
     updateHover(point);
 
     if (!point) {
@@ -232,18 +264,27 @@ export function PixelCanvas({
 
     if (activeTool === 'eyedropper') {
       sessionRef.current = { kind: 'sample' };
-      const result = applyDrawingTool(buffer, 'eyedropper', point, activeColor);
+      const result = applyDrawingTool(
+        compositedBuffer,
+        'eyedropper',
+        point,
+        activeColor,
+      );
       if (result.pickedColor) {
         onPickColor(result.pickedColor);
       }
       return;
     }
 
+    if (!isActiveLayerEditable) {
+      return;
+    }
+
     if (activeTool === 'fill') {
-      const result = applyDrawingTool(buffer, 'fill', point, activeColor);
+      const result = applyDrawingTool(activeLayerBuffer, 'fill', point, activeColor);
       if (result.changed) {
-        drawBufferToCanvas(result.buffer, null);
-        onCommitBuffer(result.buffer);
+        drawStackToCanvas(result.buffer, null);
+        onCommitActiveLayerBuffer(result.buffer);
       }
       return;
     }
@@ -261,8 +302,12 @@ export function PixelCanvas({
       return;
     }
 
-    // Pencil or Eraser: begin continuous drag stroke with Bresenham interpolation.
-    const initialResult = applyDrawingTool(buffer, activeTool, point, activeColor);
+    const initialResult = applyDrawingTool(
+      activeLayerBuffer,
+      activeTool,
+      point,
+      activeColor,
+    );
     sessionRef.current = {
       kind: 'stroke',
       tool: activeTool,
@@ -272,7 +317,7 @@ export function PixelCanvas({
     };
 
     if (initialResult.changed) {
-      drawBufferToCanvas(initialResult.buffer, null);
+      drawStackToCanvas(initialResult.buffer, null);
     }
   };
 
@@ -287,7 +332,7 @@ export function PixelCanvas({
     if (session.kind === 'shape') {
       const clampedPoint = clientPointToGridPoint(
         canvas,
-        buffer,
+        layerStack,
         event.clientX,
         event.clientY,
         true,
@@ -310,10 +355,9 @@ export function PixelCanvas({
       return;
     }
 
-    const currentBuffer = session.kind === 'stroke' ? session.draftBuffer : buffer;
     const point = clientPointToGridPoint(
       canvas,
-      currentBuffer,
+      layerStack,
       event.clientX,
       event.clientY,
     );
@@ -321,7 +365,12 @@ export function PixelCanvas({
 
     if (session.kind === 'sample') {
       if (point) {
-        const sample = applyDrawingTool(buffer, 'eyedropper', point, activeColor);
+        const sample = applyDrawingTool(
+          compositedBuffer,
+          'eyedropper',
+          point,
+          activeColor,
+        );
         if (sample.pickedColor) {
           onPickColor(sample.pickedColor);
         }
@@ -359,7 +408,7 @@ export function PixelCanvas({
 
     if (nextResult.changed) {
       session.changed = true;
-      drawBufferToCanvas(nextResult.buffer, null);
+      drawStackToCanvas(nextResult.buffer, null);
     }
   };
 
@@ -389,7 +438,7 @@ export function PixelCanvas({
     }
   };
 
-  const canvasDimensions = getCanvasDimensions(buffer, { pixelScale, zoom });
+  const canvasDimensions = getCanvasDimensions(layerStack, { pixelScale, zoom });
   const hoverRect = hoverPoint
     ? gridPointToCanvasRect(hoverPoint, { pixelScale, zoom })
     : null;
@@ -399,7 +448,9 @@ export function PixelCanvas({
       ? 'tool-eyedropper'
       : activeTool === 'fill'
         ? 'tool-fill'
-        : '';
+        : !isActiveLayerEditable
+          ? 'tool-locked'
+          : '';
 
   return (
     <div ref={viewportRef} className="canvas-viewport" aria-label="Pixel Canvas Viewport">

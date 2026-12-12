@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { DocumentTabBar } from './components/DocumentTabBar';
 import { ExportModal } from './components/ExportModal';
 import { ImportModal } from './components/ImportModal';
+import { LayersPanel } from './components/LayersPanel';
 import { PalettePanel } from './components/PalettePanel';
 import { PixelCanvas } from './components/PixelCanvas';
 import { SizeSelector } from './components/SizeSelector';
@@ -15,39 +17,76 @@ import {
 import {
   canRedo,
   canUndo,
-  createHistoryState,
-  pushHistorySnapshot,
-  redoHistory,
-  undoHistory,
+  createLayerHistoryState,
+  pushLayerHistorySnapshot,
+  redoLayerHistory,
+  undoLayerHistory,
 } from './engine/history';
 import {
-  clearPixelBuffer,
-  createPixelBuffer,
-  getPixel,
-  resizePixelBuffer,
-} from './engine/pixelBuffer';
+  addLayer,
+  clearActiveLayer,
+  compositeLayers,
+  createLayerStack,
+  deleteLayer,
+  duplicateLayer,
+  getActiveLayer,
+  mergeLayerDown,
+  moveLayer,
+  renameLayer,
+  resizeLayerStack,
+  selectLayer,
+  setLayerOpacity,
+  setLayerVisibility,
+  updateActiveLayerBuffer,
+} from './engine/layers';
+import { getPixel } from './engine/pixelBuffer';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
 import type {
+  CanvasDocument,
   DrawingTool,
   GridDimensions,
   GridPoint,
   HexColor,
+  ImportDestination,
+  LayerStack,
   PixelBuffer,
   ResizeAnchor,
   ShapeFillMode,
 } from './types';
 
+function stripFileExtension(filename: string): string {
+  return filename.replace(/\.[^.]+$/, '').trim() || 'Imported';
+}
+
+function createCanvasDocument(
+  id: string,
+  name: string,
+  width: number = 16,
+  height: number = 16,
+  initialBuffer?: PixelBuffer,
+  initialLayerName: string = 'Layer 1',
+): CanvasDocument {
+  const stack = createLayerStack(width, height, initialLayerName, initialBuffer);
+  return {
+    id,
+    name,
+    history: createLayerHistoryState(stack),
+    zoomIndex: DEFAULT_ZOOM_INDEX,
+  };
+}
+
 export function App() {
-  const [history, setHistory] = useState(() =>
-    createHistoryState(createPixelBuffer(16, 16)),
-  );
+  const nextDocNumberRef = useRef<number>(2);
+  const [documents, setDocuments] = useState<CanvasDocument[]>(() => [
+    createCanvasDocument('doc-1', 'Canvas 1', 16, 16),
+  ]);
+  const [activeDocumentId, setActiveDocumentId] = useState<string>('doc-1');
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [activeColor, setActiveColor] = useState<HexColor>('#6366f1');
   const [customSwatches, setCustomSwatches] = useState<HexColor[]>([]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
-  const [zoomIndex, setZoomIndex] = useState<number>(DEFAULT_ZOOM_INDEX);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
   const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
@@ -59,58 +98,266 @@ export function App() {
     saveFavorite: handleSaveFavorite,
   } = useFavoriteColors(activeColor, setActiveColor);
 
-  const currentBuffer = history.present;
-  const zoom = ZOOM_STEPS[zoomIndex] ?? 1;
+  const activeDocument = useMemo(() => {
+    const match = documents.find((doc) => doc.id === activeDocumentId);
+    const resolved = match ?? documents[0];
+    if (!resolved) {
+      throw new Error('Workspace must contain at least one canvas document.');
+    }
+    return resolved;
+  }, [documents, activeDocumentId]);
+
+  const activeStack = activeDocument.history.present;
+  const activeLayer = useMemo(() => getActiveLayer(activeStack), [activeStack]);
+  const compositedBuffer = useMemo(() => compositeLayers(activeStack), [activeStack]);
+
+  const zoom = ZOOM_STEPS[activeDocument.zoomIndex] ?? 1;
   const basePixelScale = useMemo(
-    () => computeBasePixelScale(currentBuffer.width, currentBuffer.height),
-    [currentBuffer.width, currentBuffer.height],
+    () => computeBasePixelScale(activeStack.width, activeStack.height),
+    [activeStack.width, activeStack.height],
   );
 
-  const handleCommitBuffer = useCallback((nextBuffer: PixelBuffer) => {
-    setHistory((prev) => pushHistorySnapshot(prev, nextBuffer));
-  }, []);
+  const updateActiveDocument = useCallback(
+    (updater: (doc: CanvasDocument) => CanvasDocument) => {
+      setDocuments((prev) =>
+        prev.map((doc) => (doc.id === activeDocument.id ? updater(doc) : doc)),
+      );
+    },
+    [activeDocument.id],
+  );
 
-  const handleImportBuffer = useCallback((importedBuffer: PixelBuffer) => {
-    setHistory((prev) => pushHistorySnapshot(prev, importedBuffer));
-    setZoomIndex(DEFAULT_ZOOM_INDEX);
+  const pushActiveStackChange = useCallback(
+    (transform: (stack: LayerStack) => LayerStack, resetZoom: boolean = false) => {
+      updateActiveDocument((doc) => {
+        const nextStack = transform(doc.history.present);
+        return {
+          ...doc,
+          history: pushLayerHistorySnapshot(doc.history, nextStack),
+          zoomIndex: resetZoom ? DEFAULT_ZOOM_INDEX : doc.zoomIndex,
+        };
+      });
+    },
+    [updateActiveDocument],
+  );
+
+  // --- Document Tab Operations ---
+
+  const handleSelectDocument = useCallback((documentId: string) => {
+    setActiveDocumentId(documentId);
     setHoverPoint(null);
   }, []);
 
-  const handleUndo = useCallback(() => {
-    setHistory((prev) => undoHistory(prev));
+  const handleCreateDocument = useCallback(() => {
+    const number = nextDocNumberRef.current;
+    nextDocNumberRef.current += 1;
+    const newDoc = createCanvasDocument(`doc-${number}`, `Canvas ${number}`, 16, 16);
+    setDocuments((prev) => [...prev, newDoc]);
+    setActiveDocumentId(newDoc.id);
+    setHoverPoint(null);
   }, []);
+
+  const handleCloseDocument = useCallback((documentId: string) => {
+    setDocuments((prev) => {
+      if (prev.length <= 1) {
+        return prev;
+      }
+      const index = prev.findIndex((doc) => doc.id === documentId);
+      const nextDocs = prev.filter((doc) => doc.id !== documentId);
+      setActiveDocumentId((currentId) => {
+        if (currentId !== documentId) {
+          return currentId;
+        }
+        const fallbackIndex = Math.min(Math.max(0, index), nextDocs.length - 1);
+        return nextDocs[fallbackIndex]?.id ?? nextDocs[0]?.id ?? currentId;
+      });
+      return nextDocs;
+    });
+    setHoverPoint(null);
+  }, []);
+
+  const handleRenameDocument = useCallback((documentId: string, nextName: string) => {
+    const trimmed = nextName.trim();
+    if (!trimmed) {
+      return;
+    }
+    setDocuments((prev) =>
+      prev.map((doc) => (doc.id === documentId ? { ...doc, name: trimmed } : doc)),
+    );
+  }, []);
+
+  // --- Drawing, History, Size & Zoom Operations ---
+
+  const handleCommitActiveLayerBuffer = useCallback(
+    (nextBuffer: PixelBuffer) => {
+      pushActiveStackChange((stack) => updateActiveLayerBuffer(stack, nextBuffer));
+    },
+    [pushActiveStackChange],
+  );
+
+  const handleImportBuffer = useCallback(
+    (
+      importedBuffer: PixelBuffer,
+      destination: ImportDestination,
+      sourceFilename: string,
+    ) => {
+      const baseName = stripFileExtension(sourceFilename);
+
+      if (destination === 'new-tab') {
+        const number = nextDocNumberRef.current;
+        nextDocNumberRef.current += 1;
+        const newDoc = createCanvasDocument(
+          `doc-${number}`,
+          baseName,
+          importedBuffer.width,
+          importedBuffer.height,
+          importedBuffer,
+          baseName,
+        );
+        setDocuments((prev) => [...prev, newDoc]);
+        setActiveDocumentId(newDoc.id);
+        setHoverPoint(null);
+        return;
+      }
+
+      pushActiveStackChange((stack) => {
+        const resizedStack =
+          stack.width === importedBuffer.width && stack.height === importedBuffer.height
+            ? stack
+            : resizeLayerStack(stack, {
+                width: importedBuffer.width,
+                height: importedBuffer.height,
+              });
+
+        if (destination === 'replace-layer') {
+          return updateActiveLayerBuffer(resizedStack, importedBuffer);
+        }
+
+        return addLayer(resizedStack, baseName, importedBuffer);
+      }, true);
+      setHoverPoint(null);
+    },
+    [pushActiveStackChange],
+  );
+
+  const handleUndo = useCallback(() => {
+    updateActiveDocument((doc) => ({
+      ...doc,
+      history: undoLayerHistory(doc.history),
+    }));
+  }, [updateActiveDocument]);
 
   const handleRedo = useCallback(() => {
-    setHistory((prev) => redoHistory(prev));
-  }, []);
+    updateActiveDocument((doc) => ({
+      ...doc,
+      history: redoLayerHistory(doc.history),
+    }));
+  }, [updateActiveDocument]);
 
   const handleClear = useCallback(() => {
-    setHistory((prev) => pushHistorySnapshot(prev, clearPixelBuffer(prev.present)));
-  }, []);
+    pushActiveStackChange(clearActiveLayer);
+  }, [pushActiveStackChange]);
 
   const handleChangeDimensions = useCallback(
     (dimensions: GridDimensions, anchor: ResizeAnchor) => {
-      setHistory((prev) => {
-        const resized = resizePixelBuffer(prev.present, dimensions, anchor);
-        return pushHistorySnapshot(prev, resized);
-      });
-      setZoomIndex(DEFAULT_ZOOM_INDEX);
+      pushActiveStackChange(
+        (stack) => resizeLayerStack(stack, dimensions, anchor),
+        true,
+      );
       setHoverPoint(null);
     },
-    [],
+    [pushActiveStackChange],
   );
 
   const handleZoomIn = useCallback(() => {
-    setZoomIndex((prev) => Math.min(ZOOM_STEPS.length - 1, prev + 1));
-  }, []);
+    updateActiveDocument((doc) => ({
+      ...doc,
+      zoomIndex: Math.min(ZOOM_STEPS.length - 1, doc.zoomIndex + 1),
+    }));
+  }, [updateActiveDocument]);
 
   const handleZoomOut = useCallback(() => {
-    setZoomIndex((prev) => Math.max(0, prev - 1));
-  }, []);
+    updateActiveDocument((doc) => ({
+      ...doc,
+      zoomIndex: Math.max(0, doc.zoomIndex - 1),
+    }));
+  }, [updateActiveDocument]);
 
   const handleZoomReset = useCallback(() => {
-    setZoomIndex(DEFAULT_ZOOM_INDEX);
-  }, []);
+    updateActiveDocument((doc) => ({
+      ...doc,
+      zoomIndex: DEFAULT_ZOOM_INDEX,
+    }));
+  }, [updateActiveDocument]);
+
+  // --- Layer Operations ---
+
+  const handleSelectLayer = useCallback(
+    (layerId: string) => {
+      updateActiveDocument((doc) => ({
+        ...doc,
+        history: {
+          ...doc.history,
+          present: selectLayer(doc.history.present, layerId),
+        },
+      }));
+    },
+    [updateActiveDocument],
+  );
+
+  const handleAddLayer = useCallback(() => {
+    pushActiveStackChange((stack) => addLayer(stack));
+  }, [pushActiveStackChange]);
+
+  const handleDuplicateLayer = useCallback(
+    (layerId: string) => {
+      pushActiveStackChange((stack) => duplicateLayer(stack, layerId));
+    },
+    [pushActiveStackChange],
+  );
+
+  const handleDeleteLayer = useCallback(
+    (layerId: string) => {
+      pushActiveStackChange((stack) => deleteLayer(stack, layerId));
+    },
+    [pushActiveStackChange],
+  );
+
+  const handleRenameLayer = useCallback(
+    (layerId: string, nextName: string) => {
+      pushActiveStackChange((stack) => renameLayer(stack, layerId, nextName));
+    },
+    [pushActiveStackChange],
+  );
+
+  const handleToggleLayerVisibility = useCallback(
+    (layerId: string, visible: boolean) => {
+      pushActiveStackChange((stack) => setLayerVisibility(stack, layerId, visible));
+    },
+    [pushActiveStackChange],
+  );
+
+  const handleChangeLayerOpacity = useCallback(
+    (layerId: string, opacity: number) => {
+      pushActiveStackChange((stack) => setLayerOpacity(stack, layerId, opacity));
+    },
+    [pushActiveStackChange],
+  );
+
+  const handleMoveLayer = useCallback(
+    (layerId: string, direction: 'up' | 'down') => {
+      pushActiveStackChange((stack) => moveLayer(stack, layerId, direction));
+    },
+    [pushActiveStackChange],
+  );
+
+  const handleMergeLayerDown = useCallback(
+    (layerId: string) => {
+      pushActiveStackChange((stack) => mergeLayerDown(stack, layerId));
+    },
+    [pushActiveStackChange],
+  );
+
+  // --- Palette Swatches & Shortcuts ---
 
   const handleAddSwatch = useCallback((color: HexColor) => {
     setCustomSwatches((prev) => {
@@ -135,7 +382,7 @@ export function App() {
   });
 
   const hoveredColor = hoverPoint
-    ? getPixel(currentBuffer, hoverPoint.x, hoverPoint.y)
+    ? getPixel(compositedBuffer, hoverPoint.x, hoverPoint.y)
     : null;
 
   return (
@@ -158,11 +405,11 @@ export function App() {
           activeTool={activeTool}
           shapeFillMode={shapeFillMode}
           showGrid={showGrid}
-          canUndo={canUndo(history)}
-          canRedo={canRedo(history)}
+          canUndo={canUndo(activeDocument.history)}
+          canRedo={canRedo(activeDocument.history)}
           zoom={zoom}
-          canZoomIn={zoomIndex < ZOOM_STEPS.length - 1}
-          canZoomOut={zoomIndex > 0}
+          canZoomIn={activeDocument.zoomIndex < ZOOM_STEPS.length - 1}
+          canZoomOut={activeDocument.zoomIndex > 0}
           onSelectTool={setActiveTool}
           onChangeShapeFillMode={setShapeFillMode}
           onToggleGrid={() => setShowGrid((prev) => !prev)}
@@ -179,15 +426,25 @@ export function App() {
 
       <div className="app-workspace">
         <main className="canvas-stage-column">
+          <DocumentTabBar
+            documents={documents}
+            activeDocumentId={activeDocument.id}
+            onSelectDocument={handleSelectDocument}
+            onCreateDocument={handleCreateDocument}
+            onCloseDocument={handleCloseDocument}
+            onRenameDocument={handleRenameDocument}
+          />
+
           <PixelCanvas
-            buffer={currentBuffer}
+            layerStack={activeStack}
+            compositedBuffer={compositedBuffer}
             activeTool={activeTool}
             shapeFillMode={shapeFillMode}
             activeColor={activeColor}
             showGrid={showGrid}
             pixelScale={basePixelScale}
             zoom={zoom}
-            onCommitBuffer={handleCommitBuffer}
+            onCommitActiveLayerBuffer={handleCommitActiveLayerBuffer}
             onPickColor={setActiveColor}
             onHoverPoint={setHoverPoint}
             onZoomIn={handleZoomIn}
@@ -199,7 +456,14 @@ export function App() {
               <span className="status-item">
                 Canvas:{' '}
                 <span className="status-mono">
-                  {currentBuffer.width}x{currentBuffer.height}
+                  {activeStack.width}x{activeStack.height}
+                </span>
+              </span>
+              <span className="status-item">
+                Layer:{' '}
+                <span className="status-mono">
+                  {activeLayer.name}
+                  {!activeLayer.visible ? ' (Hidden)' : ''}
                 </span>
               </span>
               <span className="status-item">
@@ -247,7 +511,7 @@ export function App() {
 
         <div className="app-sidebar">
           <SizeSelector
-            dimensions={{ width: currentBuffer.width, height: currentBuffer.height }}
+            dimensions={{ width: activeStack.width, height: activeStack.height }}
             onChangeDimensions={handleChangeDimensions}
           />
           <PalettePanel
@@ -261,19 +525,32 @@ export function App() {
             onSaveFavorite={handleSaveFavorite}
             onAddSwatch={handleAddSwatch}
           />
+          <LayersPanel
+            stack={activeStack}
+            onSelectLayer={handleSelectLayer}
+            onAddLayer={handleAddLayer}
+            onDuplicateLayer={handleDuplicateLayer}
+            onDeleteLayer={handleDeleteLayer}
+            onRenameLayer={handleRenameLayer}
+            onToggleVisibility={handleToggleLayerVisibility}
+            onChangeOpacity={handleChangeLayerOpacity}
+            onMoveLayer={handleMoveLayer}
+            onMergeLayerDown={handleMergeLayerDown}
+          />
         </div>
       </div>
 
       <ImportModal
         isOpen={isImportOpen}
-        currentDimensions={{ width: currentBuffer.width, height: currentBuffer.height }}
+        currentDimensions={{ width: activeStack.width, height: activeStack.height }}
         onClose={() => setIsImportOpen(false)}
         onImport={handleImportBuffer}
       />
 
       <ExportModal
         isOpen={isExportOpen}
-        buffer={currentBuffer}
+        buffer={compositedBuffer}
+        documentName={activeDocument.name}
         onClose={() => setIsExportOpen(false)}
       />
     </div>

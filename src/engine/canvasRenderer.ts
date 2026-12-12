@@ -1,9 +1,17 @@
 /**
  * Pure TypeScript HTML5 `<canvas>` renderer for crisp pixel art display.
- * Renders the entire grid onto a single canvas element with `imageSmoothingEnabled = false`.
+ * Renders single pixel buffers or multi-layer stacks onto a single canvas element
+ * with `imageSmoothingEnabled = false`.
  */
 
-import type { CanvasRenderOptions, GridPoint, PixelBuffer } from '../types';
+import type {
+  CanvasPreviewOverlay,
+  CanvasRenderOptions,
+  GridDimensions,
+  GridPoint,
+  LayerStack,
+  PixelBuffer,
+} from '../types';
 import { isWithinBounds } from './pixelBuffer';
 
 /** Default checkerboard colors indicating transparent pixels. */
@@ -41,58 +49,58 @@ export function getEffectivePixelScale(
 }
 
 /**
- * Computes the backing-store pixel dimensions required to render `buffer` crisply.
+ * Computes the backing-store pixel dimensions required to render a grid crisply.
  */
 export function getCanvasDimensions(
-  buffer: PixelBuffer,
+  dimensions: GridDimensions,
   options: Pick<CanvasRenderOptions, 'pixelScale' | 'zoom'>,
 ): { width: number; height: number } {
   const cellSize = getEffectivePixelScale(options);
   return {
-    width: buffer.width * cellSize,
-    height: buffer.height * cellSize,
+    width: dimensions.width * cellSize,
+    height: dimensions.height * cellSize,
   };
 }
 
-/**
- * Renders the transparency checkerboard, pixel buffer contents, and optional grid overlay
- * onto a 2D canvas rendering context using crisp integer scaling.
- */
-export function renderPixelBufferToCanvas(
+function drawCheckerboard(
   ctx: CanvasRenderingContext2D,
-  buffer: PixelBuffer,
+  gridWidth: number,
+  gridHeight: number,
+  cellSize: number,
   options: CanvasRenderOptions,
 ): void {
-  const cellSize = getEffectivePixelScale(options);
-  const canvasWidth = buffer.width * cellSize;
-  const canvasHeight = buffer.height * cellSize;
-
-  if (ctx.canvas.width !== canvasWidth) {
-    ctx.canvas.width = canvasWidth;
-  }
-  if (ctx.canvas.height !== canvasHeight) {
-    ctx.canvas.height = canvasHeight;
-  }
-
-  ctx.imageSmoothingEnabled = false;
-
   const [lightColor, darkColor] =
     options.checkerboardColors ?? DEFAULT_CHECKERBOARD_COLORS;
 
-  // 1. Draw transparency checkerboard background.
   ctx.fillStyle = lightColor;
-  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  ctx.fillRect(0, 0, gridWidth * cellSize, gridHeight * cellSize);
 
   ctx.fillStyle = darkColor;
-  for (let y = 0; y < buffer.height; y += 1) {
+  for (let y = 0; y < gridHeight; y += 1) {
     const startX = y % 2 === 0 ? 1 : 0;
     const py = y * cellSize;
-    for (let x = startX; x < buffer.width; x += 2) {
+    for (let x = startX; x < gridWidth; x += 2) {
       ctx.fillRect(x * cellSize, py, cellSize, cellSize);
     }
   }
+}
 
-  // 2. Draw opaque pixels, batching horizontal runs of identical colors for speed at 100x100.
+function drawBufferPixels(
+  ctx: CanvasRenderingContext2D,
+  buffer: PixelBuffer,
+  cellSize: number,
+  opacity: number = 1,
+): void {
+  if (opacity <= 0) {
+    return;
+  }
+
+  const needsAlpha = opacity < 0.999;
+  if (needsAlpha) {
+    ctx.save();
+    ctx.globalAlpha = opacity;
+  }
+
   let activeFillStyle: string | null = null;
   for (let y = 0; y < buffer.height; y += 1) {
     const rowOffset = y * buffer.width;
@@ -120,58 +128,169 @@ export function renderPixelBufferToCanvas(
     }
   }
 
-  // 3. Draw optional non-destructive preview overlay (e.g., active shape drag) without mutating `buffer`.
-  if (options.previewOverlay && options.previewOverlay.points.length > 0) {
-    const rawAlpha = options.previewOverlay.alpha ?? DEFAULT_PREVIEW_ALPHA;
-    const clampedAlpha = Number.isFinite(rawAlpha)
-      ? Math.max(0.05, Math.min(1, rawAlpha))
-      : DEFAULT_PREVIEW_ALPHA;
-
-    ctx.save();
-    ctx.globalAlpha = clampedAlpha;
-    ctx.fillStyle = options.previewOverlay.color;
-
-    for (const point of options.previewOverlay.points) {
-      if (!isWithinBounds(buffer, point.x, point.y)) {
-        continue;
-      }
-      ctx.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
-    }
-
+  if (needsAlpha) {
     ctx.restore();
   }
+}
 
-  // 4. Draw optional 1px crisp grid overlay.
-  if (options.showGrid && cellSize >= MIN_GRID_LINE_CELL_SIZE) {
-    ctx.strokeStyle = options.gridLineColor ?? DEFAULT_GRID_LINE_COLOR;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-
-    for (let x = 1; x < buffer.width; x += 1) {
-      const lineX = x * cellSize + 0.5;
-      ctx.moveTo(lineX, 0);
-      ctx.lineTo(lineX, canvasHeight);
-    }
-
-    for (let y = 1; y < buffer.height; y += 1) {
-      const lineY = y * cellSize + 0.5;
-      ctx.moveTo(0, lineY);
-      ctx.lineTo(canvasWidth, lineY);
-    }
-
-    ctx.stroke();
+function drawPreviewOverlay(
+  ctx: CanvasRenderingContext2D,
+  bounds: GridDimensions,
+  cellSize: number,
+  previewOverlay: CanvasPreviewOverlay,
+  layerOpacity: number = 1,
+): void {
+  if (previewOverlay.points.length === 0 || layerOpacity <= 0) {
+    return;
   }
+
+  const rawAlpha = previewOverlay.alpha ?? DEFAULT_PREVIEW_ALPHA;
+  const clampedAlpha = Number.isFinite(rawAlpha)
+    ? Math.max(0.05, Math.min(1, rawAlpha))
+    : DEFAULT_PREVIEW_ALPHA;
+
+  ctx.save();
+  ctx.globalAlpha = clampedAlpha * layerOpacity;
+  ctx.fillStyle = previewOverlay.color;
+
+  for (const point of previewOverlay.points) {
+    if (
+      !Number.isInteger(point.x) ||
+      !Number.isInteger(point.y) ||
+      point.x < 0 ||
+      point.y < 0 ||
+      point.x >= bounds.width ||
+      point.y >= bounds.height
+    ) {
+      continue;
+    }
+    ctx.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
+  }
+
+  ctx.restore();
+}
+
+function drawGridOverlay(
+  ctx: CanvasRenderingContext2D,
+  gridWidth: number,
+  gridHeight: number,
+  cellSize: number,
+  options: CanvasRenderOptions,
+): void {
+  if (!options.showGrid || cellSize < MIN_GRID_LINE_CELL_SIZE) {
+    return;
+  }
+
+  const canvasWidth = gridWidth * cellSize;
+  const canvasHeight = gridHeight * cellSize;
+
+  ctx.strokeStyle = options.gridLineColor ?? DEFAULT_GRID_LINE_COLOR;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+
+  for (let x = 1; x < gridWidth; x += 1) {
+    const lineX = x * cellSize + 0.5;
+    ctx.moveTo(lineX, 0);
+    ctx.lineTo(lineX, canvasHeight);
+  }
+
+  for (let y = 1; y < gridHeight; y += 1) {
+    const lineY = y * cellSize + 0.5;
+    ctx.moveTo(0, lineY);
+    ctx.lineTo(canvasWidth, lineY);
+  }
+
+  ctx.stroke();
+}
+
+function prepareCanvasSurface(
+  ctx: CanvasRenderingContext2D,
+  gridWidth: number,
+  gridHeight: number,
+  cellSize: number,
+): void {
+  const canvasWidth = gridWidth * cellSize;
+  const canvasHeight = gridHeight * cellSize;
+
+  if (ctx.canvas.width !== canvasWidth) {
+    ctx.canvas.width = canvasWidth;
+  }
+  if (ctx.canvas.height !== canvasHeight) {
+    ctx.canvas.height = canvasHeight;
+  }
+
+  ctx.imageSmoothingEnabled = false;
+}
+
+/**
+ * Renders a single pixel buffer, transparency checkerboard, optional preview overlay,
+ * and optional grid overlay onto a 2D canvas context using crisp integer scaling.
+ */
+export function renderPixelBufferToCanvas(
+  ctx: CanvasRenderingContext2D,
+  buffer: PixelBuffer,
+  options: CanvasRenderOptions,
+): void {
+  const cellSize = getEffectivePixelScale(options);
+  prepareCanvasSurface(ctx, buffer.width, buffer.height, cellSize);
+  drawCheckerboard(ctx, buffer.width, buffer.height, cellSize, options);
+  drawBufferPixels(ctx, buffer, cellSize, 1);
+
+  if (options.previewOverlay) {
+    drawPreviewOverlay(ctx, buffer, cellSize, options.previewOverlay, 1);
+  }
+
+  drawGridOverlay(ctx, buffer.width, buffer.height, cellSize, options);
+}
+
+/**
+ * Renders an entire multi-layer `LayerStack` bottom-to-top onto a single HTML5 `<canvas>`,
+ * respecting per-layer visibility and opacity, substituting an optional in-progress draft
+ * buffer for the active layer, and rendering shape previews at the active layer's z-order.
+ */
+export function renderLayerStackToCanvas(
+  ctx: CanvasRenderingContext2D,
+  stack: LayerStack,
+  options: CanvasRenderOptions,
+  activeLayerDraft?: PixelBuffer | null,
+): void {
+  const cellSize = getEffectivePixelScale(options);
+  prepareCanvasSurface(ctx, stack.width, stack.height, cellSize);
+  drawCheckerboard(ctx, stack.width, stack.height, cellSize, options);
+
+  for (const layer of stack.layers) {
+    if (!layer.visible || layer.opacity <= 0) {
+      continue;
+    }
+
+    const isActiveLayer = layer.id === stack.activeLayerId;
+    const bufferToDraw =
+      isActiveLayer && activeLayerDraft ? activeLayerDraft : layer.buffer;
+
+    drawBufferPixels(ctx, bufferToDraw, cellSize, layer.opacity);
+
+    if (isActiveLayer && options.previewOverlay) {
+      drawPreviewOverlay(
+        ctx,
+        stack,
+        cellSize,
+        options.previewOverlay,
+        layer.opacity,
+      );
+    }
+  }
+
+  drawGridOverlay(ctx, stack.width, stack.height, cellSize, options);
 }
 
 /**
  * Maps client pointer coordinates on the canvas element to integer pixel grid coordinates.
  * Automatically accounts for CSS scaling and zoom via `getBoundingClientRect()`.
- * When `clampToBounds` is `true`, out-of-bounds coordinates are clamped to the nearest edge cell
- * (useful during drag-based shape drawing).
+ * When `clampToBounds` is `true`, out-of-bounds coordinates are clamped to the nearest edge cell.
  */
 export function clientPointToGridPoint(
   canvas: HTMLCanvasElement,
-  buffer: PixelBuffer,
+  dimensions: GridDimensions,
   clientX: number,
   clientY: number,
   clampToBounds: boolean = false,
@@ -194,17 +313,23 @@ export function clientPointToGridPoint(
     return null;
   }
 
-  const rawX = Math.floor((relativeX / rect.width) * buffer.width);
-  const rawY = Math.floor((relativeY / rect.height) * buffer.height);
+  const rawX = Math.floor((relativeX / rect.width) * dimensions.width);
+  const rawY = Math.floor((relativeY / rect.height) * dimensions.height);
 
   if (clampToBounds) {
     return {
-      x: Math.max(0, Math.min(buffer.width - 1, rawX)),
-      y: Math.max(0, Math.min(buffer.height - 1, rawY)),
+      x: Math.max(0, Math.min(dimensions.width - 1, rawX)),
+      y: Math.max(0, Math.min(dimensions.height - 1, rawY)),
     };
   }
 
-  if (!isWithinBounds(buffer, rawX, rawY)) {
+  if (
+    !isWithinBounds(
+      { width: dimensions.width, height: dimensions.height, pixels: [] },
+      rawX,
+      rawY,
+    )
+  ) {
     return null;
   }
 

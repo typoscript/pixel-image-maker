@@ -293,7 +293,7 @@ export function Toolbar({
         <button
           type="button"
           className="toolbar-btn is-danger"
-          title="Clear Entire Canvas"
+          title="Clear Active Layer"
           onClick={onClear}
         >
           Clear

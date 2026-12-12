@@ -1,8 +1,16 @@
 /**
- * Pure TypeScript immutable undo/redo history management for pixel buffers.
+ * Pure TypeScript immutable undo/redo history management for both `PixelBuffer`
+ * and multi-layer `LayerStack` snapshots.
  */
 
-import type { HistoryState, PixelBuffer } from '../types';
+import type {
+  HistoryStack,
+  HistoryState,
+  LayerHistoryState,
+  LayerStack,
+  PixelBuffer,
+} from '../types';
+import { areLayerStacksEqual, cloneLayerStack } from './layers';
 import { arePixelBuffersEqual, clonePixelBuffer } from './pixelBuffer';
 
 /** Default maximum number of undo snapshots retained in memory. */
@@ -15,35 +23,31 @@ function normalizeMaxEntries(maxEntries: number): number {
   return Math.max(1, Math.floor(maxEntries));
 }
 
-/**
- * Initializes a history state with an initial pixel buffer snapshot.
- */
-export function createHistoryState(
-  initialBuffer: PixelBuffer,
-  maxEntries: number = DEFAULT_MAX_HISTORY_ENTRIES,
-): HistoryState {
+function createGenericHistory<T>(
+  initial: T,
+  clone: (value: T) => T,
+  maxEntries: number,
+): HistoryStack<T> {
   return {
     past: [],
-    present: clonePixelBuffer(initialBuffer),
+    present: clone(initial),
     future: [],
     maxEntries: normalizeMaxEntries(maxEntries),
   };
 }
 
-/**
- * Records a new pixel buffer snapshot onto the history stack and clears redo entries.
- * Drops the oldest entries when `past` exceeds `state.maxEntries`.
- */
-export function pushHistorySnapshot(
-  state: HistoryState,
-  nextBuffer: PixelBuffer,
-): HistoryState {
-  if (arePixelBuffersEqual(state.present, nextBuffer)) {
+function pushGenericHistory<T>(
+  state: HistoryStack<T>,
+  next: T,
+  clone: (value: T) => T,
+  isEqual: (a: T, b: T) => boolean,
+): HistoryStack<T> {
+  if (isEqual(state.present, next)) {
     return state;
   }
 
   const maxEntries = normalizeMaxEntries(state.maxEntries);
-  const appendedPast = [...state.past, clonePixelBuffer(state.present)];
+  const appendedPast = [...state.past, clone(state.present)];
   const trimmedPast =
     appendedPast.length > maxEntries
       ? appendedPast.slice(appendedPast.length - maxEntries)
@@ -51,16 +55,16 @@ export function pushHistorySnapshot(
 
   return {
     past: trimmedPast,
-    present: clonePixelBuffer(nextBuffer),
+    present: clone(next),
     future: [],
     maxEntries,
   };
 }
 
-/**
- * Steps backward one snapshot in history if available.
- */
-export function undoHistory(state: HistoryState): HistoryState {
+function undoGenericHistory<T>(
+  state: HistoryStack<T>,
+  clone: (value: T) => T,
+): HistoryStack<T> {
   if (state.past.length === 0) {
     return state;
   }
@@ -72,23 +76,20 @@ export function undoHistory(state: HistoryState): HistoryState {
   }
 
   const nextPast = state.past.slice(0, -1);
-  const nextFuture = [clonePixelBuffer(state.present), ...state.future].slice(
-    0,
-    maxEntries,
-  );
+  const nextFuture = [clone(state.present), ...state.future].slice(0, maxEntries);
 
   return {
     past: nextPast,
-    present: clonePixelBuffer(previous),
+    present: clone(previous),
     future: nextFuture,
     maxEntries,
   };
 }
 
-/**
- * Steps forward one snapshot in history if available.
- */
-export function redoHistory(state: HistoryState): HistoryState {
+function redoGenericHistory<T>(
+  state: HistoryStack<T>,
+  clone: (value: T) => T,
+): HistoryStack<T> {
   if (state.future.length === 0) {
     return state;
   }
@@ -99,7 +100,7 @@ export function redoHistory(state: HistoryState): HistoryState {
     return state;
   }
 
-  const appendedPast = [...state.past, clonePixelBuffer(state.present)];
+  const appendedPast = [...state.past, clone(state.present)];
   const nextPast =
     appendedPast.length > maxEntries
       ? appendedPast.slice(appendedPast.length - maxEntries)
@@ -108,15 +109,36 @@ export function redoHistory(state: HistoryState): HistoryState {
 
   return {
     past: nextPast,
-    present: clonePixelBuffer(next),
+    present: clone(next),
     future: nextFuture,
     maxEntries,
   };
 }
 
-/**
- * Resets the undo and redo stacks while keeping the configured `maxEntries` limit.
- */
+// --- Single PixelBuffer History ---
+
+export function createHistoryState(
+  initialBuffer: PixelBuffer,
+  maxEntries: number = DEFAULT_MAX_HISTORY_ENTRIES,
+): HistoryState {
+  return createGenericHistory(initialBuffer, clonePixelBuffer, maxEntries);
+}
+
+export function pushHistorySnapshot(
+  state: HistoryState,
+  nextBuffer: PixelBuffer,
+): HistoryState {
+  return pushGenericHistory(state, nextBuffer, clonePixelBuffer, arePixelBuffersEqual);
+}
+
+export function undoHistory(state: HistoryState): HistoryState {
+  return undoGenericHistory(state, clonePixelBuffer);
+}
+
+export function redoHistory(state: HistoryState): HistoryState {
+  return redoGenericHistory(state, clonePixelBuffer);
+}
+
 export function resetHistory(
   state: HistoryState,
   nextBuffer: PixelBuffer = state.present,
@@ -124,16 +146,40 @@ export function resetHistory(
   return createHistoryState(nextBuffer, state.maxEntries);
 }
 
+// --- Multi-Layer Stack History ---
+
+export function createLayerHistoryState(
+  initialStack: LayerStack,
+  maxEntries: number = DEFAULT_MAX_HISTORY_ENTRIES,
+): LayerHistoryState {
+  return createGenericHistory(initialStack, cloneLayerStack, maxEntries);
+}
+
+export function pushLayerHistorySnapshot(
+  state: LayerHistoryState,
+  nextStack: LayerStack,
+): LayerHistoryState {
+  return pushGenericHistory(state, nextStack, cloneLayerStack, areLayerStacksEqual);
+}
+
+export function undoLayerHistory(state: LayerHistoryState): LayerHistoryState {
+  return undoGenericHistory(state, cloneLayerStack);
+}
+
+export function redoLayerHistory(state: LayerHistoryState): LayerHistoryState {
+  return redoGenericHistory(state, cloneLayerStack);
+}
+
 /**
- * Returns whether an undo operation can be performed.
+ * Returns whether an undo operation can be performed on any history stack.
  */
-export function canUndo(state: HistoryState): boolean {
+export function canUndo<T>(state: HistoryStack<T>): boolean {
   return state.past.length > 0;
 }
 
 /**
- * Returns whether a redo operation can be performed.
+ * Returns whether a redo operation can be performed on any history stack.
  */
-export function canRedo(state: HistoryState): boolean {
+export function canRedo<T>(state: HistoryStack<T>): boolean {
   return state.future.length > 0;
 }

@@ -65,13 +65,55 @@ export type ToolType = DrawingTool;
 export type ShapeFillMode = 'outline' | 'filled';
 
 /**
+ * Undo/redo history stack containing immutable snapshots of type `T`.
+ */
+export interface HistoryStack<T> {
+  past: T[];
+  present: T;
+  future: T[];
+  maxEntries: number;
+}
+
+/**
  * Undo/redo history stack containing immutable pixel buffer snapshots.
  */
-export interface HistoryState {
-  past: PixelBuffer[];
-  present: PixelBuffer;
-  future: PixelBuffer[];
-  maxEntries: number;
+export type HistoryState = HistoryStack<PixelBuffer>;
+
+/**
+ * Single pixel layer inside a multi-layer canvas document.
+ */
+export interface Layer {
+  id: string;
+  name: string;
+  visible: boolean;
+  /** Opacity between `0` (fully transparent) and `1` (fully opaque). */
+  opacity: number;
+  buffer: PixelBuffer;
+}
+
+/**
+ * Ordered stack of layers from bottom (`index 0`) to top (`index layers.length - 1`).
+ */
+export interface LayerStack {
+  width: number;
+  height: number;
+  layers: Layer[];
+  activeLayerId: string;
+}
+
+/**
+ * Undo/redo history stack containing immutable `LayerStack` snapshots.
+ */
+export type LayerHistoryState = HistoryStack<LayerStack>;
+
+/**
+ * Independent canvas document opened in a workspace tab.
+ */
+export interface CanvasDocument {
+  id: string;
+  name: string;
+  history: LayerHistoryState;
+  zoomIndex: number;
 }
 
 /**
@@ -167,6 +209,11 @@ export type ImageSamplingMode = 'smooth' | 'nearest';
  * Maximum number of palette colors allowed during image import (`0` keeps original colors).
  */
 export type ColorLimitOption = 0 | 8 | 16 | 32;
+
+/**
+ * Target destination when importing an external image into the workspace.
+ */
+export type ImportDestination = 'new-layer' | 'replace-layer' | 'new-tab';
 
 /**
  * Configuration options for converting an external raster/SVG image into a `PixelBuffer`.

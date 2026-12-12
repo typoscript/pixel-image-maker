@@ -13,6 +13,7 @@ import type {
   GridDimensions,
   ImageFitMode,
   ImageSamplingMode,
+  ImportDestination,
   PixelBuffer,
 } from '../types';
 import { MAX_GRID_SIZE, MIN_GRID_SIZE } from '../types';
@@ -22,7 +23,11 @@ export interface ImportModalProps {
   isOpen: boolean;
   currentDimensions: GridDimensions;
   onClose: () => void;
-  onImport: (buffer: PixelBuffer) => void;
+  onImport: (
+    buffer: PixelBuffer,
+    destination: ImportDestination,
+    sourceFilename: string,
+  ) => void;
 }
 
 interface LoadedSourceImage {
@@ -52,6 +57,12 @@ const SAMPLING_MODE_OPTIONS: readonly { value: ImageSamplingMode; label: string 
   { value: 'nearest', label: 'Nearest' },
 ];
 
+const DESTINATION_OPTIONS: readonly { value: ImportDestination; label: string }[] = [
+  { value: 'new-layer', label: 'New Layer' },
+  { value: 'replace-layer', label: 'Replace Layer' },
+  { value: 'new-tab', label: 'New Tab' },
+];
+
 /**
  * Modal dialog for uploading an external image (PNG, JPG, WebP, GIF, SVG, BMP),
  * configuring pixel-art downsampling & color quantization, previewing the result,
@@ -70,6 +81,7 @@ export function ImportModal({
   const [heightInput, setHeightInput] = useState<string>(String(currentDimensions.height));
   const [fitMode, setFitMode] = useState<ImageFitMode>('contain');
   const [samplingMode, setSamplingMode] = useState<ImageSamplingMode>('smooth');
+  const [destination, setDestination] = useState<ImportDestination>('new-layer');
   const [maxColors, setMaxColors] = useState<ColorLimitOption>(32);
   const [alphaThreshold, setAlphaThreshold] = useState<number>(128);
   const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
@@ -212,10 +224,10 @@ export function ImportModal({
   };
 
   const handleConfirmImport = (): void => {
-    if (!previewBuffer) {
+    if (!previewBuffer || !sourceImage) {
       return;
     }
-    onImport(previewBuffer);
+    onImport(previewBuffer, destination, sourceImage.filename);
     onClose();
   };
 
@@ -304,6 +316,23 @@ export function ImportModal({
               >
                 Change File
               </button>
+            </div>
+
+            <div className="field-group">
+              <span className="field-label">Import Destination</span>
+              <div className="segmented-control" role="group" aria-label="Import Destination">
+                {DESTINATION_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`segmented-btn ${destination === option.value ? 'is-active' : ''}`}
+                    aria-pressed={destination === option.value}
+                    onClick={() => setDestination(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="field-group">
