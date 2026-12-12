@@ -23,17 +23,20 @@ pixel-image-maker/
 │   ├── components/
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
+│   │   ├── Modal.tsx              # Reusable accessible modal shell (Escape/backdrop dismissal)
 │   │   ├── PalettePanel.tsx       # Color picker and swatch palette management UI
 │   │   ├── PixelCanvas.tsx        # Single-<canvas> interactive drawing viewport wrapper
 │   │   ├── SizeSelector.tsx       # Preset and custom grid dimension controls (8x8 to 100x100)
-│   │   └── Toolbar.tsx            # Tool selection (pencil, eraser, fill, eyedropper) & actions
+│   │   └── Toolbar.tsx            # Tool selection, shape fill mode, zoom, history & actions
 │   ├── engine/
 │   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> renderer and pointer-to-grid mapping
-│   │   ├── drawingTools.ts        # Bresenham line interpolation, stroke plotting, flood fill, eyedropper
+│   │   ├── drawingTools.ts        # Bresenham line, shape rasterizers, flood fill, eyedropper
 │   │   ├── exporters.ts           # PNG raster export and optimized contiguous-run SVG export
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement, alpha thresholding & median-cut quantization
-│   │   └── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, and resizing
+│   │   └── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
+│   ├── hooks/
+│   │   └── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
 │   ├── index.css                  # Base global styles
 │   ├── main.tsx                   # React application entry point
@@ -58,7 +61,7 @@ pixel-image-maker/
 All modules under `src/engine/` must remain pure TypeScript with zero React dependencies.
 
 - **`src/engine/pixelBuffer.ts`**
-  - Creates, clones, clears, validates bounds on, reads, updates, and resizes flat row-major `PixelBuffer` instances.
+  - Creates, clones, clears, validates bounds on, reads, updates, counts opaque pixels in, parses user dimension inputs for, and resizes flat row-major `PixelBuffer` instances.
   - Enforces grid dimensions within `[8, 100]`.
 - **`src/engine/drawingTools.ts`**
   - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) for gap-free pointer strokes and straight lines.
@@ -72,22 +75,24 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint`, with optional edge clamping for shape drags).
 - **`src/engine/exporters.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels.
-  - Serializes clean SVG markup (`exportBufferToSvgString`), renders scaled PNG blobs via an offscreen canvas (`exportBufferToPngBlob`), and triggers browser file downloads (`triggerBlobDownload`).
+  - Serializes clean SVG markup (`exportBufferToSvgString`, accepting optional precomputed rects to avoid redundant passes) and Data URLs (`svgStringToDataUrl`), renders scaled PNG blobs via an offscreen canvas (`exportBufferToPngBlob`), and triggers browser file downloads (`triggerBlobDownload`).
 - **`src/engine/imageImporter.ts`**
   - Loads external browser-supported images (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`) and downsamples them onto an offscreen HTML5 `<canvas>` to any grid size between `8x8` and `100x100`.
   - Supports `contain`, `cover`, and `stretch` fit modes, `smooth` or `nearest` resampling, configurable alpha transparency thresholding, and optional weighted median-cut color quantization (`8`, `16`, or `32` colors).
 
-### UI Layer (`src/components/`, `src/App.tsx`, `src/index.css`)
+### UI Layer (`src/components/`, `src/hooks/`, `src/App.tsx`, `src/index.css`)
 React components own presentation, user input events, and view state, delegating all pixel computation to `src/engine/`.
 
 - **`src/App.tsx`**: Orchestrates editor state (history stack, active tool, shape fill mode, active color, custom swatches, grid toggle, zoom level, hovered coordinate, import/export modal state), binds global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`), and renders the dark studio layout with status bar.
 - **`src/index.css`**: Defines the dark theme CSS custom properties, responsive workspace grid, toolbar/panel controls, canvas stage, and modal styling.
+- **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
+- **`src/components/Modal.tsx`**: Reusable accessible modal dialog shell handling `Escape`-key dismissal, backdrop clicks, header, and footer slots.
 - **`src/components/Toolbar.tsx`**: Displays drawing and shape tool buttons (Pen, Eraser, Fill, Eyedropper, Line, Rect, Ellipse) with shortcut badges, Outline/Filled mode toggle, undo/redo controls, grid visibility toggle, zoom in/out/reset controls, clear action, import button, and export dialog button.
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
 - **`src/components/PalettePanel.tsx`**: Provides the active color indicator, native color picker, `#RRGGBB` hex input, curated 32-color default swatches, and custom saved swatches.
-- **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, handles pointer capture and drag strokes via `drawingTools.ts` and `canvasRenderer.ts` with a lightweight hover highlight box, intercepts `Ctrl/Cmd + Wheel` / trackpad pinch gestures for canvas-only zoom, and commits completed strokes atomically to history.
+- **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, manages pointer interactions via a discriminated-union `InteractionSession` state machine (`idle` / `sample` / `stroke` / `shape`) with live non-destructive shape previews, and commits completed strokes and shapes atomically to history.
 - **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview before importing into the undoable canvas buffer.
-- **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG (`1x`, `4x`, `8x`, `16x` scale) and optimized SVG (with merged `<rect>` statistics, markup preview, and clipboard copy), plus transparent/solid background selection.
+- **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG (`1x`, `4x`, `8x`, `16x` scale) and optimized SVG (computing merged `<rect>` descriptors once and reusing them for stats, markup preview, and Data URL preview), plus transparent/solid background selection.
 
 ## Data Flow
 

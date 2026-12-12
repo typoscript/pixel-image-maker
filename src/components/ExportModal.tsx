@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   computeOptimizedSvgRects,
   downloadPixelBuffer,
   exportBufferToPngDataUrl,
-  exportBufferToSvgDataUrl,
   exportBufferToSvgString,
+  svgStringToDataUrl,
 } from '../engine/exporters';
+import { countOpaquePixels } from '../engine/pixelBuffer';
 import type { ExportFormat, HexColor, PixelBuffer } from '../types';
+import { Modal } from './Modal';
 
 export interface ExportModalProps {
   isOpen: boolean;
@@ -21,6 +23,8 @@ const EXPORT_SCALES: readonly number[] = [1, 4, 8, 16];
  * and optimized SVG (contiguous same-color `<rect>` merging) exports.
  */
 export function ExportModal({ isOpen, buffer, onClose }: ExportModalProps) {
+  const copyTimerRef = useRef<number | null>(null);
+
   const [format, setFormat] = useState<ExportFormat>('png');
   const [scale, setScale] = useState<number>(8);
   const [useBackground, setUseBackground] = useState<boolean>(false);
@@ -32,81 +36,64 @@ export function ExportModal({ isOpen, buffer, onClose }: ExportModalProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const clearCopyTimer = (): void => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
       setFilename(`pixel-art-${buffer.width}x${buffer.height}`);
       setCopyStatus('idle');
       setErrorMessage(null);
+    } else {
+      clearCopyTimer();
     }
   }, [isOpen, buffer.width, buffer.height]);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useEffect(() => clearCopyTimer, []);
 
   const effectiveBackground: HexColor | null = useBackground ? backgroundColor : null;
 
-  const opaquePixelCount = useMemo(() => {
-    if (!isOpen) {
-      return 0;
-    }
-    let count = 0;
-    for (const pixel of buffer.pixels) {
-      if (pixel !== null) {
-        count += 1;
-      }
-    }
-    return count;
-  }, [isOpen, buffer]);
+  const opaquePixelCount = useMemo(
+    () => (isOpen && format === 'svg' ? countOpaquePixels(buffer) : 0),
+    [isOpen, format, buffer],
+  );
 
-  const optimizedRectCount = useMemo(() => {
-    if (!isOpen) {
-      return 0;
-    }
-    return computeOptimizedSvgRects(buffer).length;
-  }, [isOpen, buffer]);
+  // Compute merged SVG rectangles once and reuse across count badge, markup, and preview URL.
+  const optimizedRects = useMemo(
+    () => (isOpen && format === 'svg' ? computeOptimizedSvgRects(buffer) : []),
+    [isOpen, format, buffer],
+  );
 
   const svgMarkup = useMemo(() => {
     if (!isOpen || format !== 'svg') {
       return '';
     }
-    return exportBufferToSvgString(buffer, {
-      scale,
-      backgroundColor: effectiveBackground,
-    });
-  }, [isOpen, format, buffer, scale, effectiveBackground]);
+    return exportBufferToSvgString(
+      buffer,
+      {
+        scale,
+        backgroundColor: effectiveBackground,
+      },
+      optimizedRects,
+    );
+  }, [isOpen, format, buffer, scale, effectiveBackground, optimizedRects]);
 
   const previewUrl = useMemo(() => {
     if (!isOpen) {
       return '';
     }
     if (format === 'svg') {
-      return exportBufferToSvgDataUrl(buffer, {
-        scale,
-        backgroundColor: effectiveBackground,
-      });
+      return svgStringToDataUrl(svgMarkup);
     }
     return exportBufferToPngDataUrl(buffer, {
       scale,
       backgroundColor: effectiveBackground,
     });
-  }, [isOpen, format, buffer, scale, effectiveBackground]);
-
-  if (!isOpen) {
-    return null;
-  }
+  }, [isOpen, format, buffer, scale, effectiveBackground, svgMarkup]);
 
   const outputWidth = buffer.width * scale;
   const outputHeight = buffer.height * scale;
@@ -131,201 +118,28 @@ export function ExportModal({ isOpen, buffer, onClose }: ExportModalProps) {
   };
 
   const handleCopySvg = async (): Promise<void> => {
+    clearCopyTimer();
     try {
       await navigator.clipboard.writeText(svgMarkup);
       setCopyStatus('copied');
-      setTimeout(() => setCopyStatus('idle'), 2000);
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopyStatus('idle');
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       setCopyStatus('failed');
     }
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        className="modal-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="export-modal-title"
-      >
-        <div className="modal-header">
-          <h2 id="export-modal-title" className="modal-title">
-            Export Artwork
-          </h2>
-          <button
-            type="button"
-            className="modal-close-btn"
-            aria-label="Close Export Dialog"
-            onClick={onClose}
-          >
-            x
-          </button>
-        </div>
-
-        <div className="modal-grid">
-          <div className="modal-controls">
-            <div className="field-group">
-              <span className="field-label">Format</span>
-              <div className="segmented-control" role="tablist" aria-label="Export Format">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={format === 'png'}
-                  className={`segmented-btn ${format === 'png' ? 'is-active' : ''}`}
-                  onClick={() => setFormat('png')}
-                >
-                  PNG (Raster)
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={format === 'svg'}
-                  className={`segmented-btn ${format === 'svg' ? 'is-active' : ''}`}
-                  onClick={() => setFormat('svg')}
-                >
-                  SVG (Vector)
-                </button>
-              </div>
-            </div>
-
-            <div className="field-group">
-              <span className="field-label">Scale Multiplier</span>
-              <div className="scale-grid" role="group" aria-label="Export Scale">
-                {EXPORT_SCALES.map((optionScale) => (
-                  <button
-                    key={optionScale}
-                    type="button"
-                    className={`preset-btn ${scale === optionScale ? 'is-active' : ''}`}
-                    aria-pressed={scale === optionScale}
-                    onClick={() => setScale(optionScale)}
-                  >
-                    {optionScale}x
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field-group">
-              <span className="field-label">Background</span>
-              <div className="bg-toggle-row">
-                <div className="segmented-control" role="group" aria-label="Background Mode">
-                  <button
-                    type="button"
-                    className={`segmented-btn ${!useBackground ? 'is-active' : ''}`}
-                    aria-pressed={!useBackground}
-                    onClick={() => setUseBackground(false)}
-                  >
-                    Transparent
-                  </button>
-                  <button
-                    type="button"
-                    className={`segmented-btn ${useBackground ? 'is-active' : ''}`}
-                    aria-pressed={useBackground}
-                    onClick={() => setUseBackground(true)}
-                  >
-                    Solid Color
-                  </button>
-                </div>
-
-                {useBackground && (
-                  <input
-                    type="color"
-                    value={backgroundColor}
-                    aria-label="Export Background Color"
-                    onChange={(event) =>
-                      setBackgroundColor(event.target.value.toLowerCase() as HexColor)
-                    }
-                  />
-                )}
-              </div>
-            </div>
-
-            <label className="field-group">
-              <span className="field-label">Filename</span>
-              <input
-                type="text"
-                className="field-input"
-                value={filename}
-                aria-label="Export Filename"
-                onChange={(event) => setFilename(event.target.value)}
-              />
-            </label>
-
-            <div className="export-meta-box">
-              <div className="export-meta-row">
-                <span>Grid Size</span>
-                <span className="status-mono">
-                  {buffer.width}x{buffer.height}
-                </span>
-              </div>
-              <div className="export-meta-row">
-                <span>Output Resolution</span>
-                <span className="status-mono">
-                  {outputWidth}x{outputHeight} px
-                </span>
-              </div>
-              {format === 'svg' && (
-                <div className="export-meta-row">
-                  <span>Merged SVG Rects</span>
-                  <span className="status-mono">
-                    {optimizedRectCount} / {opaquePixelCount} px
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="modal-preview-panel">
-            <span className="field-label">
-              {format === 'png' ? 'PNG Preview' : 'Optimized SVG Preview'}
-            </span>
-            <div className="export-preview-stage">
-              <img
-                src={previewUrl}
-                alt={`${format.toUpperCase()} export preview`}
-                className="export-preview-img"
-              />
-            </div>
-
-            {format === 'svg' && (
-              <>
-                <div className="panel-header">
-                  <span className="field-label">SVG Markup</span>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => {
-                      void handleCopySvg();
-                    }}
-                  >
-                    {copyStatus === 'copied'
-                      ? 'Copied!'
-                      : copyStatus === 'failed'
-                        ? 'Copy Failed'
-                        : 'Copy SVG'}
-                  </button>
-                </div>
-                <pre className="svg-code-preview">{svgMarkup}</pre>
-              </>
-            )}
-          </div>
-        </div>
-
-        {errorMessage && (
-          <p className="validation-error" role="alert">
-            {errorMessage}
-          </p>
-        )}
-
-        <div className="modal-footer">
+    <Modal
+      isOpen={isOpen}
+      title="Export Artwork"
+      titleId="export-modal-title"
+      closeLabel="Close Export Dialog"
+      onClose={onClose}
+      footer={
+        <>
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancel
           </button>
@@ -337,12 +151,165 @@ export function ExportModal({ isOpen, buffer, onClose }: ExportModalProps) {
               void handleDownload();
             }}
           >
-            {isExporting
-              ? 'Exporting...'
-              : `Download ${format.toUpperCase()}`}
+            {isExporting ? 'Exporting...' : `Download ${format.toUpperCase()}`}
           </button>
+        </>
+      }
+    >
+      <div className="modal-grid">
+        <div className="modal-controls">
+          <div className="field-group">
+            <span className="field-label">Format</span>
+            <div className="segmented-control" role="tablist" aria-label="Export Format">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={format === 'png'}
+                className={`segmented-btn ${format === 'png' ? 'is-active' : ''}`}
+                onClick={() => setFormat('png')}
+              >
+                PNG (Raster)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={format === 'svg'}
+                className={`segmented-btn ${format === 'svg' ? 'is-active' : ''}`}
+                onClick={() => setFormat('svg')}
+              >
+                SVG (Vector)
+              </button>
+            </div>
+          </div>
+
+          <div className="field-group">
+            <span className="field-label">Scale Multiplier</span>
+            <div className="scale-grid" role="group" aria-label="Export Scale">
+              {EXPORT_SCALES.map((optionScale) => (
+                <button
+                  key={optionScale}
+                  type="button"
+                  className={`preset-btn ${scale === optionScale ? 'is-active' : ''}`}
+                  aria-pressed={scale === optionScale}
+                  onClick={() => setScale(optionScale)}
+                >
+                  {optionScale}x
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field-group">
+            <span className="field-label">Background</span>
+            <div className="bg-toggle-row">
+              <div className="segmented-control" role="group" aria-label="Background Mode">
+                <button
+                  type="button"
+                  className={`segmented-btn ${!useBackground ? 'is-active' : ''}`}
+                  aria-pressed={!useBackground}
+                  onClick={() => setUseBackground(false)}
+                >
+                  Transparent
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${useBackground ? 'is-active' : ''}`}
+                  aria-pressed={useBackground}
+                  onClick={() => setUseBackground(true)}
+                >
+                  Solid Color
+                </button>
+              </div>
+
+              {useBackground && (
+                <input
+                  type="color"
+                  value={backgroundColor}
+                  aria-label="Export Background Color"
+                  onChange={(event) =>
+                    setBackgroundColor(event.target.value.toLowerCase() as HexColor)
+                  }
+                />
+              )}
+            </div>
+          </div>
+
+          <label className="field-group">
+            <span className="field-label">Filename</span>
+            <input
+              type="text"
+              className="field-input"
+              value={filename}
+              aria-label="Export Filename"
+              onChange={(event) => setFilename(event.target.value)}
+            />
+          </label>
+
+          <div className="export-meta-box">
+            <div className="export-meta-row">
+              <span>Grid Size</span>
+              <span className="status-mono">
+                {buffer.width}x{buffer.height}
+              </span>
+            </div>
+            <div className="export-meta-row">
+              <span>Output Resolution</span>
+              <span className="status-mono">
+                {outputWidth}x{outputHeight} px
+              </span>
+            </div>
+            {format === 'svg' && (
+              <div className="export-meta-row">
+                <span>Merged SVG Rects</span>
+                <span className="status-mono">
+                  {optimizedRects.length} / {opaquePixelCount} px
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="modal-preview-panel">
+          <span className="field-label">
+            {format === 'png' ? 'PNG Preview' : 'Optimized SVG Preview'}
+          </span>
+          <div className="export-preview-stage">
+            <img
+              src={previewUrl}
+              alt={`${format.toUpperCase()} export preview`}
+              className="export-preview-img"
+            />
+          </div>
+
+          {format === 'svg' && (
+            <>
+              <div className="panel-header">
+                <span className="field-label">SVG Markup</span>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    void handleCopySvg();
+                  }}
+                >
+                  {copyStatus === 'copied'
+                    ? 'Copied!'
+                    : copyStatus === 'failed'
+                      ? 'Copy Failed'
+                      : 'Copy SVG'}
+                </button>
+              </div>
+              <pre className="svg-code-preview">{svgMarkup}</pre>
+            </>
+          )}
         </div>
       </div>
-    </div>
+
+      {errorMessage && (
+        <p className="validation-error" role="alert">
+          {errorMessage}
+        </p>
+      )}
+    </Modal>
   );
 }

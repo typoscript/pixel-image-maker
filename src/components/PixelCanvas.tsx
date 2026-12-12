@@ -12,6 +12,7 @@ import {
   getShapePixels,
   isShapeTool,
 } from '../engine/drawingTools';
+import { useCanvasWheelZoom } from '../hooks/useCanvasWheelZoom';
 import type {
   CanvasPreviewOverlay,
   DrawingTool,
@@ -19,6 +20,7 @@ import type {
   HexColor,
   PixelBuffer,
   ShapeFillMode,
+  ShapeTool,
 } from '../types';
 
 export interface PixelCanvasProps {
@@ -36,6 +38,25 @@ export interface PixelCanvasProps {
   onZoomOut?: () => void;
 }
 
+type InteractionSession =
+  | { kind: 'idle' }
+  | { kind: 'sample' }
+  | {
+      kind: 'stroke';
+      tool: 'pencil' | 'eraser';
+      draftBuffer: PixelBuffer;
+      lastPoint: GridPoint | null;
+      changed: boolean;
+    }
+  | {
+      kind: 'shape';
+      tool: ShapeTool;
+      start: GridPoint;
+      end: GridPoint;
+      shiftPressed: boolean;
+    };
+
+const IDLE_SESSION: InteractionSession = { kind: 'idle' };
 const SHAPE_PREVIEW_ALPHA = 0.72;
 
 /**
@@ -58,22 +79,11 @@ export function PixelCanvas({
 }: PixelCanvasProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const wheelDeltaAccumulatorRef = useRef<number>(0);
-
-  // Freehand stroke state refs
-  const isDrawingRef = useRef<boolean>(false);
-  const isSamplingRef = useRef<boolean>(false);
-  const draftBufferRef = useRef<PixelBuffer | null>(null);
-  const lastPointRef = useRef<GridPoint | null>(null);
-  const strokeChangedRef = useRef<boolean>(false);
-
-  // Drag-based shape preview state refs
-  const isShapingRef = useRef<boolean>(false);
-  const shapeStartRef = useRef<GridPoint | null>(null);
-  const shapeEndRef = useRef<GridPoint | null>(null);
-  const shiftPressedRef = useRef<boolean>(false);
+  const sessionRef = useRef<InteractionSession>(IDLE_SESSION);
 
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
+
+  useCanvasWheelZoom(viewportRef, onZoomIn, onZoomOut);
 
   const drawBufferToCanvas = useCallback(
     (targetBuffer: PixelBuffer, previewOverlay: CanvasPreviewOverlay | null = null) => {
@@ -95,52 +105,48 @@ export function PixelCanvas({
     [pixelScale, zoom, showGrid],
   );
 
-  const renderActiveShapePreview = useCallback(() => {
-    if (
-      !isShapingRef.current ||
-      !shapeStartRef.current ||
-      !shapeEndRef.current ||
-      !isShapeTool(activeTool)
-    ) {
-      return;
-    }
+  const renderShapeSession = useCallback(
+    (session: Extract<InteractionSession, { kind: 'shape' }>) => {
+      const previewPoints = getShapePixels(
+        session.tool,
+        session.start,
+        session.end,
+        shapeFillMode,
+        session.shiftPressed,
+      );
 
-    const previewPoints = getShapePixels(
-      activeTool,
-      shapeStartRef.current,
-      shapeEndRef.current,
-      shapeFillMode,
-      shiftPressedRef.current,
-    );
-
-    drawBufferToCanvas(buffer, {
-      points: previewPoints,
-      color: activeColor,
-      alpha: SHAPE_PREVIEW_ALPHA,
-    });
-  }, [activeTool, shapeFillMode, buffer, activeColor, drawBufferToCanvas]);
+      drawBufferToCanvas(buffer, {
+        points: previewPoints,
+        color: activeColor,
+        alpha: SHAPE_PREVIEW_ALPHA,
+      });
+    },
+    [shapeFillMode, buffer, activeColor, drawBufferToCanvas],
+  );
 
   // Re-render whenever buffer, zoom, pixelScale, grid visibility, or active preview options change.
   useEffect(() => {
-    if (isShapingRef.current) {
-      renderActiveShapePreview();
+    const session = sessionRef.current;
+    if (session.kind === 'shape') {
+      renderShapeSession(session);
       return;
     }
-    const activeBuffer =
-      isDrawingRef.current && draftBufferRef.current ? draftBufferRef.current : buffer;
-    drawBufferToCanvas(activeBuffer, null);
-  }, [buffer, drawBufferToCanvas, renderActiveShapePreview]);
+    const targetBuffer = session.kind === 'stroke' ? session.draftBuffer : buffer;
+    drawBufferToCanvas(targetBuffer, null);
+  }, [buffer, drawBufferToCanvas, renderShapeSession]);
 
   // Live Shift key toggling during an active shape drag immediately snaps/unsnaps aspect ratio.
   useEffect(() => {
     const handleShiftChange = (event: KeyboardEvent): void => {
-      if (event.key !== 'Shift' || !isShapingRef.current) {
+      const session = sessionRef.current;
+      if (event.key !== 'Shift' || session.kind !== 'shape') {
         return;
       }
+
       const nextShift = event.type === 'keydown';
-      if (shiftPressedRef.current !== nextShift) {
-        shiftPressedRef.current = nextShift;
-        renderActiveShapePreview();
+      if (session.shiftPressed !== nextShift) {
+        session.shiftPressed = nextShift;
+        renderShapeSession(session);
       }
     };
 
@@ -150,52 +156,7 @@ export function PixelCanvas({
       window.removeEventListener('keydown', handleShiftChange);
       window.removeEventListener('keyup', handleShiftChange);
     };
-  }, [renderActiveShapePreview]);
-
-  // Intercept Ctrl/Cmd + Wheel (including trackpad pinch) on the viewport for canvas-only zoom.
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport || (!onZoomIn && !onZoomOut)) {
-      return;
-    }
-
-    const WHEEL_ZOOM_THRESHOLD = 24;
-
-    const handleWheel = (event: WheelEvent): void => {
-      if (!event.ctrlKey && !event.metaKey) {
-        return;
-      }
-
-      event.preventDefault();
-      if (event.deltaY === 0) {
-        return;
-      }
-
-      if (
-        wheelDeltaAccumulatorRef.current !== 0 &&
-        Math.sign(wheelDeltaAccumulatorRef.current) !== Math.sign(event.deltaY)
-      ) {
-        wheelDeltaAccumulatorRef.current = 0;
-      }
-
-      wheelDeltaAccumulatorRef.current += event.deltaY;
-
-      if (Math.abs(wheelDeltaAccumulatorRef.current) >= WHEEL_ZOOM_THRESHOLD) {
-        if (wheelDeltaAccumulatorRef.current < 0) {
-          onZoomIn?.();
-        } else {
-          onZoomOut?.();
-        }
-        wheelDeltaAccumulatorRef.current = 0;
-      }
-    };
-
-    viewport.addEventListener('wheel', handleWheel, { passive: false });
-    return () => {
-      viewport.removeEventListener('wheel', handleWheel);
-      wheelDeltaAccumulatorRef.current = 0;
-    };
-  }, [onZoomIn, onZoomOut]);
+  }, [renderShapeSession]);
 
   const updateHover = useCallback(
     (point: GridPoint | null) => {
@@ -212,57 +173,41 @@ export function PixelCanvas({
 
   const finalizeInteraction = useCallback(
     (cancelShape: boolean = false) => {
-      if (isSamplingRef.current) {
-        isSamplingRef.current = false;
-      }
+      const session = sessionRef.current;
+      sessionRef.current = IDLE_SESSION;
 
-      if (isShapingRef.current) {
-        const start = shapeStartRef.current;
-        const end = shapeEndRef.current;
-        const constrainAspect = shiftPressedRef.current;
-
-        isShapingRef.current = false;
-        shapeStartRef.current = null;
-        shapeEndRef.current = null;
-        shiftPressedRef.current = false;
-
-        if (!cancelShape && start && end && isShapeTool(activeTool)) {
-          const finalPoints = getShapePixels(
-            activeTool,
-            start,
-            end,
-            shapeFillMode,
-            constrainAspect,
-          );
-          const result = drawPixelPoints(buffer, finalPoints, activeColor);
-          if (result.changed) {
-            drawBufferToCanvas(result.buffer, null);
-            onCommitBuffer(result.buffer);
-            return;
+      switch (session.kind) {
+        case 'idle':
+        case 'sample':
+          return;
+        case 'shape': {
+          if (!cancelShape) {
+            const finalPoints = getShapePixels(
+              session.tool,
+              session.start,
+              session.end,
+              shapeFillMode,
+              session.shiftPressed,
+            );
+            const result = drawPixelPoints(buffer, finalPoints, activeColor);
+            if (result.changed) {
+              drawBufferToCanvas(result.buffer, null);
+              onCommitBuffer(result.buffer);
+              return;
+            }
           }
+          drawBufferToCanvas(buffer, null);
+          return;
         }
-
-        drawBufferToCanvas(buffer, null);
-        return;
-      }
-
-      if (!isDrawingRef.current) {
-        return;
-      }
-
-      isDrawingRef.current = false;
-      lastPointRef.current = null;
-
-      const committedBuffer = draftBufferRef.current;
-      const didChange = strokeChangedRef.current;
-      draftBufferRef.current = null;
-      strokeChangedRef.current = false;
-
-      if (didChange && committedBuffer) {
-        onCommitBuffer(committedBuffer);
+        case 'stroke': {
+          if (session.changed) {
+            onCommitBuffer(session.draftBuffer);
+          }
+          return;
+        }
       }
     },
-    [activeTool, shapeFillMode, buffer, activeColor, drawBufferToCanvas, onCommitBuffer],
+    [shapeFillMode, buffer, activeColor, drawBufferToCanvas, onCommitBuffer],
   );
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
@@ -286,7 +231,7 @@ export function PixelCanvas({
     }
 
     if (activeTool === 'eyedropper') {
-      isSamplingRef.current = true;
+      sessionRef.current = { kind: 'sample' };
       const result = applyDrawingTool(buffer, 'eyedropper', point, activeColor);
       if (result.pickedColor) {
         onPickColor(result.pickedColor);
@@ -304,20 +249,27 @@ export function PixelCanvas({
     }
 
     if (isShapeTool(activeTool)) {
-      isShapingRef.current = true;
-      shapeStartRef.current = point;
-      shapeEndRef.current = point;
-      shiftPressedRef.current = event.shiftKey;
-      renderActiveShapePreview();
+      const nextSession: Extract<InteractionSession, { kind: 'shape' }> = {
+        kind: 'shape',
+        tool: activeTool,
+        start: point,
+        end: point,
+        shiftPressed: event.shiftKey,
+      };
+      sessionRef.current = nextSession;
+      renderShapeSession(nextSession);
       return;
     }
 
     // Pencil or Eraser: begin continuous drag stroke with Bresenham interpolation.
     const initialResult = applyDrawingTool(buffer, activeTool, point, activeColor);
-    isDrawingRef.current = true;
-    draftBufferRef.current = initialResult.buffer;
-    lastPointRef.current = point;
-    strokeChangedRef.current = initialResult.changed;
+    sessionRef.current = {
+      kind: 'stroke',
+      tool: activeTool,
+      draftBuffer: initialResult.buffer,
+      lastPoint: point,
+      changed: initialResult.changed,
+    };
 
     if (initialResult.changed) {
       drawBufferToCanvas(initialResult.buffer, null);
@@ -330,7 +282,9 @@ export function PixelCanvas({
       return;
     }
 
-    if (isShapingRef.current) {
+    const session = sessionRef.current;
+
+    if (session.kind === 'shape') {
       const clampedPoint = clientPointToGridPoint(
         canvas,
         buffer,
@@ -344,20 +298,19 @@ export function PixelCanvas({
         return;
       }
 
-      const prevEnd = shapeEndRef.current;
-      const shiftChanged = shiftPressedRef.current !== event.shiftKey;
       const pointChanged =
-        !prevEnd || prevEnd.x !== clampedPoint.x || prevEnd.y !== clampedPoint.y;
+        session.end.x !== clampedPoint.x || session.end.y !== clampedPoint.y;
+      const shiftChanged = session.shiftPressed !== event.shiftKey;
 
       if (pointChanged || shiftChanged) {
-        shapeEndRef.current = clampedPoint;
-        shiftPressedRef.current = event.shiftKey;
-        renderActiveShapePreview();
+        session.end = clampedPoint;
+        session.shiftPressed = event.shiftKey;
+        renderShapeSession(session);
       }
       return;
     }
 
-    const currentBuffer = draftBufferRef.current ?? buffer;
+    const currentBuffer = session.kind === 'stroke' ? session.draftBuffer : buffer;
     const point = clientPointToGridPoint(
       canvas,
       currentBuffer,
@@ -366,7 +319,7 @@ export function PixelCanvas({
     );
     updateHover(point);
 
-    if (isSamplingRef.current) {
+    if (session.kind === 'sample') {
       if (point) {
         const sample = applyDrawingTool(buffer, 'eyedropper', point, activeColor);
         if (sample.pickedColor) {
@@ -376,36 +329,36 @@ export function PixelCanvas({
       return;
     }
 
-    if (!isDrawingRef.current || !draftBufferRef.current) {
+    if (session.kind !== 'stroke') {
       return;
     }
 
     if (!point) {
-      lastPointRef.current = null;
+      session.lastPoint = null;
       return;
     }
 
     if (
-      lastPointRef.current &&
-      lastPointRef.current.x === point.x &&
-      lastPointRef.current.y === point.y
+      session.lastPoint &&
+      session.lastPoint.x === point.x &&
+      session.lastPoint.y === point.y
     ) {
       return;
     }
 
     const nextResult = applyDrawingTool(
-      draftBufferRef.current,
-      activeTool,
+      session.draftBuffer,
+      session.tool,
       point,
       activeColor,
-      lastPointRef.current ?? undefined,
+      session.lastPoint ?? undefined,
     );
 
-    draftBufferRef.current = nextResult.buffer;
-    lastPointRef.current = point;
+    session.draftBuffer = nextResult.buffer;
+    session.lastPoint = point;
 
     if (nextResult.changed) {
-      strokeChangedRef.current = true;
+      session.changed = true;
       drawBufferToCanvas(nextResult.buffer, null);
     }
   };
@@ -415,8 +368,9 @@ export function PixelCanvas({
     if (canvas && canvas.hasPointerCapture(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId);
     }
-    if (isShapingRef.current) {
-      shiftPressedRef.current = event.shiftKey;
+    const session = sessionRef.current;
+    if (session.kind === 'shape') {
+      session.shiftPressed = event.shiftKey;
     }
     finalizeInteraction(false);
   };
@@ -430,7 +384,7 @@ export function PixelCanvas({
   };
 
   const handlePointerLeave = (): void => {
-    if (!isDrawingRef.current && !isSamplingRef.current && !isShapingRef.current) {
+    if (sessionRef.current.kind === 'idle') {
       updateHover(null);
     }
   };

@@ -199,6 +199,60 @@ export function getRectanglePixels(
 }
 
 /**
+ * Shared integer bounding-box midpoint ellipse stepper (Alois Zingl algorithm).
+ * Invokes `onRowPair` for each symmetric horizontal span `(leftX, rightX)` at rows `y0` and `y1`.
+ */
+function forEachEllipseRowPair(
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  onRowPair: (leftX: number, rightX: number, y0: number, y1: number) => void,
+): void {
+  let x0 = minX;
+  let x1 = maxX;
+  let y0 = minY;
+  let y1 = maxY;
+
+  let a = x1 - x0;
+  const b = y1 - y0;
+  let b1 = b & 1;
+
+  let dx = 4 * (1 - a) * b * b;
+  let dy = 4 * (b1 + 1) * a * a;
+  let err = dx + dy + b1 * a * a;
+
+  y0 += Math.floor((b + 1) / 2);
+  y1 = y0 - b1;
+  a = 8 * a * a;
+  b1 = 8 * b * b;
+
+  do {
+    onRowPair(x0, x1, y0, y1);
+
+    const e2 = 2 * err;
+    if (e2 <= dy) {
+      y0 += 1;
+      y1 -= 1;
+      dy += a;
+      err += dy;
+    }
+    if (e2 >= dx || 2 * err > dy) {
+      x0 += 1;
+      x1 -= 1;
+      dx += b1;
+      err += dx;
+    }
+  } while (x0 <= x1);
+
+  while (y0 - y1 <= b) {
+    onRowPair(x0 - 1, x1 + 1, y0, y1);
+    y0 += 1;
+    y1 -= 1;
+  }
+}
+
+/**
  * Returns the integer pixel coordinates for an ellipse/circle inscribed inside the
  * bounding box defined by `start` and `end` using an integer bounding-box midpoint
  * ellipse rasterizer (supports both odd and even dimensions symmetrically).
@@ -224,24 +278,6 @@ export function getEllipsePixels(
     return points;
   }
 
-  let x0 = minX;
-  let x1 = maxX;
-  let y0 = minY;
-  let y1 = maxY;
-
-  let a = x1 - x0;
-  const b = y1 - y0;
-  let b1 = b & 1;
-
-  let dx = 4 * (1 - a) * b * b;
-  let dy = 4 * (b1 + 1) * a * a;
-  let err = dx + dy + b1 * a * a;
-
-  y0 += Math.floor((b + 1) / 2);
-  y1 = y0 - b1;
-  a = 8 * a * a;
-  b1 = 8 * b * b;
-
   if (fillMode === 'filled') {
     const rowSpans = new Map<number, { min: number; max: number }>();
 
@@ -257,31 +293,10 @@ export function getEllipsePixels(
       }
     };
 
-    do {
-      recordSpan(y0, x0, x1);
-      recordSpan(y1, x0, x1);
-
-      const e2 = 2 * err;
-      if (e2 <= dy) {
-        y0 += 1;
-        y1 -= 1;
-        dy += a;
-        err += dy;
-      }
-      if (e2 >= dx || 2 * err > dy) {
-        x0 += 1;
-        x1 -= 1;
-        dx += b1;
-        err += dx;
-      }
-    } while (x0 <= x1);
-
-    while (y0 - y1 <= b) {
-      recordSpan(y0, x0 - 1, x1 + 1);
-      recordSpan(y1, x0 - 1, x1 + 1);
-      y0 += 1;
-      y1 -= 1;
-    }
+    forEachEllipseRowPair(minX, minY, maxX, maxY, (leftX, rightX, y0, y1) => {
+      recordSpan(y0, leftX, rightX);
+      recordSpan(y1, leftX, rightX);
+    });
 
     const points: GridPoint[] = [];
     for (let y = minY; y <= maxY; y += 1) {
@@ -308,35 +323,12 @@ export function getEllipsePixels(
     }
   };
 
-  do {
-    addPoint(x1, y0);
-    addPoint(x0, y0);
-    addPoint(x0, y1);
-    addPoint(x1, y1);
-
-    const e2 = 2 * err;
-    if (e2 <= dy) {
-      y0 += 1;
-      y1 -= 1;
-      dy += a;
-      err += dy;
-    }
-    if (e2 >= dx || 2 * err > dy) {
-      x0 += 1;
-      x1 -= 1;
-      dx += b1;
-      err += dx;
-    }
-  } while (x0 <= x1);
-
-  while (y0 - y1 <= b) {
-    addPoint(x0 - 1, y0);
-    addPoint(x1 + 1, y0);
-    addPoint(x0 - 1, y1);
-    addPoint(x1 + 1, y1);
-    y0 += 1;
-    y1 -= 1;
-  }
+  forEachEllipseRowPair(minX, minY, maxX, maxY, (leftX, rightX, y0, y1) => {
+    addPoint(rightX, y0);
+    addPoint(leftX, y0);
+    addPoint(leftX, y1);
+    addPoint(rightX, y1);
+  });
 
   return points;
 }

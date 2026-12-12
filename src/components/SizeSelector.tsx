@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { parseGridDimensions } from '../engine/pixelBuffer';
 import type { GridDimensions, ResizeAnchor } from '../types';
 import { MAX_GRID_SIZE, MIN_GRID_SIZE } from '../types';
 
@@ -36,17 +37,8 @@ export function SizeSelector({ dimensions, onChangeDimensions }: SizeSelectorPro
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
 
-    const parsedWidth = Number(widthInput.trim());
-    const parsedHeight = Number(heightInput.trim());
-
-    if (
-      !Number.isInteger(parsedWidth) ||
-      !Number.isInteger(parsedHeight) ||
-      parsedWidth < MIN_GRID_SIZE ||
-      parsedWidth > MAX_GRID_SIZE ||
-      parsedHeight < MIN_GRID_SIZE ||
-      parsedHeight > MAX_GRID_SIZE
-    ) {
+    const parsed = parseGridDimensions(widthInput, heightInput);
+    if (!parsed) {
       setErrorMessage(
         `Width and height must be whole numbers between ${MIN_GRID_SIZE} and ${MAX_GRID_SIZE}.`,
       );
@@ -54,7 +46,7 @@ export function SizeSelector({ dimensions, onChangeDimensions }: SizeSelectorPro
     }
 
     setErrorMessage(null);
-    onChangeDimensions({ width: parsedWidth, height: parsedHeight }, anchor);
+    onChangeDimensions(parsed, anchor);
   };
 
   return (

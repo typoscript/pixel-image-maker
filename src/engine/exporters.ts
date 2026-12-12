@@ -96,15 +96,17 @@ export function computeOptimizedSvgRects(buffer: PixelBuffer): SvgColorRect[] {
 /**
  * Serializes a pixel buffer to a clean, optimized SVG markup string.
  * Transparent pixels are omitted unless an explicit `backgroundColor` is configured.
+ * Optionally accepts precomputed `rects` from `computeOptimizedSvgRects` to avoid redundant work.
  */
 export function exportBufferToSvgString(
   buffer: PixelBuffer,
   options: SvgExportOptions,
+  precomputedRects?: readonly SvgColorRect[],
 ): string {
   const scale = normalizeExportScale(options.scale);
   const svgWidth = buffer.width * scale;
   const svgHeight = buffer.height * scale;
-  const rects = computeOptimizedSvgRects(buffer);
+  const rects = precomputedRects ?? computeOptimizedSvgRects(buffer);
 
   const lines: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" shape-rendering="crispEdges">`,
@@ -127,13 +129,21 @@ export function exportBufferToSvgString(
 }
 
 /**
+ * Encodes an already-serialized SVG markup string as a Data URL.
+ */
+export function svgStringToDataUrl(svgMarkup: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+}
+
+/**
  * Serializes a pixel buffer to an SVG `Blob` ready for download.
  */
 export function exportBufferToSvgBlob(
   buffer: PixelBuffer,
   options: SvgExportOptions,
+  precomputedRects?: readonly SvgColorRect[],
 ): Blob {
-  const svgMarkup = exportBufferToSvgString(buffer, options);
+  const svgMarkup = exportBufferToSvgString(buffer, options, precomputedRects);
   return new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
 }
 
@@ -143,9 +153,9 @@ export function exportBufferToSvgBlob(
 export function exportBufferToSvgDataUrl(
   buffer: PixelBuffer,
   options: SvgExportOptions,
+  precomputedRects?: readonly SvgColorRect[],
 ): string {
-  const svgMarkup = exportBufferToSvgString(buffer, options);
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+  return svgStringToDataUrl(exportBufferToSvgString(buffer, options, precomputedRects));
 }
 
 /**

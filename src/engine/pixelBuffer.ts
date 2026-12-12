@@ -175,3 +175,47 @@ export function arePixelBuffersEqual(a: PixelBuffer, b: PixelBuffer): boolean {
 
   return true;
 }
+
+/**
+ * Counts the number of non-transparent (`!== null`) pixels in a buffer.
+ */
+export function countOpaquePixels(buffer: PixelBuffer): number {
+  let count = 0;
+  for (const pixel of buffer.pixels) {
+    if (pixel !== null) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Parses and validates user-entered grid width and height strings as whole integers
+ * within `[MIN_GRID_SIZE, MAX_GRID_SIZE]`. Returns `null` when invalid.
+ */
+export function parseGridDimensions(
+  widthInput: string,
+  heightInput: string,
+): GridDimensions | null {
+  const widthTrimmed = widthInput.trim();
+  const heightTrimmed = heightInput.trim();
+  if (widthTrimmed === '' || heightTrimmed === '') {
+    return null;
+  }
+
+  const width = Number(widthTrimmed);
+  const height = Number(heightTrimmed);
+
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < MIN_GRID_SIZE ||
+    width > MAX_GRID_SIZE ||
+    height < MIN_GRID_SIZE ||
+    height > MAX_GRID_SIZE
+  ) {
+    return null;
+  }
+
+  return { width, height };
+}
