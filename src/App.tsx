@@ -264,14 +264,17 @@ export function App() {
   );
 
   const handleSaveFavorite = useCallback(
-    (slotIndex: number) => {
+    (slotIndex: number, nextColor?: HexColor) => {
       if (slotIndex < 0 || slotIndex >= DEFAULT_FAVORITE_COLORS.length) {
         return;
       }
-      const normalized = activeColor.toLowerCase() as HexColor;
+      const normalized = (nextColor ?? activeColor).toLowerCase() as HexColor;
       setFavoriteColors((prev) =>
         prev.map((color, index) => (index === slotIndex ? normalized : color)),
       );
+      if (nextColor) {
+        setActiveColor(normalized);
+      }
       setLastSavedFavoriteSlot(slotIndex);
 
       if (savedFavoriteTimerRef.current !== null) {
