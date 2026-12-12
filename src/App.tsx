@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { CanvasSplitStage } from './components/CanvasSplitStage';
 import { DocumentTabBar } from './components/DocumentTabBar';
 import { ExportModal } from './components/ExportModal';
@@ -7,8 +7,9 @@ import { ImportModal } from './components/ImportModal';
 import { LayersPanel } from './components/LayersPanel';
 import { PalettePanel } from './components/PalettePanel';
 import { SizeSelector } from './components/SizeSelector';
+import { StatusBar } from './components/StatusBar';
 import { Toolbar } from './components/Toolbar';
-import { DEFAULT_SWATCHES, TOOL_LABELS, ZOOM_STEPS } from './constants/editor';
+import { DEFAULT_SWATCHES, ZOOM_STEPS } from './constants/editor';
 import { canRedo, canUndo } from './engine/history';
 import { applyAutoOutline } from './engine/outline';
 import { getPixel } from './engine/pixelBuffer';
@@ -22,19 +23,10 @@ import {
 } from './engine/selection';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
+import { useSplitView } from './hooks/useSplitView';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
-import {
-  assignPaneDocument,
-  createInitialSplitLayout,
-  findPaneByDocumentId,
-  findSplitPane,
-  getAdjacentSplitPane,
-  movePaneInLayout,
-  removeDocumentFromLayout,
-  removePaneFromLayout,
-  splitPaneInLayout,
-} from './utils/splitLayout';
 import type {
+  CanvasToolOptions,
   DrawingTool,
   GridDimensions,
   GridPoint,
@@ -46,8 +38,6 @@ import type {
   ResizeAnchor,
   SelectionShape,
   ShapeFillMode,
-  SplitDropZone,
-  SplitLayout,
 } from './types';
 
 export function App() {
@@ -62,8 +52,6 @@ export function App() {
   const [customSwatches, setCustomSwatches] = useState<HexColor[]>([]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
-  const [splitLayout, setSplitLayout] = useState<SplitLayout | null>(null);
-  const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
@@ -87,7 +75,18 @@ export function App() {
   const { activeDocument, activeStack, activeLayer, compositedBuffer } = workspace;
   const zoom = ZOOM_STEPS[activeDocument.zoomIndex] ?? 1;
 
-  // --- Selection Lifecycle ---
+  const toolOptions = useMemo<CanvasToolOptions>(
+    () => ({
+      activeTool,
+      shapeFillMode,
+      selectionShape,
+      activeColor,
+      showGrid,
+    }),
+    [activeTool, shapeFillMode, selectionShape, activeColor, showGrid],
+  );
+
+  // --- Selection & Auto Outline Actions ---
 
   const commitActiveSelection = useCallback(
     (target: PixelSelection | null = selection) => {
@@ -102,6 +101,21 @@ export function App() {
     },
     [selection, activeLayer.buffer, workspace],
   );
+
+  const flushSelectionIfPresent = useCallback(() => {
+    if (selection) {
+      commitActiveSelection(selection);
+    }
+  }, [selection, commitActiveSelection]);
+
+  const splitView = useSplitView({
+    activeDocumentId: activeDocument.id,
+    onBeforeFocusChange: flushSelectionIfPresent,
+    onSelectWorkspaceDocument: workspace.selectDocument,
+    onCloseWorkspaceDocument: workspace.closeDocument,
+    onPrevWorkspaceDocument: workspace.prevDocument,
+    onNextWorkspaceDocument: workspace.nextDocument,
+  });
 
   const handleCancelSelection = useCallback(() => {
     setSelection(null);
@@ -195,7 +209,7 @@ export function App() {
     activeStack.height,
   ]);
 
-  // --- Tool / Workspace Transitions (auto-commit floating selection cleanly) ---
+  // --- Tool & Workspace Transitions ---
 
   const handleSelectTool = useCallback(
     (nextTool: DrawingTool) => {
@@ -207,185 +221,11 @@ export function App() {
     [selection, commitActiveSelection],
   );
 
-  const handleSelectDocument = useCallback(
-    (documentId: string) => {
-      if (selection) {
-        commitActiveSelection(selection);
-      }
-      setSplitLayout((prev) => {
-        if (!prev) {
-          return null;
-        }
-        const existingPane = findPaneByDocumentId(prev.root, documentId);
-        if (existingPane) {
-          return { ...prev, activePaneId: existingPane.id };
-        }
-        return assignPaneDocument(prev, prev.activePaneId, documentId);
-      });
-      workspace.selectDocument(documentId);
-    },
-    [selection, commitActiveSelection, workspace],
-  );
-
-  const handleCloseDocument = useCallback(
-    (documentId: string) => {
-      const nextSplit = splitLayout
-        ? removeDocumentFromLayout(splitLayout, documentId)
-        : null;
-      if (splitLayout) {
-        setSplitLayout(nextSplit?.layout ?? null);
-      }
-      workspace.closeDocument(documentId);
-      if (nextSplit?.fallbackDocumentId && nextSplit.fallbackDocumentId !== documentId) {
-        workspace.selectDocument(nextSplit.fallbackDocumentId);
-      }
-    },
-    [splitLayout, workspace],
-  );
-
-  const handleDropTabToSplit = useCallback(
-    (droppedDocId: string, targetPaneId: string | null, zone: SplitDropZone) => {
-      setDraggingTabId(null);
-
-      if (!splitLayout) {
-        if (droppedDocId === activeDocument.id) {
-          return;
-        }
-        const initial = createInitialSplitLayout(
-          activeDocument.id,
-          droppedDocId,
-          zone,
-        );
-        if (!initial) {
-          return;
-        }
-        if (selection) {
-          commitActiveSelection(selection);
-        }
-        setSplitLayout(initial);
-        workspace.selectDocument(droppedDocId);
-        return;
-      }
-
-      if (findPaneByDocumentId(splitLayout.root, droppedDocId)) {
-        return;
-      }
-      if (selection) {
-        commitActiveSelection(selection);
-      }
-      if (!targetPaneId) {
-        return;
-      }
-      setSplitLayout((prev) =>
-        prev ? splitPaneInLayout(prev, targetPaneId, droppedDocId, zone) : null,
-      );
-      workspace.selectDocument(droppedDocId);
-    },
-    [splitLayout, selection, commitActiveSelection, activeDocument.id, workspace],
-  );
-
-  const handleMoveSplitPane = useCallback(
-    (sourcePaneId: string, targetPaneId: string, zone: SplitDropZone) => {
-      if (!splitLayout || sourcePaneId === targetPaneId) {
-        return;
-      }
-      const sourcePane = findSplitPane(splitLayout.root, sourcePaneId);
-      if (!sourcePane) {
-        return;
-      }
-      if (selection) {
-        commitActiveSelection(selection);
-      }
-      setSplitLayout((prev) =>
-        prev ? movePaneInLayout(prev, sourcePaneId, targetPaneId, zone) : null,
-      );
-      workspace.selectDocument(sourcePane.documentId);
-    },
-    [splitLayout, selection, commitActiveSelection, workspace],
-  );
-
-  const handleFocusPane = useCallback(
-    (paneId: string) => {
-      if (!splitLayout || splitLayout.activePaneId === paneId) {
-        return;
-      }
-      const targetPane = findSplitPane(splitLayout.root, paneId);
-      if (!targetPane) {
-        return;
-      }
-      if (selection) {
-        commitActiveSelection(selection);
-      }
-      setSplitLayout((prev) => (prev ? { ...prev, activePaneId: paneId } : null));
-      workspace.selectDocument(targetPane.documentId);
-    },
-    [splitLayout, selection, commitActiveSelection, workspace],
-  );
-
-  const handleAssignPaneDocument = useCallback(
-    (paneId: string, documentId: string) => {
-      if (selection) {
-        commitActiveSelection(selection);
-      }
-      setSplitLayout((prev) =>
-        prev ? assignPaneDocument(prev, paneId, documentId) : null,
-      );
-      workspace.selectDocument(documentId);
-    },
-    [selection, commitActiveSelection, workspace],
-  );
-
-  const handleCloseSplitPane = useCallback(
-    (closingPaneId: string) => {
-      if (selection) {
-        commitActiveSelection(selection);
-      }
-      if (!splitLayout) {
-        return;
-      }
-      const result = removePaneFromLayout(splitLayout, closingPaneId);
-      setSplitLayout(result.layout);
-      if (result.fallbackDocumentId) {
-        workspace.selectDocument(result.fallbackDocumentId);
-      }
-    },
-    [selection, commitActiveSelection, splitLayout, workspace],
-  );
-
-  const handlePrevDocument = useCallback(() => {
-    if (selection) {
-      commitActiveSelection(selection);
-    }
-    if (splitLayout) {
-      const prevPane = getAdjacentSplitPane(splitLayout, -1);
-      if (prevPane) {
-        handleFocusPane(prevPane.id);
-      }
-      return;
-    }
-    workspace.prevDocument();
-  }, [selection, commitActiveSelection, splitLayout, handleFocusPane, workspace]);
-
-  const handleNextDocument = useCallback(() => {
-    if (selection) {
-      commitActiveSelection(selection);
-    }
-    if (splitLayout) {
-      const nextPane = getAdjacentSplitPane(splitLayout, 1);
-      if (nextPane) {
-        handleFocusPane(nextPane.id);
-      }
-      return;
-    }
-    workspace.nextDocument();
-  }, [selection, commitActiveSelection, splitLayout, handleFocusPane, workspace]);
-
   const handleCreateDocument = useCallback(() => {
-    if (selection) {
-      commitActiveSelection(selection);
-    }
-    workspace.createDocument();
-  }, [selection, commitActiveSelection, workspace]);
+    flushSelectionIfPresent();
+    const createdId = workspace.createDocument();
+    splitView.syncCreatedDocument(createdId);
+  }, [flushSelectionIfPresent, workspace, splitView]);
 
   const handleUndo = useCallback(() => {
     setSelection(null);
@@ -404,12 +244,10 @@ export function App() {
 
   const handleChangeDimensions = useCallback(
     (dimensions: GridDimensions, anchor: ResizeAnchor) => {
-      if (selection) {
-        commitActiveSelection(selection);
-      }
+      flushSelectionIfPresent();
       workspace.changeDimensions(dimensions, anchor);
     },
-    [selection, commitActiveSelection, workspace],
+    [flushSelectionIfPresent, workspace],
   );
 
   const handleImportBuffer = useCallback(
@@ -419,26 +257,29 @@ export function App() {
       sourceFilename: string,
     ) => {
       setSelection(null);
-      workspace.importBuffer(importedBuffer, destination, sourceFilename);
+      const createdId = workspace.importBuffer(
+        importedBuffer,
+        destination,
+        sourceFilename,
+      );
+      if (createdId) {
+        splitView.syncCreatedDocument(createdId);
+      }
     },
-    [workspace],
+    [workspace, splitView],
   );
 
   const handleOpenExport = useCallback(() => {
-    if (selection) {
-      commitActiveSelection(selection);
-    }
+    flushSelectionIfPresent();
     setIsExportOpen(true);
-  }, [selection, commitActiveSelection]);
+  }, [flushSelectionIfPresent]);
 
   const handleSelectLayer = useCallback(
     (layerId: string) => {
-      if (selection) {
-        commitActiveSelection(selection);
-      }
+      flushSelectionIfPresent();
       workspace.selectActiveLayer(layerId);
     },
-    [selection, commitActiveSelection, workspace],
+    [flushSelectionIfPresent, workspace],
   );
 
   const handleAddSwatch = useCallback((color: HexColor) => {
@@ -468,8 +309,8 @@ export function App() {
     onApplyAutoOutline: handleApplyAutoOutline,
     onSelectFavorite: handleSelectFavorite,
     onSaveFavorite: handleSaveFavorite,
-    onPrevDocument: handlePrevDocument,
-    onNextDocument: handleNextDocument,
+    onPrevDocument: splitView.prevDocumentOrPane,
+    onNextDocument: splitView.nextDocumentOrPane,
     onNewDocument: handleCreateDocument,
     onOpenHelp: () => setIsHelpOpen(true),
   });
@@ -531,32 +372,28 @@ export function App() {
           <DocumentTabBar
             documents={workspace.documents}
             activeDocumentId={activeDocument.id}
-            onSelectDocument={handleSelectDocument}
+            onSelectDocument={splitView.selectDocument}
             onCreateDocument={handleCreateDocument}
-            onCloseDocument={handleCloseDocument}
+            onCloseDocument={splitView.closeDocument}
             onRenameDocument={workspace.renameDocument}
             onReorderDocuments={workspace.reorderDocuments}
-            onTabDragStart={setDraggingTabId}
-            onTabDragEnd={() => setDraggingTabId(null)}
+            onTabDragStart={splitView.setDraggingTabId}
+            onTabDragEnd={() => splitView.setDraggingTabId(null)}
           />
 
           <CanvasSplitStage
             documents={workspace.documents}
             activeDocument={activeDocument}
             activeCompositedBuffer={compositedBuffer}
-            splitLayout={splitLayout}
-            draggingTabId={draggingTabId}
-            activeTool={activeTool}
-            shapeFillMode={shapeFillMode}
-            selectionShape={selectionShape}
+            splitLayout={splitView.splitLayout}
+            draggingTabId={splitView.draggingTabId}
+            toolOptions={toolOptions}
             selection={selection}
-            activeColor={activeColor}
-            showGrid={showGrid}
-            onFocusPane={handleFocusPane}
-            onAssignPaneDocument={handleAssignPaneDocument}
-            onCloseSplitPane={handleCloseSplitPane}
-            onDropTabToSplit={handleDropTabToSplit}
-            onMoveSplitPane={handleMoveSplitPane}
+            onFocusPane={splitView.focusPane}
+            onAssignPaneDocument={splitView.assignPaneDocument}
+            onCloseSplitPane={splitView.closeSplitPane}
+            onDropTabToSplit={splitView.dropTabToSplit}
+            onMoveSplitPane={splitView.moveSplitPane}
             onCommitLayerBuffer={workspace.commitLayerBufferForDocument}
             onChangeSelection={setSelection}
             onCommitSelection={commitActiveSelection}
@@ -566,76 +403,17 @@ export function App() {
             onZoomDocumentOut={workspace.zoomDocumentOut}
           />
 
-          <footer className="status-bar" aria-label="Editor Status">
-            <div className="status-group">
-              <span className="status-item">
-                Canvas:{' '}
-                <span className="status-mono">
-                  {activeStack.width}x{activeStack.height}
-                </span>
-              </span>
-              <span className="status-item">
-                Layer:{' '}
-                <span className="status-mono">
-                  {activeLayer.name}
-                  {!activeLayer.visible ? ' (Hidden)' : ''}
-                </span>
-              </span>
-              <span className="status-item">
-                Tool: <span className="status-mono">{TOOL_LABELS[activeTool]}</span>
-              </span>
-              {activeTool === 'select' && (
-                <span className="status-item">
-                  Mask:{' '}
-                  <span className="status-mono">
-                    {selectionShape === 'rectangle'
-                      ? 'Rect'
-                      : selectionShape === 'ellipse'
-                        ? 'Ellipse'
-                        : 'Wand'}
-                  </span>
-                </span>
-              )}
-              {(activeTool === 'rectangle' || activeTool === 'ellipse') && (
-                <span className="status-item">
-                  Mode:{' '}
-                  <span className="status-mono">
-                    {shapeFillMode === 'outline' ? 'Outline' : 'Filled'}
-                  </span>
-                </span>
-              )}
-              <span className="status-item">
-                Cursor:{' '}
-                <span className="status-mono">
-                  {hoverPoint ? `${hoverPoint.x}, ${hoverPoint.y}` : '--'}
-                </span>
-              </span>
-              {hoverPoint && (
-                <span className="status-item">
-                  Pixel:{' '}
-                  {hoveredColor ? (
-                    <>
-                      <span
-                        className="status-color-dot"
-                        style={{ backgroundColor: hoveredColor }}
-                      />
-                      <span className="status-mono">{hoveredColor.toUpperCase()}</span>
-                    </>
-                  ) : (
-                    <span className="status-mono">Transparent</span>
-                  )}
-                </span>
-              )}
-            </div>
-
-            <div className="status-group">
-              <span>
-                {selection
-                  ? `Selected ${selection.basePoints.length} px · Drag / Arrows to move · Enter apply · Del clear · Esc cancel`
-                  : '[ / ] Tabs · 1-9 Colors · M Select · ? Help'}
-              </span>
-            </div>
-          </footer>
+          <StatusBar
+            dimensions={{ width: activeStack.width, height: activeStack.height }}
+            activeLayerName={activeLayer.name}
+            isActiveLayerVisible={activeLayer.visible}
+            activeTool={activeTool}
+            selectionShape={selectionShape}
+            shapeFillMode={shapeFillMode}
+            hoverPoint={hoverPoint}
+            hoveredColor={hoveredColor}
+            selection={selection}
+          />
         </main>
 
         <div className="app-sidebar">
@@ -660,11 +438,11 @@ export function App() {
             stack={activeStack}
             onSelectLayer={handleSelectLayer}
             onAddLayer={() => {
-              if (selection) commitActiveSelection(selection);
+              flushSelectionIfPresent();
               workspace.addNewLayer();
             }}
             onDuplicateLayer={(id) => {
-              if (selection) commitActiveSelection(selection);
+              flushSelectionIfPresent();
               workspace.duplicateLayerById(id);
             }}
             onDeleteLayer={(id) => {
@@ -676,11 +454,11 @@ export function App() {
             onPreviewOpacity={workspace.previewLayerOpacity}
             onCommitOpacity={workspace.commitLayerOpacity}
             onMoveLayer={(id, dir) => {
-              if (selection) commitActiveSelection(selection);
+              flushSelectionIfPresent();
               workspace.moveLayerById(id, dir);
             }}
             onMergeLayerDown={(id) => {
-              if (selection) commitActiveSelection(selection);
+              flushSelectionIfPresent();
               workspace.mergeLayerDownById(id);
             }}
           />

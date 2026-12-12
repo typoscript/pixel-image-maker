@@ -32,6 +32,8 @@ pixel-image-maker/
 │   │   ├── PalettePanel.tsx       # Favorite color slots (1-9), color picker, and swatch palette UI
 │   │   ├── PixelCanvas.tsx        # Single-<canvas> multi-layer interactive drawing viewport
 │   │   ├── SizeSelector.tsx       # Preset and custom grid dimension controls (8x8 to 100x100)
+│   │   ├── SplitPaneView.tsx      # Individual split pane with draggable header & drop overlays
+│   │   ├── StatusBar.tsx          # Bottom status bar showing size, layer, tool, cursor & hints
 │   │   └── Toolbar.tsx            # Tool selection, shape fill mode, zoom, history & actions
 │   ├── constants/
 │   │   ├── editor.ts              # Default palettes, favorite defaults, zoom steps, and tool labels
@@ -41,18 +43,22 @@ pixel-image-maker/
 │   │   ├── colorQuantizer.ts      # Weighted median-cut RGB palette quantization
 │   │   ├── colorUtils.ts          # Hex/RGB validation, normalization, and formatting helpers
 │   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
-│   │   ├── exporters.ts           # PNG raster export and optimized contiguous-run SVG export
+│   │   ├── exporters.ts           # Unified raster export facade (PNG/WebP/JPG) & browser downloads
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
+│   │   ├── icoExporter.ts         # Multi-size favicon `.ico` binary packer & square frame renderer
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
 │   │   ├── layers.ts              # Multi-layer stack management & Porter-Duff compositing
 │   │   ├── outline.ts             # Automatic 1px 4-way / 8-way outer border generator
 │   │   ├── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
 │   │   ├── selection.ts           # Rect/Ellipse marquee selection, floating pixel lift/move & delete
-│   │   └── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
+│   │   ├── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
+│   │   └── svgExporter.ts         # Contiguous-run SVG rectangle optimizer & markup serializer
 │   ├── hooks/
+│   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shape/marquee/move)
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts with input-focus protection
 │   │   ├── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
+│   │   ├── useSplitView.ts        # Multi-pane split view state & workspace tab synchronization
 │   │   └── useWorkspaceDocuments.ts # Atomic multi-canvas documents, layers, history & opacity commits
 │   ├── styles/
 │   │   ├── canvas.css             # Document tab bar, canvas viewport, hover outline, and status bar
@@ -108,10 +114,13 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Manages immutable undo/redo snapshots for both `PixelBuffer` and multi-layer `LayerStack` states (`HistoryStack<T>`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
 - **`src/engine/canvasRenderer.ts`**
   - Renders the transparency checkerboard, pixel buffer cells, optional non-destructive drag preview overlay (`previewOverlay`), and optional grid overlay onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
-  - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint`, with optional edge clamping for shape drags).
+  - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint` with optional edge clamping, and `clientPointToUnclampedGridPoint` for floating selection moves).
+- **`src/engine/svgExporter.ts`**
+  - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels, and serializes clean SVG markup, Blobs, and Data URLs.
+- **`src/engine/icoExporter.ts`**
+  - Renders crisp aspect-preserving square icon frames and packs standards-compliant multi-size `.ico` favicon binaries (`packPngBuffersToIcoBytes`, `exportBufferToIcoBlob`, `exportBufferToIcoPreviewDataUrl`).
 - **`src/engine/exporters.ts`**
-  - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels.
-  - Serializes clean SVG markup (`exportBufferToSvgString`, accepting optional precomputed rects) and Data URLs (`svgStringToDataUrl`), renders scaled PNG / WebP / JPEG blobs via an offscreen canvas, packs standards-compliant multi-size `.ico` favicon binaries (`packPngBuffersToIcoBytes`, `exportBufferToIcoBlob`), and triggers browser file downloads (`triggerBlobDownload`, `downloadPixelBuffer`).
+  - Unified export facade rendering scaled PNG / WebP / JPEG blobs and Data URLs, triggering browser downloads (`triggerBlobDownload`, `downloadPixelBuffer`), and re-exporting `svgExporter.ts` and `icoExporter.ts`.
 - **`src/engine/imageImporter.ts`**
   - Loads external browser-supported images (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`, `ICO`, `AVIF`) and downsamples them onto an offscreen HTML5 `<canvas>` to any grid size between `8x8` and `100x100`.
   - Supports `contain`, `cover`, and `stretch` fit modes, `smooth` or `nearest` resampling, configurable alpha transparency thresholding, and delegates color reduction to `colorQuantizer.ts`.
@@ -123,17 +132,21 @@ React components own presentation, user input events, and view state, delegating
 - **`src/constants/editor.ts`**: Stores default palettes, favorite defaults, zoom steps, tool labels, and base pixel-scale calculation.
 - **`src/constants/toolCursors.ts`**: Generates high-contrast 24x24 inline SVG cursors with accurate hotspots for each drawing and shape tool (including outline vs. filled badges for Rectangle and Ellipse).
 - **`src/index.css` & `src/styles/*`**: Organizes dark theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), inspector panels (`panels.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
+- **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shape` / `marquee` / `move-selection`), Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
 - **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
 - **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.
-- **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing (free of nested `setState`), per-document layer stacks, undo/redo history, zoom levels, and single-snapshot opacity slider commits.
+- **`src/hooks/useSplitView.ts`**: Encapsulates multi-pane Split View state (up to 8 unique panes), duplicate-tab prevention, pane drag rearrangement, and active-pane synchronization across tab selection, creation, import, and closing.
+- **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing (free of nested `setState`), per-document layer stacks, undo/redo history, zoom levels, and single-snapshot opacity slider commits via shared document-update helpers.
 - **`src/components/InlineEditableText.tsx`**: Reusable double-click inline renaming component shared by `DocumentTabBar.tsx` and `LayersPanel.tsx`.
 - **`src/components/Modal.tsx`**: Reusable accessible modal dialog shell handling `Escape`-key dismissal, backdrop clicks, header, and footer slots.
 - **`src/components/Toolbar.tsx`**: Displays drawing and shape tool buttons (Pen, Eraser, Fill, Eyedropper, Line, Rect, Ellipse) with shortcut badges, Outline/Filled mode toggle, undo/redo controls, grid visibility toggle, zoom in/out/reset controls, clear action, import button, and export dialog button.
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
 - **`src/components/PalettePanel.tsx`**: Provides 9 numbered favorite color slots (`1`-`9`) with active highlight, click-to-select, right-click/`+`/Shift+key overwrite, active color indicator, native color picker, `#RRGGBB` hex input, curated 32-color default swatches, and custom saved swatches.
-- **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, manages pointer interactions via a discriminated-union `InteractionSession` state machine (`idle` / `sample` / `stroke` / `shape`) with live non-destructive shape previews, and commits completed strokes and shapes atomically to history.
-- **`src/components/CanvasSplitStage.tsx`**: Wraps `PixelCanvas` to provide both single view and Windows 11-style drag-to-split multi-pane editing up to 8 unique panes (per-pane top/bottom/left/right drop preview, equal-ratio rows/columns, 2x2 / 4x2 grids, duplicate-tab blocking, draggable split pane headers for rearranging panes, replace-pane preview at max 8, compact styling at 5+ panes, per-pane document selector, and independent zoom/drawing).
+- **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, displays custom tool cursors and hover pixel indicator, and delegates pointer interactions to `useCanvasInteraction`.
+- **`src/components/CanvasSplitStage.tsx`**: Coordinates single view and recursive multi-pane drag-to-split layout trees up to 8 unique panes with compact styling at 5+ panes.
+- **`src/components/SplitPaneView.tsx`**: Renders an individual split pane with a draggable header bar for rearranging panes, duplicate-protected document selector, close button, and per-pane drop preview overlays.
+- **`src/components/StatusBar.tsx`**: Renders the bottom editor status bar showing active canvas size, layer name, active tool/mode, cursor coordinates, hovered pixel hex color, and contextual shortcut hints.
 - **`src/utils/splitLayout.ts`**: Framework-agnostic pure tree utilities managing recursive multi-pane split layouts (same-axis flattening for equal splits, cross-axis nesting for `2x2` / `4x2` grids, duplicate-document prevention, drag-to-rearrange `movePaneInLayout`, max-8-pane cap, normalization on pane/tab close, and adjacent pane cycling).
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, visibility toggles, inline renaming, opacity slider, reorder, duplicate, merge-down, and delete controls.

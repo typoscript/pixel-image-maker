@@ -81,6 +81,17 @@ export type ToolType = DrawingTool;
 export type ShapeFillMode = 'outline' | 'filled';
 
 /**
+ * Shared editor tool and rendering options passed into canvas viewports.
+ */
+export interface CanvasToolOptions {
+  activeTool: DrawingTool;
+  shapeFillMode: ShapeFillMode;
+  selectionShape: SelectionShape;
+  activeColor: HexColor;
+  showGrid: boolean;
+}
+
+/**
  * Undo/redo history stack containing immutable snapshots of type `T`.
  */
 export interface HistoryStack<T> {

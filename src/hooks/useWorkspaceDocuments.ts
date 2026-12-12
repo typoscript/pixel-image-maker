@@ -79,7 +79,7 @@ export interface UseWorkspaceDocumentsResult {
   selectDocument: (documentId: string) => void;
   prevDocument: () => void;
   nextDocument: () => void;
-  createDocument: () => void;
+  createDocument: () => string;
   closeDocument: (documentId: string) => void;
   renameDocument: (documentId: string, nextName: string) => void;
   reorderDocuments: (
@@ -93,7 +93,7 @@ export interface UseWorkspaceDocumentsResult {
     importedBuffer: PixelBuffer,
     destination: ImportDestination,
     sourceFilename: string,
-  ) => void;
+  ) => string | null;
   undo: () => void;
   redo: () => void;
   clearLayer: () => void;
@@ -123,6 +123,7 @@ export function useWorkspaceDocuments(
   onDocumentContextChange?: () => void,
 ): UseWorkspaceDocumentsResult {
   const [workspace, setWorkspace] = useState<WorkspaceState>(createInitialWorkspace);
+  const nextDocNumberRef = useRef<number>(2);
   const opacityBaseRef = useRef<{ documentId: string; stack: LayerStack } | null>(null);
 
   const activeDocument = useMemo(() => {
@@ -140,6 +141,18 @@ export function useWorkspaceDocuments(
   const activeLayer = useMemo(() => getActiveLayer(activeStack), [activeStack]);
   const compositedBuffer = useMemo(() => compositeLayers(activeStack), [activeStack]);
 
+  const updateDocumentById = useCallback(
+    (documentId: string, updater: (doc: CanvasDocument) => CanvasDocument) => {
+      setWorkspace((prev) => ({
+        ...prev,
+        documents: prev.documents.map((doc) =>
+          doc.id === documentId ? updater(doc) : doc,
+        ),
+      }));
+    },
+    [],
+  );
+
   const updateActiveDocument = useCallback(
     (updater: (doc: CanvasDocument) => CanvasDocument) => {
       setWorkspace((prev) => ({
@@ -150,6 +163,25 @@ export function useWorkspaceDocuments(
       }));
     },
     [],
+  );
+
+  const pushDocumentStackChange = useCallback(
+    (
+      documentId: string,
+      transform: (stack: LayerStack) => LayerStack,
+      resetZoom: boolean = false,
+    ) => {
+      opacityBaseRef.current = null;
+      updateDocumentById(documentId, (doc) => {
+        const nextStack = transform(doc.history.present);
+        return {
+          ...doc,
+          history: pushLayerHistorySnapshot(doc.history, nextStack),
+          zoomIndex: resetZoom ? DEFAULT_ZOOM_INDEX : doc.zoomIndex,
+        };
+      });
+    },
+    [updateDocumentById],
   );
 
   const pushActiveStackChange = useCallback(
@@ -212,18 +244,20 @@ export function useWorkspaceDocuments(
   const prevDocument = useCallback(() => stepDocument(-1), [stepDocument]);
   const nextDocument = useCallback(() => stepDocument(1), [stepDocument]);
 
-  const createDocument = useCallback(() => {
+  const createDocument = useCallback((): string => {
     opacityBaseRef.current = null;
-    setWorkspace((prev) => {
-      const nextNum = prev.nextDocNumber;
-      const newDoc = createCanvasDocument(`doc-${nextNum}`, `Canvas ${nextNum}`, 16, 16);
-      return {
-        documents: [...prev.documents, newDoc],
-        activeDocumentId: newDoc.id,
-        nextDocNumber: nextNum + 1,
-      };
-    });
+    const nextNum = nextDocNumberRef.current;
+    nextDocNumberRef.current = nextNum + 1;
+    const newId = `doc-${nextNum}`;
+    const newDoc = createCanvasDocument(newId, `Canvas ${nextNum}`, 16, 16);
+
+    setWorkspace((prev) => ({
+      documents: [...prev.documents, newDoc],
+      activeDocumentId: newDoc.id,
+      nextDocNumber: nextNum + 1,
+    }));
     onDocumentContextChange?.();
+    return newId;
   }, [onDocumentContextChange]);
 
   const closeDocument = useCallback(
@@ -329,22 +363,11 @@ export function useWorkspaceDocuments(
 
   const commitLayerBufferForDocument = useCallback(
     (documentId: string, nextBuffer: PixelBuffer) => {
-      opacityBaseRef.current = null;
-      setWorkspace((prev) => ({
-        ...prev,
-        documents: prev.documents.map((doc) => {
-          if (doc.id !== documentId) {
-            return doc;
-          }
-          const nextStack = updateActiveLayerBuffer(doc.history.present, nextBuffer);
-          return {
-            ...doc,
-            history: pushLayerHistorySnapshot(doc.history, nextStack),
-          };
-        }),
-      }));
+      pushDocumentStackChange(documentId, (stack) =>
+        updateActiveLayerBuffer(stack, nextBuffer),
+      );
     },
-    [],
+    [pushDocumentStackChange],
   );
 
   const importBuffer = useCallback(
@@ -352,29 +375,29 @@ export function useWorkspaceDocuments(
       importedBuffer: PixelBuffer,
       destination: ImportDestination,
       sourceFilename: string,
-    ) => {
+    ): string | null => {
       const baseName = stripFileExtension(sourceFilename);
       opacityBaseRef.current = null;
 
       if (destination === 'new-tab') {
-        setWorkspace((prev) => {
-          const nextNum = prev.nextDocNumber;
-          const newDoc = createCanvasDocument(
-            `doc-${nextNum}`,
-            baseName,
-            importedBuffer.width,
-            importedBuffer.height,
-            importedBuffer,
-            baseName,
-          );
-          return {
-            documents: [...prev.documents, newDoc],
-            activeDocumentId: newDoc.id,
-            nextDocNumber: nextNum + 1,
-          };
-        });
+        const nextNum = nextDocNumberRef.current;
+        nextDocNumberRef.current = nextNum + 1;
+        const newId = `doc-${nextNum}`;
+        const newDoc = createCanvasDocument(
+          newId,
+          baseName,
+          importedBuffer.width,
+          importedBuffer.height,
+          importedBuffer,
+          baseName,
+        );
+        setWorkspace((prev) => ({
+          documents: [...prev.documents, newDoc],
+          activeDocumentId: newDoc.id,
+          nextDocNumber: nextNum + 1,
+        }));
         onDocumentContextChange?.();
-        return;
+        return newId;
       }
 
       pushActiveStackChange((stack) => {
@@ -393,6 +416,7 @@ export function useWorkspaceDocuments(
         return addLayer(resizedStack, baseName, importedBuffer);
       }, true);
       onDocumentContextChange?.();
+      return null;
     },
     [pushActiveStackChange, onDocumentContextChange],
   );
@@ -428,19 +452,26 @@ export function useWorkspaceDocuments(
     [pushActiveStackChange, onDocumentContextChange],
   );
 
-  const zoomIn = useCallback(() => {
-    updateActiveDocument((doc) => ({
-      ...doc,
-      zoomIndex: Math.min(ZOOM_STEPS.length - 1, doc.zoomIndex + 1),
-    }));
-  }, [updateActiveDocument]);
+  const stepDocumentZoom = useCallback(
+    (documentId: string | null, delta: -1 | 1) => {
+      const applyZoom = (doc: CanvasDocument): CanvasDocument => ({
+        ...doc,
+        zoomIndex: Math.max(
+          0,
+          Math.min(ZOOM_STEPS.length - 1, doc.zoomIndex + delta),
+        ),
+      });
+      if (documentId === null) {
+        updateActiveDocument(applyZoom);
+      } else {
+        updateDocumentById(documentId, applyZoom);
+      }
+    },
+    [updateActiveDocument, updateDocumentById],
+  );
 
-  const zoomOut = useCallback(() => {
-    updateActiveDocument((doc) => ({
-      ...doc,
-      zoomIndex: Math.max(0, doc.zoomIndex - 1),
-    }));
-  }, [updateActiveDocument]);
+  const zoomIn = useCallback(() => stepDocumentZoom(null, 1), [stepDocumentZoom]);
+  const zoomOut = useCallback(() => stepDocumentZoom(null, -1), [stepDocumentZoom]);
 
   const zoomReset = useCallback(() => {
     updateActiveDocument((doc) => ({
@@ -449,27 +480,15 @@ export function useWorkspaceDocuments(
     }));
   }, [updateActiveDocument]);
 
-  const zoomDocumentIn = useCallback((documentId: string) => {
-    setWorkspace((prev) => ({
-      ...prev,
-      documents: prev.documents.map((doc) =>
-        doc.id === documentId
-          ? { ...doc, zoomIndex: Math.min(ZOOM_STEPS.length - 1, doc.zoomIndex + 1) }
-          : doc,
-      ),
-    }));
-  }, []);
+  const zoomDocumentIn = useCallback(
+    (documentId: string) => stepDocumentZoom(documentId, 1),
+    [stepDocumentZoom],
+  );
 
-  const zoomDocumentOut = useCallback((documentId: string) => {
-    setWorkspace((prev) => ({
-      ...prev,
-      documents: prev.documents.map((doc) =>
-        doc.id === documentId
-          ? { ...doc, zoomIndex: Math.max(0, doc.zoomIndex - 1) }
-          : doc,
-      ),
-    }));
-  }, []);
+  const zoomDocumentOut = useCallback(
+    (documentId: string) => stepDocumentZoom(documentId, -1),
+    [stepDocumentZoom],
+  );
 
   // --- Layer Operations ---
 

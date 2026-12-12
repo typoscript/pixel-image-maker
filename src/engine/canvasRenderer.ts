@@ -425,6 +425,26 @@ export function renderLayerStackToCanvas(
 }
 
 /**
+ * Maps client pointer coordinates on the canvas element to unclamped integer grid coordinates.
+ * Useful when dragging floating selections past canvas edges.
+ */
+export function clientPointToUnclampedGridPoint(
+  canvas: HTMLCanvasElement,
+  dimensions: GridDimensions,
+  clientX: number,
+  clientY: number,
+): GridPoint | null {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return null;
+  }
+  return {
+    x: Math.floor(((clientX - rect.left) / rect.width) * dimensions.width),
+    y: Math.floor(((clientY - rect.top) / rect.height) * dimensions.height),
+  };
+}
+
+/**
  * Maps client pointer coordinates on the canvas element to integer pixel grid coordinates.
  * Automatically accounts for CSS scaling and zoom via `getBoundingClientRect()`.
  * When `clampToBounds` is `true`, out-of-bounds coordinates are clamped to the nearest edge cell.
