@@ -44,7 +44,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Multi-Canvas Tabs',
     description:
-      'Open multiple independent canvases with + New or Alt+N. Each tab keeps its own grid size, layers, zoom, and Undo/Redo stack. Double-click a tab to rename it.',
+      'Open multiple independent canvases with + New or Alt+N. Each tab keeps its own grid size, layers, zoom, and Undo/Redo stack. Drag tabs to reorder, switch with [ / ], or double-click a tab to rename it.',
   },
   {
     title: 'Import & Export',

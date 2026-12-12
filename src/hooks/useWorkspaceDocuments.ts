@@ -82,6 +82,11 @@ export interface UseWorkspaceDocumentsResult {
   createDocument: () => void;
   closeDocument: (documentId: string) => void;
   renameDocument: (documentId: string, nextName: string) => void;
+  reorderDocuments: (
+    sourceDocumentId: string,
+    targetDocumentId: string,
+    position: 'before' | 'after',
+  ) => void;
   commitActiveLayerBuffer: (nextBuffer: PixelBuffer) => void;
   importBuffer: (
     importedBuffer: PixelBuffer,
@@ -258,6 +263,57 @@ export function useWorkspaceDocuments(
       ),
     }));
   }, []);
+
+  const reorderDocuments = useCallback(
+    (
+      sourceDocumentId: string,
+      targetDocumentId: string,
+      position: 'before' | 'after',
+    ) => {
+      if (sourceDocumentId === targetDocumentId) {
+        return;
+      }
+
+      setWorkspace((prev) => {
+        const sourceIndex = prev.documents.findIndex(
+          (doc) => doc.id === sourceDocumentId,
+        );
+        const targetIndex = prev.documents.findIndex(
+          (doc) => doc.id === targetDocumentId,
+        );
+        if (sourceIndex < 0 || targetIndex < 0) {
+          return prev;
+        }
+
+        const movingDoc = prev.documents[sourceIndex];
+        if (!movingDoc) {
+          return prev;
+        }
+
+        const remaining = prev.documents.filter((_, index) => index !== sourceIndex);
+        const adjustedTargetIndex =
+          sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
+        const insertIndex =
+          position === 'after' ? adjustedTargetIndex + 1 : adjustedTargetIndex;
+
+        if (insertIndex === sourceIndex) {
+          return prev;
+        }
+
+        const nextDocuments = [
+          ...remaining.slice(0, insertIndex),
+          movingDoc,
+          ...remaining.slice(insertIndex),
+        ];
+
+        return {
+          ...prev,
+          documents: nextDocuments,
+        };
+      });
+    },
+    [],
+  );
 
   // --- Drawing, Import, History, Size & Zoom ---
 
@@ -529,6 +585,7 @@ export function useWorkspaceDocuments(
     createDocument,
     closeDocument,
     renameDocument,
+    reorderDocuments,
     commitActiveLayerBuffer,
     importBuffer,
     undo,

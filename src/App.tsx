@@ -380,6 +380,7 @@ export function App() {
             onCreateDocument={handleCreateDocument}
             onCloseDocument={workspace.closeDocument}
             onRenameDocument={workspace.renameDocument}
+            onReorderDocuments={workspace.reorderDocuments}
           />
 
           <PixelCanvas
