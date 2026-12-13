@@ -32,11 +32,20 @@ import type {
   DrawingTool,
   GridDimensions,
   GridPoint,
+  HexColor,
   ImportDestination,
   PixelBuffer,
   PixelSelection,
   ResizeAnchor,
 } from './types';
+
+const COLOR_PAINTING_TOOLS: ReadonlySet<DrawingTool> = new Set([
+  'pencil',
+  'fill',
+  'line',
+  'rectangle',
+  'ellipse',
+]);
 
 export function App() {
   const [selection, setSelection] = useState<PixelSelection | null>(null);
@@ -60,6 +69,14 @@ export function App() {
   const { activeDocument, activeStack, activeLayer, compositedBuffer } = workspace;
   const zoom = ZOOM_STEPS[activeDocument.zoomIndex] ?? 1;
 
+  const handleSelectDiscreteColor = useCallback(
+    (color: HexColor) => {
+      tools.setActiveColor(color);
+      tools.recordRecentColor(color);
+    },
+    [tools],
+  );
+
   const {
     favoriteColors,
     lastSavedSlot: lastSavedFavoriteSlot,
@@ -67,7 +84,17 @@ export function App() {
     selectFavorite: handleSelectFavorite,
     saveFavorite: handleSaveFavorite,
     resetFavorites: handleResetFavorites,
-  } = useFavoriteColors(tools.activeColor, tools.setActiveColor);
+  } = useFavoriteColors(tools.activeColor, handleSelectDiscreteColor);
+
+  const handleCommitLayerBuffer = useCallback(
+    (documentId: string, nextBuffer: PixelBuffer) => {
+      workspace.commitLayerBufferForDocument(documentId, nextBuffer);
+      if (COLOR_PAINTING_TOOLS.has(tools.activeTool)) {
+        tools.recordRecentColor(tools.activeColor);
+      }
+    },
+    [workspace, tools],
+  );
 
   const showNoticeRef = useRef<(kind: 'info' | 'error', text: string) => void>(
     () => undefined,
@@ -261,6 +288,7 @@ export function App() {
     onDeleteSelection: edits.deleteSelection,
     onApplyAutoOutline: edits.applyAutoOutlineAction,
     onTransform: edits.transformAction,
+    onSwapColors: tools.swapColors,
     onCycleSymmetryMode: tools.cycleSymmetryMode,
     onDecreaseBrushSize: tools.decreaseBrushSize,
     onIncreaseBrushSize: tools.increaseBrushSize,
@@ -401,7 +429,7 @@ export function App() {
             onCloseSplitPane={splitView.closeSplitPane}
             onDropTabToSplit={splitView.dropTabToSplit}
             onMoveSplitPane={splitView.moveSplitPane}
-            onCommitLayerBuffer={workspace.commitLayerBufferForDocument}
+            onCommitLayerBuffer={handleCommitLayerBuffer}
             onChangeSelection={setSelection}
             onCommitSelection={edits.commitActiveSelection}
             onPickColor={tools.setActiveColor}
@@ -451,6 +479,8 @@ export function App() {
             />
             <PalettePanel
               activeColor={tools.activeColor}
+              secondaryColor={tools.secondaryColor}
+              recentColors={tools.recentColors}
               favoriteColors={favoriteColors}
               lastSavedFavoriteSlot={lastSavedFavoriteSlot}
               isDefaultFavorites={isDefaultFavorites}
@@ -460,6 +490,10 @@ export function App() {
               hasSelection={selection !== null}
               canReplaceColor={activeLayer.visible}
               onSelectColor={tools.setActiveColor}
+              onSelectSecondaryColor={tools.setSecondaryColor}
+              onSwapColors={tools.swapColors}
+              onResetDefaultColors={tools.resetDefaultColors}
+              onCommitRecentColor={tools.recordRecentColor}
               onSelectFavorite={handleSelectFavorite}
               onSaveFavorite={handleSaveFavorite}
               onResetFavorites={handleResetFavorites}

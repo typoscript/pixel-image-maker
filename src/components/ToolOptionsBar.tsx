@@ -329,7 +329,7 @@ export function ToolOptionsBar({
             type="button"
             className={`toolbar-btn ${symmetryMode !== 'none' ? 'is-active' : ''}`}
             aria-pressed={symmetryMode !== 'none'}
-            title={`Mirror Symmetry: ${SYMMETRY_DESCRIPTIONS[symmetryMode]} - Click or press X to cycle (Off -> H -> V -> 4-Way)`}
+            title={`Mirror Symmetry: ${SYMMETRY_DESCRIPTIONS[symmetryMode]} - Click or press Y to cycle (Off -> H -> V -> 4-Way)`}
             onClick={onCycleSymmetryMode}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

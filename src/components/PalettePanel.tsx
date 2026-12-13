@@ -17,6 +17,8 @@ import type { HexColor } from '../types';
 
 export interface PalettePanelProps {
   activeColor: HexColor;
+  secondaryColor: HexColor;
+  recentColors?: readonly HexColor[];
   favoriteColors: readonly HexColor[];
   lastSavedFavoriteSlot?: number | null;
   isDefaultFavorites?: boolean;
@@ -26,6 +28,10 @@ export interface PalettePanelProps {
   hasSelection?: boolean;
   canReplaceColor?: boolean;
   onSelectColor: (color: HexColor) => void;
+  onSelectSecondaryColor: (color: HexColor) => void;
+  onSwapColors: () => void;
+  onResetDefaultColors: () => void;
+  onCommitRecentColor?: (color: HexColor) => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number, nextColor?: HexColor) => void;
   onResetFavorites?: () => void;
@@ -55,11 +61,14 @@ function loadSavedPresetId(): string {
 
 /**
  * Color palette panel featuring 9 keyboard-accessible favorite color slots (`1`-`9`),
- * active color controls, curated pixel-art palette presets, live canvas color extraction,
- * custom swatches, and a scoped Color Replace utility.
+ * Foreground/Background dual color slots (`X` swap), live HSL sliders, recent colors,
+ * curated pixel-art palette presets, live canvas color extraction, custom swatches,
+ * and a scoped Color Replace utility.
  */
 export function PalettePanel({
   activeColor,
+  secondaryColor,
+  recentColors = [],
   favoriteColors,
   lastSavedFavoriteSlot = null,
   isDefaultFavorites = true,
@@ -69,6 +78,10 @@ export function PalettePanel({
   hasSelection = false,
   canReplaceColor = true,
   onSelectColor,
+  onSelectSecondaryColor,
+  onSwapColors,
+  onResetDefaultColors,
+  onCommitRecentColor,
   onSelectFavorite,
   onSaveFavorite,
   onResetFavorites,
@@ -150,10 +163,22 @@ export function PalettePanel({
     onSelectColor(hslToHex(nextHsl.h, nextHsl.s, nextHsl.l));
   };
 
+  const selectDiscreteColor = (color: HexColor): void => {
+    onSelectColor(color);
+    onCommitRecentColor?.(color);
+  };
+
   const handleNativePickerChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const normalized = normalizeHexColor(event.target.value);
     if (normalized) {
       onSelectColor(normalized);
+    }
+  };
+
+  const handleSecondaryPickerChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    const normalized = normalizeHexColor(event.target.value);
+    if (normalized) {
+      onSelectSecondaryColor(normalized);
     }
   };
 
@@ -191,7 +216,7 @@ export function PalettePanel({
       return;
     }
     setHexError(null);
-    onSelectColor(normalized);
+    selectDiscreteColor(normalized);
   };
 
   const isAlreadySaved =
@@ -294,27 +319,62 @@ export function PalettePanel({
       </section>
 
       <div className="active-color-row">
-        <label
-          className="active-color-preview"
-          style={{ backgroundColor: activeColor }}
-          title={`Active Color (${activeColor.toUpperCase()}) - Click to open color picker`}
-        >
-          <span className="active-color-picker-badge" aria-hidden="true">
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-            </svg>
-          </span>
-          <input
-            type="color"
-            className="native-color-input"
-            value={activeColor}
-            aria-label="Custom Color Picker"
-            onChange={handleNativePickerChange}
-          />
-        </label>
+        <div className="dual-color-widget" aria-label="Foreground and Background Colors">
+          <label
+            className="dual-color-swatch is-secondary"
+            style={{ backgroundColor: secondaryColor }}
+            title={`Background / Secondary Color (${secondaryColor.toUpperCase()}) - Click to pick (Right-click any swatch to set)`}
+          >
+            <input
+              type="color"
+              className="native-color-input"
+              value={secondaryColor}
+              aria-label="Background Color Picker"
+              onChange={handleSecondaryPickerChange}
+            />
+          </label>
+
+          <label
+            className="dual-color-swatch is-primary"
+            style={{ backgroundColor: activeColor }}
+            title={`Foreground / Active Color (${activeColor.toUpperCase()}) - Click to pick`}
+          >
+            <input
+              type="color"
+              className="native-color-input"
+              value={activeColor}
+              aria-label="Foreground Color Picker"
+              onChange={handleNativePickerChange}
+            />
+          </label>
+
+          <button
+            type="button"
+            className="dual-color-swap-btn"
+            title="Swap Foreground & Background colors (X)"
+            aria-label="Swap Foreground and Background Colors"
+            onClick={onSwapColors}
+          >
+            ⇄
+          </button>
+
+          <button
+            type="button"
+            className="dual-color-reset-btn"
+            title="Reset Foreground & Background to Black / White"
+            aria-label="Reset Foreground and Background to Black and White"
+            onClick={onResetDefaultColors}
+          >
+            <span className="dual-reset-fg" aria-hidden="true" />
+            <span className="dual-reset-bg" aria-hidden="true" />
+          </button>
+        </div>
 
         <form className="active-color-controls" onSubmit={handleHexSubmit} noValidate>
-          <span className="field-label">Active Color (#RRGGBB)</span>
+          <div className="active-color-label-row">
+            <span className="field-label">FG / BG</span>
+            <span className="favorite-hint">X Swap</span>
+          </div>
           <div className="hex-input-row">
             <input
               type="text"
@@ -335,7 +395,10 @@ export function PalettePanel({
                     ? 'Color is already in the palette'
                     : 'Save current color to custom swatches'
                 }
-                onClick={() => onAddSwatch(activeColor)}
+                onClick={() => {
+                  onAddSwatch(activeColor);
+                  onCommitRecentColor?.(activeColor);
+                }}
               >
                 +
               </button>
@@ -403,6 +466,37 @@ export function PalettePanel({
         </label>
       </div>
 
+      {recentColors.length > 0 && (
+        <section className="recent-colors-section" aria-label="Recent Colors">
+          <div className="panel-header">
+            <span className="field-label">Recent</span>
+            <span className="favorite-hint">Right-click = BG</span>
+          </div>
+          <div className="swatch-grid" role="group" aria-label="Recent Color Swatches">
+            {recentColors.map((swatch) => {
+              const isSelected = swatch.toLowerCase() === activeColor.toLowerCase();
+              const isSecondary = swatch.toLowerCase() === secondaryColor.toLowerCase();
+              return (
+                <button
+                  key={swatch}
+                  type="button"
+                  className={`swatch-btn ${isSelected ? 'is-active' : ''} ${isSecondary && !isSelected ? 'is-secondary-active' : ''}`.trim()}
+                  style={{ backgroundColor: swatch }}
+                  aria-label={`Select recent color ${swatch.toUpperCase()}`}
+                  aria-pressed={isSelected}
+                  title={`${swatch.toUpperCase()} · Left-click: FG · Right-click: BG`}
+                  onClick={() => selectDiscreteColor(swatch)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    onSelectSecondaryColor(swatch);
+                  }}
+                />
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <div className="palette-preset-bar">
         <select
           className="palette-preset-select"
@@ -446,24 +540,29 @@ export function PalettePanel({
         >
           {activePresetSwatches.map((swatch) => {
             const isSelected = swatch.toLowerCase() === activeColor.toLowerCase();
+            const isSecondary = swatch.toLowerCase() === secondaryColor.toLowerCase();
             const count =
               selectedPresetId === CANVAS_COLORS_PRESET_ID
                 ? canvasColorCountMap.get(swatch.toLowerCase())
                 : undefined;
             const tooltip =
               count !== undefined
-                ? `${swatch.toUpperCase()} · ${count} px`
-                : swatch.toUpperCase();
+                ? `${swatch.toUpperCase()} · ${count} px · Right-click: BG`
+                : `${swatch.toUpperCase()} · Right-click: BG`;
             return (
               <button
                 key={swatch}
                 type="button"
-                className={`swatch-btn ${isSelected ? 'is-active' : ''}`}
+                className={`swatch-btn ${isSelected ? 'is-active' : ''} ${isSecondary && !isSelected ? 'is-secondary-active' : ''}`.trim()}
                 style={{ backgroundColor: swatch }}
                 aria-label={`Select color ${swatch.toUpperCase()}`}
                 aria-pressed={isSelected}
                 title={tooltip}
-                onClick={() => onSelectColor(swatch)}
+                onClick={() => selectDiscreteColor(swatch)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  onSelectSecondaryColor(swatch);
+                }}
               />
             );
           })}
@@ -587,16 +686,21 @@ export function PalettePanel({
           <div className="swatch-grid" role="group" aria-label="Custom Color Swatches">
             {customSwatches.map((swatch) => {
               const isSelected = swatch.toLowerCase() === activeColor.toLowerCase();
+              const isSecondary = swatch.toLowerCase() === secondaryColor.toLowerCase();
               return (
                 <button
                   key={swatch}
                   type="button"
-                  className={`swatch-btn ${isSelected ? 'is-active' : ''}`}
+                  className={`swatch-btn ${isSelected ? 'is-active' : ''} ${isSecondary && !isSelected ? 'is-secondary-active' : ''}`.trim()}
                   style={{ backgroundColor: swatch }}
                   aria-label={`Select custom color ${swatch.toUpperCase()}`}
                   aria-pressed={isSelected}
-                  title={swatch.toUpperCase()}
-                  onClick={() => onSelectColor(swatch)}
+                  title={`${swatch.toUpperCase()} · Right-click: BG`}
+                  onClick={() => selectDiscreteColor(swatch)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    onSelectSecondaryColor(swatch);
+                  }}
                 />
               );
             })}

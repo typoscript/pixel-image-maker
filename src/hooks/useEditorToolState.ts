@@ -1,5 +1,10 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getNextMajorGridInterval } from '../engine/canvasRenderer';
+import {
+  MAX_RECENT_COLORS,
+  isValidHexColor,
+  pushRecentColor,
+} from '../engine/colorUtils';
 import { clampBrushSize } from '../engine/drawingTools';
 import { getNextSymmetryMode } from '../engine/symmetry';
 import type {
@@ -28,6 +33,8 @@ export interface UseEditorToolStateResult {
   outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
   activeColor: HexColor;
+  secondaryColor: HexColor;
+  recentColors: readonly HexColor[];
   showGrid: boolean;
   majorGridInterval: MajorGridInterval;
   referenceOverlay: CanvasReferenceOverlay | null;
@@ -38,6 +45,10 @@ export interface UseEditorToolStateResult {
   setShadeMode: (mode: ShadeMode) => void;
   setOutlineColor: (color: HexColor) => void;
   setActiveColor: (color: HexColor) => void;
+  setSecondaryColor: (color: HexColor) => void;
+  swapColors: () => void;
+  resetDefaultColors: () => void;
+  recordRecentColor: (color: HexColor) => void;
   setReferenceOverlay: (overlay: CanvasReferenceOverlay | null) => void;
   changeBrushSize: (size: number) => void;
   decreaseBrushSize: () => void;
@@ -52,9 +63,37 @@ export interface UseEditorToolStateResult {
   toggleReferenceVisibility: () => void;
 }
 
+const RECENT_COLORS_STORAGE_KEY = 'pixel-image-maker:recent-colors:v1';
+const DEFAULT_FOREGROUND_COLOR: HexColor = '#6366f1';
+const DEFAULT_BACKGROUND_COLOR: HexColor = '#ffffff';
+
+function loadSavedRecentColors(): HexColor[] {
+  if (typeof window === 'undefined') {
+    return [DEFAULT_FOREGROUND_COLOR];
+  }
+  try {
+    const raw = window.localStorage.getItem(RECENT_COLORS_STORAGE_KEY);
+    if (!raw) {
+      return [DEFAULT_FOREGROUND_COLOR];
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [DEFAULT_FOREGROUND_COLOR];
+    }
+    const valid = parsed
+      .filter((entry): entry is string => typeof entry === 'string' && isValidHexColor(entry))
+      .map((entry) => entry.toLowerCase() as HexColor)
+      .slice(0, MAX_RECENT_COLORS);
+    return valid.length > 0 ? valid : [DEFAULT_FOREGROUND_COLOR];
+  } catch {
+    return [DEFAULT_FOREGROUND_COLOR];
+  }
+}
+
 /**
- * Manages active drawing tool, brush & shading modifiers, shape/selection options,
- * mirror symmetry, outline settings, grid visibility, and tracing reference overlay state.
+ * Manages active drawing tool, foreground/background color slots, recent color history,
+ * brush & shading modifiers, shape/selection options, mirror symmetry, outline settings,
+ * grid visibility, and tracing reference overlay state.
  */
 export function useEditorToolState(): UseEditorToolStateResult {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
@@ -69,12 +108,30 @@ export function useEditorToolState(): UseEditorToolStateResult {
   const [outlineColor, setOutlineColor] = useState<HexColor>('#000000');
   const [outlineConnectivity, setOutlineConnectivity] =
     useState<OutlineConnectivity>('4-way');
-  const [activeColor, setActiveColor] = useState<HexColor>('#6366f1');
+  const [activeColor, setActiveColor] = useState<HexColor>(DEFAULT_FOREGROUND_COLOR);
+  const [secondaryColor, setSecondaryColor] = useState<HexColor>(
+    DEFAULT_BACKGROUND_COLOR,
+  );
+  const [recentColors, setRecentColors] = useState<HexColor[]>(loadSavedRecentColors);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [majorGridInterval, setMajorGridInterval] =
     useState<MajorGridInterval>(0);
   const [referenceOverlay, setReferenceOverlay] =
     useState<CanvasReferenceOverlay | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    try {
+      window.localStorage.setItem(
+        RECENT_COLORS_STORAGE_KEY,
+        JSON.stringify(recentColors),
+      );
+    } catch {
+      // Ignore storage quota or private-mode restrictions.
+    }
+  }, [recentColors]);
 
   const toolOptions = useMemo<CanvasToolOptions>(
     () => ({
@@ -108,6 +165,21 @@ export function useEditorToolState(): UseEditorToolStateResult {
       referenceOverlay,
     ],
   );
+
+  const recordRecentColor = useCallback((color: HexColor) => {
+    setRecentColors((prev) => pushRecentColor(prev, color, MAX_RECENT_COLORS));
+  }, []);
+
+  const swapColors = useCallback(() => {
+    setActiveColor(secondaryColor);
+    setSecondaryColor(activeColor);
+  }, [activeColor, secondaryColor]);
+
+  const resetDefaultColors = useCallback(() => {
+    setActiveColor('#000000');
+    setSecondaryColor('#ffffff');
+    setRecentColors((prev) => pushRecentColor(prev, '#000000', MAX_RECENT_COLORS));
+  }, []);
 
   const changeBrushSize = useCallback((nextSize: number) => {
     setBrushSize(clampBrushSize(nextSize));
@@ -175,6 +247,8 @@ export function useEditorToolState(): UseEditorToolStateResult {
     outlineColor,
     outlineConnectivity,
     activeColor,
+    secondaryColor,
+    recentColors,
     showGrid,
     majorGridInterval,
     referenceOverlay,
@@ -185,6 +259,10 @@ export function useEditorToolState(): UseEditorToolStateResult {
     setShadeMode,
     setOutlineColor,
     setActiveColor,
+    setSecondaryColor,
+    swapColors,
+    resetDefaultColors,
+    recordRecentColor,
     setReferenceOverlay,
     changeBrushSize,
     decreaseBrushSize,

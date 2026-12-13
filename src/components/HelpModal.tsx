@@ -24,7 +24,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Drawing, Shading, Dither & Mirror Symmetry',
     description:
-      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert). Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for 2x2 Dither checkerboard shading, or press X to cycle Mirror Symmetry.',
+      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert). Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for 2x2 Dither checkerboard shading, or press Y to cycle Mirror Symmetry.',
   },
   {
     title: 'Select, Transform & Auto Outline',
@@ -34,7 +34,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Color Palettes, HSL Sliders & Adjustments',
     description:
-      'Pick colors via Hex, native picker, live H/S/L sliders, classic pixel palettes (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy), or live Canvas Colors. Use Replace to swap colors, press Ctrl/Cmd+U (or HSL) to batch-adjust Hue/Saturation/Lightness, or click Trace to load a semi-transparent reference image guide.',
+      'Manage Foreground & Background color slots (press X to swap, right-click any swatch to set Background) alongside an automatic Recent Colors strip. Pick colors via Hex, native picker, live H/S/L sliders, classic pixel palettes (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy), or live Canvas Colors. Use Replace to swap colors, press Ctrl/Cmd+U (or HSL) to batch-adjust Hue/Saturation/Lightness, or click Trace to load a semi-transparent reference image guide.',
   },
   {
     title: 'Live Preview & 3x3 Seamless Tiles',
@@ -72,7 +72,8 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['R'], action: 'Rectangle tool (Shift: square)' },
       { keys: ['C'], action: 'Ellipse tool (Shift: circle)' },
       { keys: ['O'], action: 'Apply 1px Auto Outline (4-Way / 8-Way)' },
-      { keys: ['X'], action: 'Cycle Mirror Symmetry (Off / H / V / 4-Way)' },
+      { keys: ['X'], action: 'Swap Foreground & Background colors' },
+      { keys: ['Y'], action: 'Cycle Mirror Symmetry (Off / H / V / 4-Way)' },
       { keys: [',', '/', '.'], action: 'Decrease / Increase brush size (1-8px)' },
       { keys: ['P'], action: 'Toggle Pixel-Perfect 1px Pen mode' },
       { keys: ['D'], action: 'Toggle 2x2 Dither checkerboard mode' },

@@ -176,3 +176,33 @@ export function hslToHex(h: number, s: number, l: number): HexColor {
   const [r, g, b] = hslToRgb(h, s, l);
   return rgbToHex(r, g, b);
 }
+
+/** Maximum number of recently used colors retained in the palette's Recent Colors strip. */
+export const MAX_RECENT_COLORS = 8;
+
+/**
+ * Inserts a hex color at the front of an MRU (most-recently-used) color list,
+ * removing any case-insensitive duplicates and capping the list at `maxCount`.
+ * Returns the original array reference when the color is already at index 0.
+ */
+export function pushRecentColor(
+  recentColors: readonly HexColor[],
+  color: HexColor,
+  maxCount: number = MAX_RECENT_COLORS,
+): HexColor[] {
+  const normalized = color.toLowerCase() as HexColor;
+  if (maxCount <= 0) {
+    return [];
+  }
+  if (
+    recentColors.length > 0 &&
+    recentColors[0]?.toLowerCase() === normalized &&
+    recentColors.length <= maxCount
+  ) {
+    return recentColors as HexColor[];
+  }
+  const deduplicated = recentColors.filter(
+    (entry) => entry.toLowerCase() !== normalized,
+  );
+  return [normalized, ...deduplicated].slice(0, maxCount);
+}

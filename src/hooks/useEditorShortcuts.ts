@@ -23,6 +23,7 @@ export interface UseEditorShortcutsOptions {
   onDeleteSelection: () => void;
   onApplyAutoOutline: () => void;
   onTransform: (action: TransformAction) => void;
+  onSwapColors: () => void;
   onCycleSymmetryMode: () => void;
   onDecreaseBrushSize: () => void;
   onIncreaseBrushSize: () => void;
@@ -111,6 +112,7 @@ export function useEditorShortcuts({
   onDeleteSelection,
   onApplyAutoOutline,
   onTransform,
+  onSwapColors,
   onCycleSymmetryMode,
   onDecreaseBrushSize,
   onIncreaseBrushSize,
@@ -362,6 +364,12 @@ export function useEditorShortcuts({
 
       if (key === 'x' || event.code === 'KeyX') {
         event.preventDefault();
+        onSwapColors();
+        return;
+      }
+
+      if (key === 'y' || event.code === 'KeyY') {
+        event.preventDefault();
         onCycleSymmetryMode();
         return;
       }
@@ -421,6 +429,7 @@ export function useEditorShortcuts({
     onDeleteSelection,
     onApplyAutoOutline,
     onTransform,
+    onSwapColors,
     onCycleSymmetryMode,
     onDecreaseBrushSize,
     onIncreaseBrushSize,
