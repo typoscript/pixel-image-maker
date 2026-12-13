@@ -3,6 +3,7 @@ import type {
   DrawingTool,
   GridDimensions,
   GridPoint,
+  MajorGridInterval,
   PixelColor,
   PixelSelection,
   SelectionShape,
@@ -24,6 +25,7 @@ export interface StatusBarProps {
   selectionShape: SelectionShape;
   shapeFillMode: ShapeFillMode;
   symmetryMode: SymmetryMode;
+  majorGridInterval: MajorGridInterval;
   hoverPoint: GridPoint | null;
   hoveredColor: PixelColor;
   selection: PixelSelection | null;
@@ -54,6 +56,7 @@ export function StatusBar({
   selectionShape,
   shapeFillMode,
   symmetryMode,
+  majorGridInterval,
   hoverPoint,
   hoveredColor,
   selection,
@@ -129,6 +132,12 @@ export function StatusBar({
             <span className="status-mono status-accent">
               {SYMMETRY_STATUS_LABELS[symmetryMode]}
             </span>
+          </span>
+        )}
+        {majorGridInterval > 0 && (
+          <span className="status-item">
+            Subgrid:{' '}
+            <span className="status-mono status-accent">{majorGridInterval}px</span>
           </span>
         )}
         <span className="status-item">

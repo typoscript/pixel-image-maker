@@ -12,6 +12,7 @@ import type {
   GridDimensions,
   GridPoint,
   LayerStack,
+  MajorGridInterval,
   PixelBuffer,
 } from '../types';
 import { computeDrawPlacement } from './imageImporter';
@@ -22,6 +23,38 @@ export const DEFAULT_CHECKERBOARD_COLORS = ['#ffffff', '#e5e7eb'] as const;
 
 /** Default grid overlay stroke color. */
 export const DEFAULT_GRID_LINE_COLOR = 'rgba(0, 0, 0, 0.14)';
+
+/** Default major tile subdivision guide line color. */
+export const DEFAULT_MAJOR_GRID_LINE_COLOR = 'rgba(79, 70, 229, 0.58)';
+
+const MAJOR_GRID_CYCLE: readonly MajorGridInterval[] = [0, 4, 8, 16];
+
+/**
+ * Cycles the major grid interval (`0 -> 4 -> 8 -> 16 -> 0`).
+ */
+export function getNextMajorGridInterval(
+  current: MajorGridInterval,
+): MajorGridInterval {
+  const index = MAJOR_GRID_CYCLE.indexOf(current);
+  return MAJOR_GRID_CYCLE[(index + 1) % MAJOR_GRID_CYCLE.length] ?? 0;
+}
+
+/**
+ * Computes interior grid-line indices for a major subdivision interval (`4`, `8`, or `16`).
+ */
+export function getMajorGridLinePositions(
+  gridLength: number,
+  interval: MajorGridInterval,
+): number[] {
+  if (interval <= 0 || gridLength <= interval) {
+    return [];
+  }
+  const positions: number[] = [];
+  for (let pos = interval; pos < gridLength; pos += interval) {
+    positions.push(pos);
+  }
+  return positions;
+}
 
 /** Minimum effective cell size (in canvas pixels) at which grid lines are drawn. */
 const MIN_GRID_LINE_CELL_SIZE = 3;
@@ -306,30 +339,65 @@ function drawGridOverlay(
   cellSize: number,
   options: CanvasRenderOptions,
 ): void {
-  if (!options.showGrid || cellSize < MIN_GRID_LINE_CELL_SIZE) {
-    return;
-  }
-
   const canvasWidth = gridWidth * cellSize;
   const canvasHeight = gridHeight * cellSize;
 
-  ctx.strokeStyle = options.gridLineColor ?? DEFAULT_GRID_LINE_COLOR;
+  if (options.showGrid && cellSize >= MIN_GRID_LINE_CELL_SIZE) {
+    ctx.strokeStyle = options.gridLineColor ?? DEFAULT_GRID_LINE_COLOR;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+
+    for (let x = 1; x < gridWidth; x += 1) {
+      const lineX = x * cellSize + 0.5;
+      ctx.moveTo(lineX, 0);
+      ctx.lineTo(lineX, canvasHeight);
+    }
+
+    for (let y = 1; y < gridHeight; y += 1) {
+      const lineY = y * cellSize + 0.5;
+      ctx.moveTo(0, lineY);
+      ctx.lineTo(canvasWidth, lineY);
+    }
+
+    ctx.stroke();
+  }
+
+  const majorInterval = options.majorGridInterval ?? 0;
+  if (majorInterval <= 0) {
+    return;
+  }
+
+  const xLines = getMajorGridLinePositions(gridWidth, majorInterval);
+  const yLines = getMajorGridLinePositions(gridHeight, majorInterval);
+  if (xLines.length === 0 && yLines.length === 0) {
+    return;
+  }
+
+  const traceMajorLines = (): void => {
+    ctx.beginPath();
+    for (const x of xLines) {
+      const lineX = x * cellSize + 0.5;
+      ctx.moveTo(lineX, 0);
+      ctx.lineTo(lineX, canvasHeight);
+    }
+    for (const y of yLines) {
+      const lineY = y * cellSize + 0.5;
+      ctx.moveTo(0, lineY);
+      ctx.lineTo(canvasWidth, lineY);
+    }
+    ctx.stroke();
+  };
+
+  // Dual-pass subtle contrast stroke so major tile guides stay readable on both dark & light pixels.
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+  traceMajorLines();
+
   ctx.lineWidth = 1;
-  ctx.beginPath();
-
-  for (let x = 1; x < gridWidth; x += 1) {
-    const lineX = x * cellSize + 0.5;
-    ctx.moveTo(lineX, 0);
-    ctx.lineTo(lineX, canvasHeight);
-  }
-
-  for (let y = 1; y < gridHeight; y += 1) {
-    const lineY = y * cellSize + 0.5;
-    ctx.moveTo(0, lineY);
-    ctx.lineTo(canvasWidth, lineY);
-  }
-
-  ctx.stroke();
+  ctx.strokeStyle = DEFAULT_MAJOR_GRID_LINE_COLOR;
+  traceMajorLines();
+  ctx.restore();
 }
 
 function prepareCanvasSurface(

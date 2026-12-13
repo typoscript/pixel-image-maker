@@ -104,6 +104,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl/Cmd', '+', '0'], action: 'Reset canvas zoom to 100%' },
       { keys: ['Ctrl/Cmd', '+', 'Wheel'], action: 'Zoom canvas (or trackpad pinch)' },
       { keys: ['Space', '+', 'Drag'], action: 'Pan zoomed canvas (or Middle-Click Drag)' },
+      { keys: ["'"], action: 'Cycle Major Tile Grid guide (Off / 4 / 8 / 16px)' },
     ],
   },
   {

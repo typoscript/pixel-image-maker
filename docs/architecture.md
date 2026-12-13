@@ -149,7 +149,7 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/history.ts`**
   - Manages immutable undo/redo snapshots for both `PixelBuffer` and multi-layer `LayerStack` states (`HistoryStack<T>`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
 - **`src/engine/canvasRenderer.ts`**
-  - Renders the transparency checkerboard, pixel buffer cells, optional non-destructive drag preview overlay (`previewOverlay`), optional tracing reference image overlay (`referenceOverlay`), `3x3` seamless tiled previews (`renderTiledPixelBufferToCanvas`), and optional grid overlay onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
+  - Renders the transparency checkerboard, pixel buffer cells, optional non-destructive drag preview overlay (`previewOverlay`), optional tracing reference image overlay (`referenceOverlay`), `3x3` seamless tiled previews (`renderTiledPixelBufferToCanvas`), 1px grid lines, and major tile subdivision guide lines (`4px` / `8px` / `16px`, `getMajorGridLinePositions`, `getNextMajorGridInterval`) onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
   - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint` with optional edge clamping, and `clientPointToUnclampedGridPoint` for floating selection moves).
 - **`src/engine/svgExporter.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels, and serializes clean SVG markup, Blobs, and Data URLs.

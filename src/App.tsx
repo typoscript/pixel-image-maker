@@ -265,6 +265,7 @@ export function App() {
     onPrevDocument: splitView.prevDocumentOrPane,
     onNextDocument: splitView.nextDocumentOrPane,
     onNewDocument: handleCreateDocument,
+    onCycleMajorGrid: tools.cycleMajorGridInterval,
     onToggleSidebar: preferences.toggleSidebar,
     onOpenHelp: () => setIsHelpOpen(true),
   });
@@ -300,6 +301,7 @@ export function App() {
           canCopyCut={activeLayer.visible}
           canPaste={activeLayer.visible && pixelClipboard.hasClipboard}
           showGrid={tools.showGrid}
+          majorGridInterval={tools.majorGridInterval}
           hasReferenceOverlay={tools.referenceOverlay !== null}
           isReferenceOverlayVisible={Boolean(tools.referenceOverlay?.visible)}
           canUndo={canUndo(activeDocument.history)}
@@ -310,6 +312,7 @@ export function App() {
           onToggleTheme={preferences.toggleTheme}
           onToggleSidebar={preferences.toggleSidebar}
           onToggleGrid={tools.toggleGrid}
+          onCycleMajorGrid={tools.cycleMajorGridInterval}
           onOpenReferenceOverlay={() => setIsReferenceOpen(true)}
           onToggleReferenceOverlayVisibility={tools.toggleReferenceVisibility}
           onUndo={handleUndo}
@@ -412,6 +415,7 @@ export function App() {
             selectionShape={tools.selectionShape}
             shapeFillMode={tools.shapeFillMode}
             symmetryMode={tools.symmetryMode}
+            majorGridInterval={tools.majorGridInterval}
             hoverPoint={hoverPoint}
             hoveredColor={hoveredColor}
             selection={selection}

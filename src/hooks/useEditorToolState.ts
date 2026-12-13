@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { getNextMajorGridInterval } from '../engine/canvasRenderer';
 import { clampBrushSize } from '../engine/drawingTools';
 import { getNextSymmetryMode } from '../engine/symmetry';
 import type {
@@ -6,6 +7,7 @@ import type {
   CanvasToolOptions,
   DrawingTool,
   HexColor,
+  MajorGridInterval,
   OutlineConnectivity,
   SelectionShape,
   ShadeMode,
@@ -27,6 +29,7 @@ export interface UseEditorToolStateResult {
   outlineConnectivity: OutlineConnectivity;
   activeColor: HexColor;
   showGrid: boolean;
+  majorGridInterval: MajorGridInterval;
   referenceOverlay: CanvasReferenceOverlay | null;
   toolOptions: CanvasToolOptions;
   setActiveTool: (tool: DrawingTool) => void;
@@ -45,6 +48,7 @@ export interface UseEditorToolStateResult {
   cycleSymmetryMode: () => void;
   toggleOutlineConnectivity: () => void;
   toggleGrid: () => void;
+  cycleMajorGridInterval: () => void;
   toggleReferenceVisibility: () => void;
 }
 
@@ -67,6 +71,8 @@ export function useEditorToolState(): UseEditorToolStateResult {
     useState<OutlineConnectivity>('4-way');
   const [activeColor, setActiveColor] = useState<HexColor>('#6366f1');
   const [showGrid, setShowGrid] = useState<boolean>(true);
+  const [majorGridInterval, setMajorGridInterval] =
+    useState<MajorGridInterval>(0);
   const [referenceOverlay, setReferenceOverlay] =
     useState<CanvasReferenceOverlay | null>(null);
 
@@ -83,6 +89,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
       symmetryMode,
       activeColor,
       showGrid,
+      majorGridInterval,
       referenceOverlay,
     }),
     [
@@ -97,6 +104,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
       symmetryMode,
       activeColor,
       showGrid,
+      majorGridInterval,
       referenceOverlay,
     ],
   );
@@ -144,6 +152,10 @@ export function useEditorToolState(): UseEditorToolStateResult {
     setShowGrid((prev) => !prev);
   }, []);
 
+  const cycleMajorGridInterval = useCallback(() => {
+    setMajorGridInterval((prev) => getNextMajorGridInterval(prev));
+  }, []);
+
   const toggleReferenceVisibility = useCallback(() => {
     setReferenceOverlay((prev) =>
       prev ? { ...prev, visible: !prev.visible } : null,
@@ -164,6 +176,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     outlineConnectivity,
     activeColor,
     showGrid,
+    majorGridInterval,
     referenceOverlay,
     toolOptions,
     setActiveTool,
@@ -182,6 +195,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     cycleSymmetryMode,
     toggleOutlineConnectivity,
     toggleGrid,
+    cycleMajorGridInterval,
     toggleReferenceVisibility,
   };
 }

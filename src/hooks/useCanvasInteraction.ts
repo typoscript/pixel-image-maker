@@ -93,6 +93,7 @@ export function useCanvasInteraction({
     symmetryMode,
     activeColor,
     showGrid,
+    majorGridInterval,
     referenceOverlay,
   } = toolOptions;
 
@@ -125,6 +126,7 @@ export function useCanvasInteraction({
           pixelScale,
           zoom,
           showGrid,
+          majorGridInterval,
           symmetryMode,
           referenceOverlay,
           previewOverlay,
@@ -133,7 +135,16 @@ export function useCanvasInteraction({
         activeLayerDraft,
       );
     },
-    [canvasRef, layerStack, pixelScale, zoom, showGrid, symmetryMode, referenceOverlay],
+    [
+      canvasRef,
+      layerStack,
+      pixelScale,
+      zoom,
+      showGrid,
+      majorGridInterval,
+      symmetryMode,
+      referenceOverlay,
+    ],
   );
 
   const renderShapeSession = useCallback(

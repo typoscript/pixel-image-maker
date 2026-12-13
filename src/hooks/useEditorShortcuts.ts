@@ -31,6 +31,7 @@ export interface UseEditorShortcutsOptions {
   onPrevDocument: () => void;
   onNextDocument: () => void;
   onNewDocument: () => void;
+  onCycleMajorGrid: () => void;
   onToggleSidebar: () => void;
   onOpenHelp: () => void;
 }
@@ -114,6 +115,7 @@ export function useEditorShortcuts({
   onPrevDocument,
   onNextDocument,
   onNewDocument,
+  onCycleMajorGrid,
   onToggleSidebar,
   onOpenHelp,
 }: UseEditorShortcutsOptions): void {
@@ -304,6 +306,12 @@ export function useEditorShortcuts({
         return;
       }
 
+      if (event.key === "'" || event.code === 'Quote') {
+        event.preventDefault();
+        onCycleMajorGrid();
+        return;
+      }
+
       if (key === 'o') {
         event.preventDefault();
         onApplyAutoOutline();
@@ -379,6 +387,7 @@ export function useEditorShortcuts({
     onPrevDocument,
     onNextDocument,
     onNewDocument,
+    onCycleMajorGrid,
     onToggleSidebar,
     onOpenHelp,
   ]);

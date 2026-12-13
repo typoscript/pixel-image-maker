@@ -1,4 +1,4 @@
-import type { EditorTheme } from '../types';
+import type { EditorTheme, MajorGridInterval } from '../types';
 
 export interface ToolbarProps {
   theme: EditorTheme;
@@ -6,6 +6,7 @@ export interface ToolbarProps {
   canCopyCut: boolean;
   canPaste: boolean;
   showGrid: boolean;
+  majorGridInterval: MajorGridInterval;
   hasReferenceOverlay: boolean;
   isReferenceOverlayVisible: boolean;
   canUndo: boolean;
@@ -16,6 +17,7 @@ export interface ToolbarProps {
   onToggleTheme: () => void;
   onToggleSidebar: () => void;
   onToggleGrid: () => void;
+  onCycleMajorGrid: () => void;
   onOpenReferenceOverlay: () => void;
   onToggleReferenceOverlayVisibility: () => void;
   onUndo: () => void;
@@ -45,6 +47,7 @@ export function Toolbar({
   canCopyCut,
   canPaste,
   showGrid,
+  majorGridInterval,
   hasReferenceOverlay,
   isReferenceOverlayVisible,
   canUndo,
@@ -55,6 +58,7 @@ export function Toolbar({
   onToggleTheme,
   onToggleSidebar,
   onToggleGrid,
+  onCycleMajorGrid,
   onOpenReferenceOverlay,
   onToggleReferenceOverlayVisibility,
   onUndo,
@@ -171,6 +175,17 @@ export function Toolbar({
             <path d="M15 3v18" />
           </svg>
           <span>Grid</span>
+        </button>
+
+        <button
+          type="button"
+          className={`toolbar-btn toolbar-toggle-pill ${majorGridInterval > 0 ? 'is-active' : ''}`}
+          aria-pressed={majorGridInterval > 0}
+          aria-label={`Major grid guide interval, currently ${majorGridInterval === 0 ? 'Off' : `${majorGridInterval}px`}`}
+          title={`Major Tile Grid Guide: ${majorGridInterval === 0 ? 'Off' : `${majorGridInterval}px`} - Click or press ' to cycle (Off -> 4px -> 8px -> 16px)`}
+          onClick={onCycleMajorGrid}
+        >
+          {majorGridInterval === 0 ? 'Sub: Off' : `${majorGridInterval}px`}
         </button>
 
         <button

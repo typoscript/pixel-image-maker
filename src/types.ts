@@ -127,6 +127,11 @@ export interface CanvasReferenceOverlay {
 }
 
 /**
+ * Major tile subdivision grid interval in pixels (`0` disables major grid lines).
+ */
+export type MajorGridInterval = 0 | 4 | 8 | 16;
+
+/**
  * Shared editor tool and rendering options passed into canvas viewports.
  */
 export interface CanvasToolOptions {
@@ -141,6 +146,7 @@ export interface CanvasToolOptions {
   symmetryMode: SymmetryMode;
   activeColor: HexColor;
   showGrid: boolean;
+  majorGridInterval: MajorGridInterval;
   referenceOverlay?: CanvasReferenceOverlay | null;
 }
 
@@ -310,6 +316,8 @@ export interface CanvasRenderOptions {
   zoom?: number;
   /** Whether to draw grid lines over the canvas. */
   showGrid: boolean;
+  /** Optional major tile subdivision grid interval (`0` = off, `4`, `8`, or `16` px). */
+  majorGridInterval?: MajorGridInterval;
   /** Alternating checkerboard colors used to indicate transparency. */
   checkerboardColors?: readonly [HexColor, HexColor];
   /** Stroke color for optional grid overlay lines. */
