@@ -42,7 +42,8 @@ pixel-image-maker/
 │   ├── constants/
 │   │   ├── editor.ts              # Default palettes, favorite defaults, zoom steps, and tool labels
 │   │   ├── palettes.ts            # Curated classic pixel-art palette presets (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy)
-│   │   └── toolCursors.ts         # Custom 24x24 inline SVG cursors per drawing/shape tool & fill mode
+│   │   ├── toolCursors.ts         # Custom 24x24 inline SVG cursors per drawing/shape tool & fill mode
+│   │   └── toolDefinitions.tsx    # Toolbar drawing tool metadata, shortcut badges & inline SVG icons
 │   ├── engine/
 │   │   ├── __tests__/             # Vitest unit tests for pure graphics engine modules
 │   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> single-buffer & multi-layer renderer
@@ -66,14 +67,17 @@ pixel-image-maker/
 │   │   ├── symmetry.ts            # Mirror symmetry coordinate expansion (H / V / 4-Way)
 │   │   └── transform.ts           # Horizontal/vertical flip and 90-degree CW/CCW rotation
 │   ├── hooks/
-│   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shape/marquee/move)
+│   │   ├── canvasInteractionSessions.ts # Pure pointer session types & stroke/shade/shape transition helpers
+│   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shade/shape/marquee/move)
 │   │   ├── useCanvasPan.ts        # Space+Drag & middle-mouse scroll panning hook for viewports
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   │   ├── useCustomSwatches.ts   # Persistent user-saved custom color swatches (`localStorage`)
 │   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts with input-focus protection
+│   │   ├── useEditorToolState.ts  # Active tool, brush/dither/shade/symmetry/outline/overlay state
 │   │   ├── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
 │   │   ├── usePixelClipboard.ts   # Workspace Copy/Cut/Paste & OS clipboard image interop hook
 │   │   ├── useProjectPersistence.ts # IndexedDB auto-save hydration, `.pim.json` I/O & status notices
+│   │   ├── useSelectionAndEditActions.ts # Selection commit/nudge/delete & Auto Outline/Transform/Replace actions
 │   │   ├── useSplitView.ts        # Multi-pane split view state & workspace tab synchronization
 │   │   └── useWorkspaceDocuments.ts # Atomic multi-canvas documents, layers, history & opacity commits
 │   ├── styles/
@@ -83,9 +87,10 @@ pixel-image-maker/
 │   │   ├── panels.css             # Size Selector, Palette/Favorites, and Layers inspector panels
 │   │   └── tokens.css             # Dark theme CSS variables, base resets, and shared form primitives
 │   ├── utils/
-│   │   ├── __tests__/             # Vitest unit tests for split layout tree & project storage
+│   │   ├── __tests__/             # Vitest unit tests for split layout tree, project storage & workspace state
 │   │   ├── projectStorage.ts      # `.pim.json` project serialization, validation & IndexedDB auto-save
-│   │   └── splitLayout.ts         # Pure recursive split-tree helpers (up to 8 panes: 1:1..2x2..4x2)
+│   │   ├── splitLayout.ts         # Pure recursive split-tree helpers (up to 8 panes: 1:1..2x2..4x2)
+│   │   └── workspaceState.ts      # Pure multi-canvas workspace tab, zoom & import state reducers
 │   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
 │   ├── index.css                  # Root stylesheet importing modular `src/styles/*` + responsive rules
 │   ├── main.tsx                   # React application entry point
@@ -162,16 +167,19 @@ React components own presentation, user input events, and view state, delegating
 - **`src/constants/editor.ts`**: Stores default palettes, favorite defaults, zoom steps, tool labels, and base pixel-scale calculation.
 - **`src/constants/toolCursors.ts`**: Generates high-contrast 24x24 inline SVG cursors with accurate hotspots for each drawing and shape tool (including outline vs. filled badges for Rectangle and Ellipse).
 - **`src/index.css` & `src/styles/*`**: Organizes dark theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), inspector panels (`panels.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
-- **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shape` / `marquee` / `move-selection`), Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
+- **`src/hooks/canvasInteractionSessions.ts`**: Pure TypeScript pointer-session union types and stroke/shade/shape transition helpers shared by `useCanvasInteraction.ts`.
+- **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shade` / `shape` / `marquee` / `move-selection`), Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
 - **`src/hooks/useCanvasPan.ts`**: Enables smooth scroll-based canvas panning via `Space + Left-Drag` or Middle-Mouse-Button Drag across single and split-view viewports.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
 - **`src/hooks/useCustomSwatches.ts`**: Persists user-saved custom palette swatches to `localStorage` with hex validation and deduplication.
-- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+A/C/X/S`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/M/L/R/C`, `Shift+H/V/L/R` transform, `O` auto outline, `X` symmetry, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
+- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+A/C/X/S/U`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/S/G/I/M/L/R/C`, `,/.` brush size, `P` pixel-perfect, `D` dither, `Shift+H/V/L/R` transform, `O` auto outline, `X` symmetry, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
+- **`src/hooks/useEditorToolState.ts`**: Centralizes active drawing tool, brush size, Pixel-Perfect, 2x2 Dither, Shading options, shape/selection modes, Mirror Symmetry, Auto Outline color/mode, grid visibility, and tracing reference overlay state.
 - **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.
 - **`src/hooks/usePixelClipboard.ts`**: Manages workspace-wide lossless Copy, Cut, and Paste across layers and canvas tabs, syncs copied pixel regions to the system clipboard as `1x` PNGs, and handles native `paste` events (`Ctrl/Cmd+V`) for both in-app pixel data and external clipboard images.
 - **`src/hooks/useProjectPersistence.ts`**: Encapsulates IndexedDB/localStorage auto-save hydration, debounced persistence, portable `.pim.json` file open/save (flushing active floating selections synchronously before serialization), and transient status-bar notices.
+- **`src/hooks/useSelectionAndEditActions.ts`**: Encapsulates selection commit/nudge/delete/select-all lifecycle, synchronous pre-save flush, and scoped pixel edit actions (Auto Outline, Flip/Rotate Transform, Color Replace).
 - **`src/hooks/useSplitView.ts`**: Encapsulates multi-pane Split View state (up to 8 unique panes), duplicate-tab prevention, pane drag rearrangement, and active-pane synchronization across tab selection, creation, import, and closing.
-- **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing (free of nested `setState`), per-document layer stacks, undo/redo history, zoom levels, and single-snapshot opacity slider commits via shared document-update helpers.
+- **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing, per-document layer stacks, undo/redo history, zoom levels, and single-snapshot opacity slider commits by delegating pure state transitions to `src/utils/workspaceState.ts`.
 - **`src/components/InlineEditableText.tsx`**: Reusable double-click inline renaming component shared by `DocumentTabBar.tsx` and `LayersPanel.tsx`.
 - **`src/components/Modal.tsx`**: Reusable accessible modal dialog shell handling `Escape`-key dismissal, backdrop clicks, header, and footer slots.
 - **`src/components/Toolbar.tsx`**: Primary workspace header bar containing history (`Undo`/`Redo`), clipboard (`Cut`/`Copy`/`Paste`), viewport controls (`Grid`/zoom), project file `Open`/`Save`, `Clear`, `Import`, `Export`, and Help (`?`).
