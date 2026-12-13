@@ -32,9 +32,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape) or Ctrl/Cmd+A. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs (plus external clipboard images). Flip or rotate selections or active layers with Shift+H / Shift+V / Shift+L / Shift+R, drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate), or press Auto Outline (O) for a 1px border.',
   },
   {
-    title: 'Color Palettes, Favorites (1-9) & Color Replace',
+    title: 'Color Palettes, HSL Sliders & Adjustments',
     description:
-      'Press 1-9 to select a favorite slot (Shift+1-9 or right-click to save). Switch between classic pixel palettes (Default 32, PICO-8, Sweetie 16, Endesga 32, NES, Game Boy) or live Canvas Colors, and click Replace to swap any color across the active selection or layer.',
+      'Pick colors via Hex, native picker, live H/S/L sliders, classic pixel palettes (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy), or live Canvas Colors. Use Replace to swap colors, press Ctrl/Cmd+U (or HSL) to batch-adjust Hue/Saturation/Lightness, or click Trace to load a semi-transparent reference image guide.',
   },
   {
     title: 'Layers Panel & Alpha Lock',
@@ -87,6 +87,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl/Cmd', '+', 'V'], action: 'Paste pixels (or external image)' },
       { keys: ['Shift', '+', 'H / V'], action: 'Flip selection or layer H / V' },
       { keys: ['Shift', '+', 'L / R'], action: 'Rotate selection or layer 90° CCW / CW' },
+      { keys: ['Ctrl/Cmd', '+', 'U'], action: 'Adjust Hue / Saturation / Lightness (HSL)' },
       { keys: ['Arrows'], action: 'Nudge selection 1px (Shift: 5px)' },
       { keys: ['Enter', '/', 'Del'], action: 'Apply / Delete active selection' },
       { keys: ['Ctrl/Cmd', '+', 'S'], action: 'Save workspace project (.pim.json)' },

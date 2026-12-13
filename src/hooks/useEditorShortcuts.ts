@@ -24,6 +24,7 @@ export interface UseEditorShortcutsOptions {
   onIncreaseBrushSize: () => void;
   onTogglePixelPerfect: () => void;
   onSaveProject: () => void;
+  onOpenAdjustColor: () => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number) => void;
   onPrevDocument: () => void;
@@ -103,6 +104,7 @@ export function useEditorShortcuts({
   onIncreaseBrushSize,
   onTogglePixelPerfect,
   onSaveProject,
+  onOpenAdjustColor,
   onSelectFavorite,
   onSaveFavorite,
   onPrevDocument,
@@ -123,6 +125,11 @@ export function useEditorShortcuts({
         if (key === 's') {
           event.preventDefault();
           onSaveProject();
+          return;
+        }
+        if ((key === 'u' || event.code === 'KeyU') && !event.shiftKey) {
+          event.preventDefault();
+          onOpenAdjustColor();
           return;
         }
         if (key === 'a') {
@@ -343,6 +350,7 @@ export function useEditorShortcuts({
     onIncreaseBrushSize,
     onTogglePixelPerfect,
     onSaveProject,
+    onOpenAdjustColor,
     onSelectFavorite,
     onSaveFavorite,
     onPrevDocument,

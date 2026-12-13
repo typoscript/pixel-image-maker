@@ -129,6 +129,7 @@ export function useCanvasInteraction({
     symmetryMode,
     activeColor,
     showGrid,
+    referenceOverlay,
   } = toolOptions;
 
   const sessionRef = useRef<InteractionSession>(IDLE_SESSION);
@@ -161,13 +162,14 @@ export function useCanvasInteraction({
           zoom,
           showGrid,
           symmetryMode,
+          referenceOverlay,
           previewOverlay,
           selectionOverlay,
         },
         activeLayerDraft,
       );
     },
-    [canvasRef, layerStack, pixelScale, zoom, showGrid, symmetryMode],
+    [canvasRef, layerStack, pixelScale, zoom, showGrid, symmetryMode, referenceOverlay],
   );
 
   const renderShapeSession = useCallback(

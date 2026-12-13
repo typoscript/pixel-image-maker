@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { AdjustColorModal } from './components/AdjustColorModal';
 import { CanvasSplitStage } from './components/CanvasSplitStage';
 import { DocumentTabBar } from './components/DocumentTabBar';
 import { ExportModal } from './components/ExportModal';
@@ -7,6 +8,7 @@ import { ImportModal } from './components/ImportModal';
 import { LayersPanel } from './components/LayersPanel';
 import { LivePreviewPanel } from './components/LivePreviewPanel';
 import { PalettePanel } from './components/PalettePanel';
+import { ReferenceOverlayModal } from './components/ReferenceOverlayModal';
 import { SizeSelector } from './components/SizeSelector';
 import { StatusBar } from './components/StatusBar';
 import { ToolOptionsBar } from './components/ToolOptionsBar';
@@ -40,6 +42,7 @@ import { useSplitView } from './hooks/useSplitView';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
 import type {
   CanvasDocument,
+  CanvasReferenceOverlay,
   CanvasToolOptions,
   DrawingTool,
   GridDimensions,
@@ -73,6 +76,10 @@ export function App() {
   const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
+  const [isAdjustColorOpen, setIsAdjustColorOpen] = useState<boolean>(false);
+  const [isReferenceOpen, setIsReferenceOpen] = useState<boolean>(false);
+  const [referenceOverlay, setReferenceOverlay] =
+    useState<CanvasReferenceOverlay | null>(null);
 
   const clearTransientOverlay = useCallback(() => {
     setHoverPoint(null);
@@ -104,6 +111,7 @@ export function App() {
       symmetryMode,
       activeColor,
       showGrid,
+      referenceOverlay,
     }),
     [
       activeTool,
@@ -114,6 +122,7 @@ export function App() {
       symmetryMode,
       activeColor,
       showGrid,
+      referenceOverlay,
     ],
   );
 
@@ -467,6 +476,34 @@ export function App() {
     setIsExportOpen(true);
   }, [flushSelectionIfPresent]);
 
+  const handleOpenAdjustColor = useCallback(() => {
+    if (!activeLayer.visible) {
+      persistence.showNotice('error', 'Unhide the active layer before adjusting colors.');
+      return;
+    }
+    if (selection?.floatingPixels !== null && selection) {
+      commitActiveSelection(selection);
+    }
+    setIsAdjustColorOpen(true);
+  }, [activeLayer.visible, selection, commitActiveSelection, persistence]);
+
+  const handleApplyHslAdjustment = useCallback(
+    (adjustedBuffer: PixelBuffer, adjustedCount: number) => {
+      workspace.commitActiveLayerBuffer(adjustedBuffer);
+      persistence.showNotice(
+        'info',
+        `Adjusted HSL for ${adjustedCount} px (${selection ? 'selection' : 'layer'})`,
+      );
+    },
+    [workspace, persistence, selection],
+  );
+
+  const handleToggleReferenceVisibility = useCallback(() => {
+    setReferenceOverlay((prev) =>
+      prev ? { ...prev, visible: !prev.visible } : null,
+    );
+  }, []);
+
   const handleSelectLayer = useCallback(
     (layerId: string) => {
       flushSelectionIfPresent();
@@ -475,8 +512,15 @@ export function App() {
     [flushSelectionIfPresent, workspace],
   );
 
+  const isAnyModalOpen =
+    isImportOpen ||
+    isExportOpen ||
+    isHelpOpen ||
+    isAdjustColorOpen ||
+    isReferenceOpen;
+
   const pixelClipboard = usePixelClipboard({
-    disabled: isImportOpen || isExportOpen || isHelpOpen,
+    disabled: isAnyModalOpen,
     activeLayerBuffer: activeLayer.buffer,
     isActiveLayerVisible: activeLayer.visible,
     selection,
@@ -487,7 +531,7 @@ export function App() {
   });
 
   useEditorShortcuts({
-    disabled: isImportOpen || isExportOpen || isHelpOpen,
+    disabled: isAnyModalOpen,
     hasSelection: selection !== null,
     onUndo: handleUndo,
     onRedo: handleRedo,
@@ -509,6 +553,7 @@ export function App() {
     onIncreaseBrushSize: handleIncreaseBrushSize,
     onTogglePixelPerfect: handleTogglePixelPerfect,
     onSaveProject: persistence.saveProjectFile,
+    onOpenAdjustColor: handleOpenAdjustColor,
     onSelectFavorite: handleSelectFavorite,
     onSaveFavorite: handleSaveFavorite,
     onPrevDocument: splitView.prevDocumentOrPane,
@@ -546,12 +591,16 @@ export function App() {
           canCopyCut={activeLayer.visible}
           canPaste={activeLayer.visible && pixelClipboard.hasClipboard}
           showGrid={showGrid}
+          hasReferenceOverlay={referenceOverlay !== null}
+          isReferenceOverlayVisible={Boolean(referenceOverlay?.visible)}
           canUndo={canUndo(activeDocument.history)}
           canRedo={canRedo(activeDocument.history)}
           zoom={zoom}
           canZoomIn={activeDocument.zoomIndex < ZOOM_STEPS.length - 1}
           canZoomOut={activeDocument.zoomIndex > 0}
           onToggleGrid={() => setShowGrid((prev) => !prev)}
+          onOpenReferenceOverlay={() => setIsReferenceOpen(true)}
+          onToggleReferenceOverlayVisibility={handleToggleReferenceVisibility}
           onUndo={handleUndo}
           onRedo={handleRedo}
           onCut={pixelClipboard.cutSelection}
@@ -580,6 +629,7 @@ export function App() {
         outlineConnectivity={outlineConnectivity}
         canApplyAutoOutline={activeLayer.visible}
         canTransform={activeLayer.visible}
+        canAdjustColor={activeLayer.visible}
         hasSelection={selection !== null}
         onSelectTool={handleSelectTool}
         onChangeBrushSize={handleChangeBrushSize}
@@ -588,6 +638,7 @@ export function App() {
         onChangeSelectionShape={setSelectionShape}
         onCycleSymmetryMode={handleCycleSymmetryMode}
         onTransform={handleTransform}
+        onOpenAdjustColor={handleOpenAdjustColor}
         onChangeOutlineColor={setOutlineColor}
         onApplyAutoOutline={handleApplyAutoOutline}
         onToggleOutlineConnectivity={handleToggleOutlineConnectivity}
@@ -715,6 +766,21 @@ export function App() {
         buffer={compositedBuffer}
         documentName={activeDocument.name}
         onClose={() => setIsExportOpen(false)}
+      />
+
+      <AdjustColorModal
+        isOpen={isAdjustColorOpen}
+        layerStack={activeStack}
+        maskPoints={selection ? getTranslatedSelectionPoints(selection) : null}
+        onClose={() => setIsAdjustColorOpen(false)}
+        onApply={handleApplyHslAdjustment}
+      />
+
+      <ReferenceOverlayModal
+        isOpen={isReferenceOpen}
+        overlay={referenceOverlay}
+        onClose={() => setIsReferenceOpen(false)}
+        onChangeOverlay={setReferenceOverlay}
       />
 
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />

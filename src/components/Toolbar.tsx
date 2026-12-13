@@ -2,12 +2,16 @@ export interface ToolbarProps {
   canCopyCut: boolean;
   canPaste: boolean;
   showGrid: boolean;
+  hasReferenceOverlay: boolean;
+  isReferenceOverlayVisible: boolean;
   canUndo: boolean;
   canRedo: boolean;
   zoom: number;
   canZoomIn: boolean;
   canZoomOut: boolean;
   onToggleGrid: () => void;
+  onOpenReferenceOverlay: () => void;
+  onToggleReferenceOverlayVisibility: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onCut: () => void;
@@ -33,12 +37,16 @@ export function Toolbar({
   canCopyCut,
   canPaste,
   showGrid,
+  hasReferenceOverlay,
+  isReferenceOverlayVisible,
   canUndo,
   canRedo,
   zoom,
   canZoomIn,
   canZoomOut,
   onToggleGrid,
+  onOpenReferenceOverlay,
+  onToggleReferenceOverlayVisibility,
   onUndo,
   onRedo,
   onCut,
@@ -154,6 +162,58 @@ export function Toolbar({
           </svg>
           <span>Grid</span>
         </button>
+
+        <button
+          type="button"
+          className={`toolbar-btn ${hasReferenceOverlay && isReferenceOverlayVisible ? 'is-active' : ''}`}
+          aria-pressed={hasReferenceOverlay && isReferenceOverlayVisible}
+          title={
+            hasReferenceOverlay
+              ? 'Configure Tracing Reference Overlay (opacity, placement, image)'
+              : 'Load a semi-transparent reference image for pixel tracing'
+          }
+          onClick={onOpenReferenceOverlay}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 2.5" />
+            <circle cx="9" cy="9" r="2" />
+            <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+          </svg>
+          <span>Trace</span>
+        </button>
+
+        {hasReferenceOverlay && (
+          <button
+            type="button"
+            className={`toolbar-btn toolbar-icon-btn ${isReferenceOverlayVisible ? 'is-active' : ''}`}
+            aria-pressed={isReferenceOverlayVisible}
+            aria-label={
+              isReferenceOverlayVisible
+                ? 'Hide Tracing Reference Overlay'
+                : 'Show Tracing Reference Overlay'
+            }
+            title={
+              isReferenceOverlayVisible
+                ? 'Hide Tracing Reference Overlay'
+                : 'Show Tracing Reference Overlay'
+            }
+            onClick={onToggleReferenceOverlayVisibility}
+          >
+            {isReferenceOverlayVisible ? (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                <line x1="2" y1="2" x2="22" y2="22" />
+              </svg>
+            )}
+          </button>
+        )}
 
         <button
           type="button"

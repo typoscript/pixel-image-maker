@@ -97,6 +97,25 @@ export type SymmetryMode = 'none' | 'horizontal' | 'vertical' | 'both';
 export type TransformAction = 'flip-h' | 'flip-v' | 'rotate-cw' | 'rotate-ccw';
 
 /**
+ * Placement mode for an optional tracing reference image overlay on the canvas.
+ */
+export type ReferenceOverlayPlacement = 'behind' | 'above';
+
+/**
+ * Non-destructive tracing reference image overlay rendered on the editing canvas
+ * (never baked into pixel buffers or exported files).
+ */
+export interface CanvasReferenceOverlay {
+  image: HTMLImageElement;
+  filename: string;
+  visible: boolean;
+  /** Opacity between `0.05` and `0.9`. */
+  opacity: number;
+  placement: ReferenceOverlayPlacement;
+  fitMode: ImageFitMode;
+}
+
+/**
  * Shared editor tool and rendering options passed into canvas viewports.
  */
 export interface CanvasToolOptions {
@@ -108,6 +127,7 @@ export interface CanvasToolOptions {
   symmetryMode: SymmetryMode;
   activeColor: HexColor;
   showGrid: boolean;
+  referenceOverlay?: CanvasReferenceOverlay | null;
 }
 
 /**
@@ -286,6 +306,8 @@ export interface CanvasRenderOptions {
   selectionOverlay?: CanvasSelectionOverlay | null;
   /** Optional mirror symmetry guide axis mode (`none` draws no guide lines). */
   symmetryMode?: SymmetryMode;
+  /** Optional tracing reference image overlay rendered behind or above pixels. */
+  referenceOverlay?: CanvasReferenceOverlay | null;
 }
 
 /**

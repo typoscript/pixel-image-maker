@@ -21,6 +21,7 @@ pixel-image-maker/
 │   └── architecture.md            # Directory structure, boundaries, and module responsibilities
 ├── src/
 │   ├── components/
+│   │   ├── AdjustColorModal.tsx   # Modal for live Hue/Saturation/Lightness batch adjustment
 │   │   ├── CanvasSplitStage.tsx   # Single & multi-pane (up to 8) drag-to-split canvas stage
 │   │   ├── DocumentTabBar.tsx     # Horizontal multi-canvas document tabs above the canvas
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
@@ -32,6 +33,7 @@ pixel-image-maker/
 │   │   ├── Modal.tsx              # Reusable accessible modal shell (Escape/backdrop dismissal)
 │   │   ├── PalettePanel.tsx       # Favorite color slots (1-9), color picker, and swatch palette UI
 │   │   ├── PixelCanvas.tsx        # Single-<canvas> multi-layer interactive drawing viewport
+│   │   ├── ReferenceOverlayModal.tsx # Modal for loading/configuring tracing reference image guides
 │   │   ├── SizeSelector.tsx       # Preset and custom grid dimension controls (8x8 to 100x100)
 │   │   ├── SplitPaneView.tsx      # Individual split pane with draggable header & drop overlays
 │   │   ├── StatusBar.tsx          # Bottom status bar showing size, layer, tool, cursor & hints
@@ -45,8 +47,9 @@ pixel-image-maker/
 │   │   ├── __tests__/             # Vitest unit tests for pure graphics engine modules
 │   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> single-buffer & multi-layer renderer
 │   │   ├── clipboard.ts           # Pixel Copy/Cut/Paste, PNG clipboard sync & image paste decoder
+│   │   ├── colorAdjust.ts         # Batch Hue / Saturation / Lightness buffer adjustment engine
 │   │   ├── colorQuantizer.ts      # Weighted median-cut RGB palette quantization
-│   │   ├── colorUtils.ts          # Hex/RGB validation, normalization, and formatting helpers
+│   │   ├── colorUtils.ts          # Hex/RGB/HSL conversion, validation, and normalization helpers
 │   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
 │   │   ├── exporters.ts           # Unified raster export facade (PNG/WebP/JPG) & browser downloads
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
@@ -109,7 +112,9 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Creates, clones, clears, validates bounds on, reads, updates, counts opaque pixels in, parses user dimension inputs for, and resizes flat row-major `PixelBuffer` instances.
   - Enforces grid dimensions within `[8, 100]`.
 - **`src/engine/colorUtils.ts`**
-  - Validates and normalizes hex color strings (`isValidHexColor`, `normalizeHexColor`) and converts between RGB channels and `#rrggbb` (`rgbToHex`, `parseHexRgb`).
+  - Validates and normalizes hex color strings (`isValidHexColor`, `normalizeHexColor`) and converts cleanly between RGB, HSL, and `#rrggbb` (`rgbToHex`, `parseHexRgb`, `rgbToHsl`, `hslToRgb`, `hexToHsl`, `hslToHex`).
+- **`src/engine/colorAdjust.ts`**
+  - Performs relative Hue (`-180°..+180°`), Saturation (`-100%..+100%`), and Lightness (`-100%..+100%`) adjustments across single hex colors (`adjustHexColorHsl`) and full or selection-scoped `PixelBuffer`s (`adjustBufferHsl`) while preserving transparency.
 - **`src/engine/colorQuantizer.ts`**
   - Implements weighted median-cut color quantization (`buildMedianCutPalette`, `findNearestPaletteColor`, `buildQuantizedHexLookup`) for reducing RGB sets to compact pixel-art palettes.
 - **`src/engine/shapeTools.ts`**
@@ -169,7 +174,9 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/Toolbar.tsx`**: Primary workspace header bar containing history (`Undo`/`Redo`), clipboard (`Cut`/`Copy`/`Paste`), viewport controls (`Grid`/zoom), project file `Open`/`Save`, `Clear`, `Import`, `Export`, and Help (`?`).
 - **`src/components/ToolOptionsBar.tsx`**: Secondary pixel-editing bar below the header containing drawing/shape tools (`Pen`, `Eraser`, `Fill`, `Eyedropper`, `Select`, `Line`, `Rect`, `Ellipse`), contextual tool options (Brush Size `1..8px` + `Pixel-Perfect` toggle for Pen/Eraser, `Rect`/`Ellipse`/`Wand` selection masks, or `Outline`/`Filled` shape modes), Mirror Symmetry, Flip/Rotate transforms, and Auto Outline controls.
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
-- **`src/components/PalettePanel.tsx`**: Provides 9 numbered favorite color slots (`1`-`9`) with active highlight, click-to-select, right-click/`+`/Shift+key overwrite, active color indicator, native color picker, `#RRGGBB` hex input, switchable classic palette presets (`Default 32`, `PICO-8`, `Sweetie 16`, `Endesga 32`, `NES Classic`, `Game Boy`), live `Canvas Colors` extraction, custom saved swatches, and a collapsible scoped **Color Replace** utility.
+- **`src/components/PalettePanel.tsx`**: Provides 9 numbered favorite color slots (`1`-`9`) with active highlight, click-to-select, right-click/`+`/Shift+key overwrite, active color indicator, native color picker, `#RRGGBB` hex input, live gradient `H/S/L` sliders, switchable classic palette presets (`Default 32`, `PICO-8`, `Sweetie 16`, `Endesga 32`, `NES Classic`, `Game Boy`), live `Canvas Colors` extraction, custom saved swatches, and a collapsible scoped **Color Replace** utility.
+- **`src/components/AdjustColorModal.tsx`**: Live-preview Hue / Saturation / Lightness batch adjustment dialog (`Ctrl/Cmd+U` or `HSL` button) scoped to the active selection or active layer.
+- **`src/components/ReferenceOverlayModal.tsx`**: Modal for loading and configuring non-destructive tracing reference image overlays (`Behind Pixels` or `Above Pixels`, opacity, fit mode, and visibility toggle — always excluded from exports).
 - **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, displays custom tool cursors and hover pixel indicator, and delegates pointer interactions to `useCanvasInteraction`.
 - **`src/components/CanvasSplitStage.tsx`**: Coordinates single view and recursive multi-pane drag-to-split layout trees up to 8 unique panes with compact styling at 5+ panes.
 - **`src/components/SplitPaneView.tsx`**: Renders an individual split pane with a draggable header bar for rearranging panes, duplicate-protected document selector, close button, and per-pane drop preview overlays.

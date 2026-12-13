@@ -6,6 +6,7 @@
 
 import type {
   CanvasPreviewOverlay,
+  CanvasReferenceOverlay,
   CanvasRenderOptions,
   CanvasSelectionOverlay,
   GridDimensions,
@@ -13,6 +14,7 @@ import type {
   LayerStack,
   PixelBuffer,
 } from '../types';
+import { computeDrawPlacement } from './imageImporter';
 import { isWithinBounds } from './pixelBuffer';
 
 /** Default checkerboard colors indicating transparent pixels. */
@@ -414,6 +416,57 @@ export function renderPixelBufferToCanvas(
   drawSymmetryGuides(ctx, buffer.width, buffer.height, cellSize, options);
 }
 
+function drawReferenceOverlay(
+  ctx: CanvasRenderingContext2D,
+  gridWidth: number,
+  gridHeight: number,
+  cellSize: number,
+  referenceOverlay: CanvasReferenceOverlay | null | undefined,
+  placement: 'behind' | 'above',
+): void {
+  if (
+    !referenceOverlay ||
+    !referenceOverlay.visible ||
+    referenceOverlay.placement !== placement ||
+    referenceOverlay.opacity <= 0
+  ) {
+    return;
+  }
+
+  const { image } = referenceOverlay;
+  if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0) {
+    return;
+  }
+
+  const canvasWidth = gridWidth * cellSize;
+  const canvasHeight = gridHeight * cellSize;
+  const drawRect = computeDrawPlacement(
+    image.naturalWidth,
+    image.naturalHeight,
+    canvasWidth,
+    canvasHeight,
+    referenceOverlay.fitMode,
+  );
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.05, Math.min(0.95, referenceOverlay.opacity));
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    image,
+    drawRect.sx,
+    drawRect.sy,
+    drawRect.sw,
+    drawRect.sh,
+    drawRect.dx,
+    drawRect.dy,
+    drawRect.dw,
+    drawRect.dh,
+  );
+  ctx.restore();
+  ctx.imageSmoothingEnabled = false;
+}
+
 /**
  * Renders an entire multi-layer `LayerStack` bottom-to-top onto a single HTML5 `<canvas>`,
  * respecting per-layer visibility and opacity, substituting an optional in-progress draft
@@ -428,6 +481,14 @@ export function renderLayerStackToCanvas(
   const cellSize = getEffectivePixelScale(options);
   prepareCanvasSurface(ctx, stack.width, stack.height, cellSize);
   drawCheckerboard(ctx, stack.width, stack.height, cellSize, options);
+  drawReferenceOverlay(
+    ctx,
+    stack.width,
+    stack.height,
+    cellSize,
+    options.referenceOverlay,
+    'behind',
+  );
 
   for (const layer of stack.layers) {
     if (!layer.visible || layer.opacity <= 0) {
@@ -460,6 +521,15 @@ export function renderLayerStackToCanvas(
       );
     }
   }
+
+  drawReferenceOverlay(
+    ctx,
+    stack.width,
+    stack.height,
+    cellSize,
+    options.referenceOverlay,
+    'above',
+  );
 
   drawGridOverlay(ctx, stack.width, stack.height, cellSize, options);
   drawSymmetryGuides(ctx, stack.width, stack.height, cellSize, options);

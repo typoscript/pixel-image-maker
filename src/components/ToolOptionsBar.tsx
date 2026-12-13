@@ -22,6 +22,7 @@ export interface ToolOptionsBarProps {
   outlineConnectivity: OutlineConnectivity;
   canApplyAutoOutline: boolean;
   canTransform: boolean;
+  canAdjustColor: boolean;
   hasSelection: boolean;
   onSelectTool: (tool: DrawingTool) => void;
   onChangeBrushSize: (size: number) => void;
@@ -30,6 +31,7 @@ export interface ToolOptionsBarProps {
   onChangeSelectionShape: (shape: SelectionShape) => void;
   onCycleSymmetryMode: () => void;
   onTransform: (action: TransformAction) => void;
+  onOpenAdjustColor: () => void;
   onChangeOutlineColor: (color: HexColor) => void;
   onApplyAutoOutline: () => void;
   onToggleOutlineConnectivity: () => void;
@@ -172,6 +174,7 @@ export function ToolOptionsBar({
   outlineConnectivity,
   canApplyAutoOutline,
   canTransform,
+  canAdjustColor,
   hasSelection,
   onSelectTool,
   onChangeBrushSize,
@@ -180,6 +183,7 @@ export function ToolOptionsBar({
   onChangeSelectionShape,
   onCycleSymmetryMode,
   onTransform,
+  onOpenAdjustColor,
   onChangeOutlineColor,
   onApplyAutoOutline,
   onToggleOutlineConnectivity,
@@ -422,6 +426,22 @@ export function ToolOptionsBar({
               <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
               <path d="M21 3v5h-5" />
             </svg>
+          </button>
+        </div>
+
+        <div className="toolbar-group" role="group" aria-label="Color Adjustment">
+          <button
+            type="button"
+            className="toolbar-btn"
+            disabled={!canAdjustColor}
+            title={`Adjust Hue / Saturation / Lightness for ${hasSelection ? 'Selection' : 'Active Layer'} (Ctrl/Cmd+U)`}
+            onClick={onOpenAdjustColor}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" />
+            </svg>
+            <span>HSL</span>
           </button>
         </div>
 
