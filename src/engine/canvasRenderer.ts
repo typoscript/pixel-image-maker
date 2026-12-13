@@ -416,6 +416,39 @@ export function renderPixelBufferToCanvas(
   drawSymmetryGuides(ctx, buffer.width, buffer.height, cellSize, options);
 }
 
+/**
+ * Renders `buffer` tiled seamlessly in a `tilesX x tilesY` grid (defaults to `3x3`)
+ * onto a 2D canvas context using crisp integer scaling (`imageSmoothingEnabled = false`).
+ */
+export function renderTiledPixelBufferToCanvas(
+  ctx: CanvasRenderingContext2D,
+  buffer: PixelBuffer,
+  options: CanvasRenderOptions,
+  tilesX: number = 3,
+  tilesY: number = 3,
+): void {
+  const countX = Math.max(1, Math.trunc(tilesX));
+  const countY = Math.max(1, Math.trunc(tilesY));
+  const cellSize = getEffectivePixelScale(options);
+  const totalWidth = buffer.width * countX;
+  const totalHeight = buffer.height * countY;
+
+  prepareCanvasSurface(ctx, totalWidth, totalHeight, cellSize);
+  drawCheckerboard(ctx, totalWidth, totalHeight, cellSize, options);
+
+  const tilePixelWidth = buffer.width * cellSize;
+  const tilePixelHeight = buffer.height * cellSize;
+
+  for (let ty = 0; ty < countY; ty += 1) {
+    for (let tx = 0; tx < countX; tx += 1) {
+      ctx.save();
+      ctx.translate(tx * tilePixelWidth, ty * tilePixelHeight);
+      drawBufferPixels(ctx, buffer, cellSize, 1);
+      ctx.restore();
+    }
+  }
+}
+
 function drawReferenceOverlay(
   ctx: CanvasRenderingContext2D,
   gridWidth: number,

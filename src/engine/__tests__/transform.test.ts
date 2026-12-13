@@ -6,7 +6,11 @@ import {
   setPixel,
 } from '../pixelBuffer';
 import { commitSelectionToBuffer, createSelectionFromBounds } from '../selection';
-import { transformPixelBuffer, transformSelection } from '../transform';
+import {
+  transformPixelBuffer,
+  transformSelection,
+  wrapOffsetPixelBuffer,
+} from '../transform';
 
 describe('transform', () => {
   it('flips and rotates a square pixel buffer losslessly', () => {
@@ -60,5 +64,33 @@ describe('transform', () => {
     const ccwBack = transformSelection(buffer, cwSel, 'rotate-ccw');
     const backCommitted = commitSelectionToBuffer(buffer, ccwBack);
     expect(arePixelBuffersEqual(buffer, backCommitted.buffer)).toBe(true);
+  });
+
+  it('cyclically wraps pixels across edges for seamless tile editing', () => {
+    let buffer = createPixelBuffer(8, 8);
+    buffer = setPixel(buffer, 0, 0, '#ff0000');
+    buffer = setPixel(buffer, 7, 7, '#00ff00');
+
+    // No-op shift returns original buffer reference
+    const noop = wrapOffsetPixelBuffer(buffer, 0, 8);
+    expect(noop.changed).toBe(false);
+    expect(noop.buffer).toBe(buffer);
+
+    // Shift +1, +1 wraps (7, 7) -> (0, 0) and (0, 0) -> (1, 1)
+    const shifted = wrapOffsetPixelBuffer(buffer, 1, 1);
+    expect(shifted.changed).toBe(true);
+    expect(getPixel(shifted.buffer, 1, 1)).toBe('#ff0000');
+    expect(getPixel(shifted.buffer, 0, 0)).toBe('#00ff00');
+
+    // Negative shift -1, -1 restores exact original buffer
+    const restored = wrapOffsetPixelBuffer(shifted.buffer, -1, -1);
+    expect(arePixelBuffersEqual(buffer, restored.buffer)).toBe(true);
+
+    // Two 50% shifts on even dimensions return the exact original buffer
+    const half1 = wrapOffsetPixelBuffer(buffer, 4, 4).buffer;
+    expect(getPixel(half1, 4, 4)).toBe('#ff0000');
+    expect(getPixel(half1, 3, 3)).toBe('#00ff00');
+    const half2 = wrapOffsetPixelBuffer(half1, 4, 4).buffer;
+    expect(arePixelBuffersEqual(buffer, half2)).toBe(true);
   });
 });

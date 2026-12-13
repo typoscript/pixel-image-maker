@@ -412,7 +412,11 @@ export function App() {
         </main>
 
         <div className="app-sidebar">
-          <LivePreviewPanel buffer={compositedBuffer} />
+          <LivePreviewPanel
+            buffer={compositedBuffer}
+            canWrapLayer={activeLayer.visible}
+            onWrapOffset={edits.wrapOffsetAction}
+          />
           <SizeSelector
             dimensions={{ width: activeStack.width, height: activeStack.height }}
             onChangeDimensions={handleChangeDimensions}

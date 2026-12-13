@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_CHECKERBOARD_COLORS,
   renderPixelBufferToCanvas,
+  renderTiledPixelBufferToCanvas,
 } from '../engine/canvasRenderer';
 import type { HexColor, PixelBuffer } from '../types';
 
 export interface LivePreviewPanelProps {
   buffer: PixelBuffer;
+  canWrapLayer?: boolean;
+  onWrapOffset?: (deltaX: number, deltaY: number) => void;
 }
 
 type PreviewScale = 1 | 2 | 4;
@@ -26,11 +29,17 @@ const BACKGROUND_OPTIONS: readonly {
 
 /**
  * Compact sidebar Live Preview panel rendering the composited canvas at crisp
- * integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds.
+ * integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds,
+ * with a `3x3` seamless tilemap preview toggle and cyclic wrap-offset tools.
  */
-export function LivePreviewPanel({ buffer }: LivePreviewPanelProps) {
+export function LivePreviewPanel({
+  buffer,
+  canWrapLayer = true,
+  onWrapOffset,
+}: LivePreviewPanelProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [scale, setScale] = useState<PreviewScale>(2);
+  const [isTiled, setIsTiled] = useState<boolean>(false);
   const [background, setBackground] = useState<PreviewBackground>('checker');
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
 
@@ -51,15 +60,32 @@ export function LivePreviewPanel({ buffer }: LivePreviewPanelProps) {
       return;
     }
 
-    renderPixelBufferToCanvas(ctx, buffer, {
+    const renderOptions = {
       pixelScale: scale,
       showGrid: false,
       checkerboardColors: selectedBg.colors,
-    });
-  }, [buffer, scale, selectedBg, isCollapsed]);
+    };
 
-  const renderedWidth = buffer.width * scale;
-  const renderedHeight = buffer.height * scale;
+    if (isTiled) {
+      renderTiledPixelBufferToCanvas(ctx, buffer, renderOptions, 3, 3);
+    } else {
+      renderPixelBufferToCanvas(ctx, buffer, renderOptions);
+    }
+  }, [buffer, scale, isTiled, selectedBg, isCollapsed]);
+
+  const tileMultiplier = isTiled ? 3 : 1;
+  const renderedWidth = buffer.width * tileMultiplier * scale;
+  const renderedHeight = buffer.height * tileMultiplier * scale;
+
+  const handleToggleTiled = (): void => {
+    setIsTiled((prev) => {
+      const next = !prev;
+      if (next && Math.max(buffer.width, buffer.height) * 3 * scale > 216) {
+        setScale(1);
+      }
+      return next;
+    });
+  };
 
   return (
     <section className="panel-card" aria-label="Live Preview">
@@ -67,7 +93,7 @@ export function LivePreviewPanel({ buffer }: LivePreviewPanelProps) {
         <h2 className="panel-title">Live Preview</h2>
         <div className="preview-header-actions">
           <span className="panel-badge">
-            {renderedWidth}x{renderedHeight}
+            {isTiled ? `3x3 · ${renderedWidth}x${renderedHeight}` : `${renderedWidth}x${renderedHeight}`}
           </span>
           <button
             type="button"
@@ -85,7 +111,11 @@ export function LivePreviewPanel({ buffer }: LivePreviewPanelProps) {
         <>
           <div
             className={`live-preview-stage is-bg-${background}`}
-            aria-label={`Live preview at ${scale}x scale`}
+            aria-label={
+              isTiled
+                ? `3x3 seamless tile preview at ${scale}x scale`
+                : `Live preview at ${scale}x scale`
+            }
           >
             <canvas
               ref={canvasRef}
@@ -98,19 +128,28 @@ export function LivePreviewPanel({ buffer }: LivePreviewPanelProps) {
           </div>
 
           <div className="preview-controls-row">
-            <div className="preview-pill-group" role="group" aria-label="Preview Scale">
+            <div className="preview-pill-group" role="group" aria-label="Preview Scale and Tile Mode">
               {PREVIEW_SCALES.map((option) => (
                 <button
                   key={option}
                   type="button"
                   className={`preview-pill-btn ${scale === option ? 'is-active' : ''}`}
                   aria-pressed={scale === option}
-                  title={`Display live preview at ${option}x (${buffer.width * option}x${buffer.height * option} px)`}
+                  title={`Display live preview at ${option}x (${buffer.width * tileMultiplier * option}x${buffer.height * tileMultiplier * option} px)`}
                   onClick={() => setScale(option)}
                 >
                   {option}x
                 </button>
               ))}
+              <button
+                type="button"
+                className={`preview-pill-btn ${isTiled ? 'is-active' : ''}`}
+                aria-pressed={isTiled}
+                title="Toggle 3x3 Seamless Tilemap Preview to inspect repeating edges"
+                onClick={handleToggleTiled}
+              >
+                3x3
+              </button>
             </div>
 
             <div className="preview-pill-group" role="group" aria-label="Preview Background">
@@ -128,6 +167,68 @@ export function LivePreviewPanel({ buffer }: LivePreviewPanelProps) {
               ))}
             </div>
           </div>
+
+          {isTiled && onWrapOffset && (
+            <div className="tile-wrap-bar" role="group" aria-label="Seamless Tile Wrap Offset">
+              <button
+                type="button"
+                className="tile-wrap-half-btn"
+                disabled={!canWrapLayer}
+                title={`Wrap active layer by 50% (+${Math.floor(buffer.width / 2)}, +${Math.floor(buffer.height / 2)} px) to center tile seams for easy editing`}
+                onClick={() =>
+                  onWrapOffset(
+                    Math.floor(buffer.width / 2),
+                    Math.floor(buffer.height / 2),
+                  )
+                }
+              >
+                Wrap 50%
+              </button>
+
+              <div className="tile-wrap-arrows">
+                <button
+                  type="button"
+                  className="tile-wrap-arrow-btn"
+                  disabled={!canWrapLayer}
+                  aria-label="Wrap Layer Left 1px"
+                  title="Wrap active layer 1px left"
+                  onClick={() => onWrapOffset(-1, 0)}
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  className="tile-wrap-arrow-btn"
+                  disabled={!canWrapLayer}
+                  aria-label="Wrap Layer Up 1px"
+                  title="Wrap active layer 1px up"
+                  onClick={() => onWrapOffset(0, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="tile-wrap-arrow-btn"
+                  disabled={!canWrapLayer}
+                  aria-label="Wrap Layer Down 1px"
+                  title="Wrap active layer 1px down"
+                  onClick={() => onWrapOffset(0, 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="tile-wrap-arrow-btn"
+                  disabled={!canWrapLayer}
+                  aria-label="Wrap Layer Right 1px"
+                  title="Wrap active layer 1px right"
+                  onClick={() => onWrapOffset(1, 0)}
+                >
+                  →
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </section>

@@ -29,7 +29,7 @@ pixel-image-maker/
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
 │   │   ├── InlineEditableText.tsx # Reusable double-click inline rename text input component
 │   │   ├── LayersPanel.tsx        # Photoshop-style Layers inspector panel below Color Palette
-│   │   ├── LivePreviewPanel.tsx   # Compact 1x/2x/4x live preview card with Grid/Dark/Light backgrounds
+│   │   ├── LivePreviewPanel.tsx   # Compact 1x/2x/4x & 3x3 seamless tile preview card with Wrap Offset controls
 │   │   ├── Modal.tsx              # Reusable accessible modal shell (Escape/backdrop dismissal)
 │   │   ├── PalettePanel.tsx       # Favorite color slots (1-9), color picker, and swatch palette UI
 │   │   ├── PixelCanvas.tsx        # Single-<canvas> multi-layer interactive drawing viewport
@@ -65,7 +65,7 @@ pixel-image-maker/
 │   │   ├── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
 │   │   ├── svgExporter.ts         # Contiguous-run SVG rectangle optimizer & markup serializer
 │   │   ├── symmetry.ts            # Mirror symmetry coordinate expansion (H / V / 4-Way)
-│   │   └── transform.ts           # Horizontal/vertical flip and 90-degree CW/CCW rotation
+│   │   └── transform.ts           # Horizontal/vertical flip, 90-degree CW/CCW rotation & cyclic wrap offset
 │   ├── hooks/
 │   │   ├── canvasInteractionSessions.ts # Pure pointer session types & stroke/shade/shape transition helpers
 │   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shade/shape/marquee/move)
@@ -128,7 +128,7 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/symmetry.ts`**
   - Expands single points and pixel arrays across horizontal, vertical, or 4-way quadrant mirror axes (`getSymmetricPoints`, `expandPointsWithSymmetry`, `getNextSymmetryMode`) for mirrored strokes, flood fills, and shape previews/commits.
 - **`src/engine/transform.ts`**
-  - Performs drift-free horizontal/vertical flips and 90-degree clockwise/counter-clockwise rotations on both full `PixelBuffer` layers (`transformPixelBuffer`) and active `PixelSelection` masks (`transformSelection`, lifting static selections into editable floating pixels).
+  - Performs drift-free horizontal/vertical flips and 90-degree clockwise/counter-clockwise rotations on both full `PixelBuffer` layers (`transformPixelBuffer`) and active `PixelSelection` masks (`transformSelection`, lifting static selections into editable floating pixels), plus cyclic tile wrap-around offset shifts (`wrapOffsetPixelBuffer`).
 - **`src/engine/outline.ts`**
   - Generates a 1px outer border (`applyAutoOutline`) around opaque pixels in either `4-way` (cardinal neighbors) or `8-way` (including diagonals) mode across the whole layer or scoped to an active selection mask without overwriting existing opaque pixels.
 - **`src/engine/paletteTools.ts`**
@@ -148,7 +148,7 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/history.ts`**
   - Manages immutable undo/redo snapshots for both `PixelBuffer` and multi-layer `LayerStack` states (`HistoryStack<T>`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
 - **`src/engine/canvasRenderer.ts`**
-  - Renders the transparency checkerboard, pixel buffer cells, optional non-destructive drag preview overlay (`previewOverlay`), and optional grid overlay onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
+  - Renders the transparency checkerboard, pixel buffer cells, optional non-destructive drag preview overlay (`previewOverlay`), optional tracing reference image overlay (`referenceOverlay`), `3x3` seamless tiled previews (`renderTiledPixelBufferToCanvas`), and optional grid overlay onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
   - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint` with optional edge clamping, and `clientPointToUnclampedGridPoint` for floating selection moves).
 - **`src/engine/svgExporter.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels, and serializes clean SVG markup, Blobs, and Data URLs.
@@ -196,7 +196,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/utils/splitLayout.ts`**: Framework-agnostic pure tree utilities managing recursive multi-pane split layouts (same-axis flattening for equal splits, cross-axis nesting for `2x2` / `4x2` grids, duplicate-document prevention, drag-to-rearrange `movePaneInLayout`, max-8-pane cap, normalization on pane/tab close, and adjacent pane cycling).
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, visibility toggles, per-layer Alpha Lock toggles, inline renaming, opacity slider, reorder, duplicate, merge-down, and delete controls.
-- **`src/components/LivePreviewPanel.tsx`**: Renders a collapsible real-time preview of the composited canvas at crisp integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds in the right inspector sidebar.
+- **`src/components/LivePreviewPanel.tsx`**: Renders a collapsible real-time preview of the composited canvas at crisp integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds, with a `3x3` seamless tilemap toggle and cyclic `Wrap 50%` / `1px` edge-wrap controls in the right inspector sidebar.
 - **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, destination selection (`New Layer`, `Replace Layer`, or `New Tab`), target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview.
 - **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).
 - **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG, WebP, JPG (`1x`–`16x` scale + quality slider), multi-size ICO (`16/32/48/64px` favicon), and optimized SVG (computing merged `<rect>` descriptors once and reusing them for stats, markup preview, and Data URL preview).

@@ -37,6 +37,11 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Pick colors via Hex, native picker, live H/S/L sliders, classic pixel palettes (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy), or live Canvas Colors. Use Replace to swap colors, press Ctrl/Cmd+U (or HSL) to batch-adjust Hue/Saturation/Lightness, or click Trace to load a semi-transparent reference image guide.',
   },
   {
+    title: 'Live Preview & 3x3 Seamless Tiles',
+    description:
+      'Inspect your sprite at crisp 1x/2x/4x scale over Checkerboard, Dark, or Light backgrounds in the top-right Live Preview panel. Enable 3x3 to preview repeating tiles seamlessly and use Wrap 50% or 1px wrap arrows to bring outer tile seams into the center for effortless touch-ups.',
+  },
+  {
     title: 'Layers Panel & Alpha Lock',
     description:
       'Stack multiple layers below the Color Palette. Toggle visibility, click the lock icon to enable Alpha Lock (paints only over existing opaque pixels for effortless shading), adjust opacity, reorder, duplicate, merge down, or double-click a layer name to rename it.',

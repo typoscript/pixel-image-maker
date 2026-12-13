@@ -10,7 +10,11 @@ import {
   liftSelectionPixels,
   translateSelection,
 } from '../engine/selection';
-import { transformPixelBuffer, transformSelection } from '../engine/transform';
+import {
+  transformPixelBuffer,
+  transformSelection,
+  wrapOffsetPixelBuffer,
+} from '../engine/transform';
 import type {
   CanvasDocument,
   GridPoint,
@@ -47,6 +51,7 @@ export interface UseSelectionAndEditActionsResult {
   selectAll: () => void;
   applyAutoOutlineAction: () => void;
   transformAction: (action: TransformAction) => void;
+  wrapOffsetAction: (deltaX: number, deltaY: number) => void;
   replaceColorAction: (sourceColor: HexColor, targetColor: HexColor) => void;
 }
 
@@ -256,6 +261,43 @@ export function useSelectionAndEditActions({
     ],
   );
 
+  const wrapOffsetAction = useCallback(
+    (deltaX: number, deltaY: number) => {
+      if (!activeLayer.visible) {
+        showNotice('error', 'Unhide the active layer before wrapping.');
+        return;
+      }
+
+      let targetBuffer = activeLayer.buffer;
+      let hadFloatingSelection = false;
+      if (selection && selection.floatingPixels !== null) {
+        hadFloatingSelection = true;
+        targetBuffer = commitSelectionToBuffer(activeLayer.buffer, selection).buffer;
+      }
+      if (selection) {
+        setSelection(null);
+      }
+
+      const wrapped = wrapOffsetPixelBuffer(targetBuffer, deltaX, deltaY);
+      if (wrapped.changed) {
+        commitActiveLayerBuffer(wrapped.buffer);
+        const sx = deltaX > 0 ? `+${deltaX}` : `${deltaX}`;
+        const sy = deltaY > 0 ? `+${deltaY}` : `${deltaY}`;
+        showNotice('info', `Wrapped layer (${sx}, ${sy} px)`);
+      } else if (hadFloatingSelection) {
+        commitActiveLayerBuffer(targetBuffer);
+      }
+    },
+    [
+      activeLayer.visible,
+      activeLayer.buffer,
+      selection,
+      setSelection,
+      commitActiveLayerBuffer,
+      showNotice,
+    ],
+  );
+
   const replaceColorAction = useCallback(
     (sourceColor: HexColor, targetColor: HexColor) => {
       if (!activeLayer.visible) {
@@ -322,6 +364,7 @@ export function useSelectionAndEditActions({
     selectAll,
     applyAutoOutlineAction,
     transformAction,
+    wrapOffsetAction,
     replaceColorAction,
   };
 }

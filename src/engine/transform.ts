@@ -174,3 +174,54 @@ export function transformSelection(
     baseLayerBuffer: lifted.baseLayerBuffer,
   };
 }
+
+/**
+ * Cyclically shifts all pixels in `buffer` by `(deltaX, deltaY)` with wrap-around
+ * (pixels pushed past one edge reappear on the opposite edge).
+ * Ideal for bringing tile boundaries into the center of the canvas for seamless editing.
+ */
+export function wrapOffsetPixelBuffer(
+  buffer: PixelBuffer,
+  deltaX: number,
+  deltaY: number,
+): BufferTransformResult {
+  const { width, height, pixels } = buffer;
+  if (width <= 0 || height <= 0) {
+    return { buffer, changed: false };
+  }
+
+  const shiftX = ((Math.trunc(deltaX) % width) + width) % width;
+  const shiftY = ((Math.trunc(deltaY) % height) + height) % height;
+  if (shiftX === 0 && shiftY === 0) {
+    return { buffer, changed: false };
+  }
+
+  const nextPixels = new Array<PixelColor>(width * height).fill(null);
+
+  for (let y = 0; y < height; y += 1) {
+    const srcRowOffset = y * width;
+    const dstY = (y + shiftY) % height;
+    const dstRowOffset = dstY * width;
+
+    for (let x = 0; x < width; x += 1) {
+      const color = pixels[srcRowOffset + x];
+      if (!color) {
+        continue;
+      }
+      const dstX = (x + shiftX) % width;
+      nextPixels[dstRowOffset + dstX] = color;
+    }
+  }
+
+  const nextBuffer: PixelBuffer = {
+    width,
+    height,
+    pixels: nextPixels,
+  };
+
+  if (arePixelBuffersEqual(buffer, nextBuffer)) {
+    return { buffer, changed: false };
+  }
+
+  return { buffer: nextBuffer, changed: true };
+}
