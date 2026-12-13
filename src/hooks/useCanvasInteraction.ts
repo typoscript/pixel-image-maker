@@ -59,6 +59,7 @@ export interface UseCanvasInteractionParams {
 export interface UseCanvasInteractionResult {
   hoverPoint: GridPoint | null;
   isActiveLayerEditable: boolean;
+  cancelActiveInteraction: () => void;
   handlePointerDown: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
   handlePointerMove: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
   handlePointerUp: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
@@ -315,6 +316,10 @@ export function useCanvasInteraction({
         }
         case 'stroke':
         case 'shade': {
+          if (cancel) {
+            renderSelectionState(selection);
+            return;
+          }
           if (session.changed) {
             onCommitActiveLayerBuffer(session.draftBuffer);
           }
@@ -623,6 +628,10 @@ export function useCanvasInteraction({
     finalizeInteraction(true);
   };
 
+  const cancelActiveInteraction = useCallback(() => {
+    finalizeInteraction(true);
+  }, [finalizeInteraction]);
+
   const handlePointerLeave = (): void => {
     if (sessionRef.current.kind === 'idle') {
       updateHover(null);
@@ -632,6 +641,7 @@ export function useCanvasInteraction({
   return {
     hoverPoint,
     isActiveLayerEditable,
+    cancelActiveInteraction,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,

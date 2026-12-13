@@ -7,7 +7,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 ## Features
 
 - **Customizable Grid Sizes (`8x8` to `100x100`):** Switch instantly between `8x8`, `16x16`, `32x32`, `64x64`, and `100x100` presets or enter custom width and height dimensions with `Top-Left` or `Center` resize anchoring while preserving existing pixels.
-- **High-Performance Canvas Rendering, Panning, Major Grid Guides, Live Preview & 3x3 Tilemap Mode:** Renders the entire grid on a single HTML5 `<canvas>` with crisp integer scaling (`imageSmoothingEnabled = false`), transparency checkerboard background, optional 1px grid lines plus **Major Tile Grid Guides** (`4px` / `8px` / `16px` via `'` shortcut), smooth zoom controls (`25%` to `400%`), `Space + Drag` / Middle-Mouse panning, and a collapsible sidebar **Live Preview** card (`1x` / `2x` / `4x` over Checkerboard, Dark, or Light backgrounds) featuring a **`3x3` Seamless Tile Preview** toggle and cyclic **`Wrap 50%` / `1px` edge-wrap** tools for game tiles and repeating backgrounds.
+- **High-Performance Canvas Rendering, Panning, Touch Gestures, Major Grid Guides, Live Preview & 3x3 Tilemap Mode:** Renders the entire grid on a single HTML5 `<canvas>` with crisp integer scaling (`imageSmoothingEnabled = false`), transparency checkerboard background, optional 1px grid lines plus **Major Tile Grid Guides** (`4px` / `8px` / `16px` via `'` shortcut), smooth zoom controls (`25%` to `400%`), `Space + Drag` / Middle-Mouse panning, **two-finger pinch-to-zoom and two-finger panning** on touchscreens, and a collapsible sidebar **Live Preview** card (`1x` / `2x` / `4x` over Checkerboard, Dark, or Light backgrounds) featuring a **`3x3` Seamless Tile Preview** toggle and cyclic **`Wrap 50%` / `1px` edge-wrap** tools for game tiles and repeating backgrounds.
 - **Complete Drawing Toolkit:**
   - **Pen (`B`) & Brush Size (`, / .`) + Pixel-Perfect (`P`) + 2x2 Dither (`D`):** Continuous stroke drawing using Bresenham's line algorithm with adjustable square brush sizes (`1px`–`8px`), live brush-sized hover outline, optional **Pixel-Perfect** mode (removes L-shaped corner doubles on `1px` diagonal strokes), and **2x2 Dither** checkerboard mode for crisp pixel gradients.
   - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation and configurable brush size (`1px`–`8px`).
@@ -68,7 +68,8 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `Ctrl++` / `Cmd++` (or `Ctrl/Cmd` + Wheel Up / Pinch Out) | **Zoom In** (canvas only) |
 | `Ctrl+-` / `Cmd+-` (or `Ctrl/Cmd` + Wheel Down / Pinch In) | **Zoom Out** (canvas only) |
 | `Ctrl+0` / `Cmd+0` | **Reset Zoom** to `100%` |
-| `Space + Drag` (or Middle-Click Drag) | **Pan** zoomed canvas viewport |
+| `Space + Drag` (Middle-Click or 2-Finger Drag) | **Pan** zoomed canvas viewport |
+| `2-Finger Pinch` | **Zoom** canvas in / out on touchscreens |
 | `'` | Cycle **Major Tile Grid Guide** (`Off` → `4px` → `8px` → `16px`) |
 | `[` / `]` | Switch to **Previous / Next Canvas Tab** |
 | `Alt+N` | Create **New Canvas Tab** |

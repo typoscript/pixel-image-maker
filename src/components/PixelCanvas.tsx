@@ -5,6 +5,7 @@ import { getCanvasDimensions, gridPointToCanvasRect } from '../engine/canvasRend
 import { isPointInSelection } from '../engine/selection';
 import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useCanvasPan } from '../hooks/useCanvasPan';
+import { useCanvasTouchGestures } from '../hooks/useCanvasTouchGestures';
 import { useCanvasWheelZoom } from '../hooks/useCanvasWheelZoom';
 import type {
   CanvasToolOptions,
@@ -67,6 +68,7 @@ export function PixelCanvas({
   const {
     hoverPoint,
     isActiveLayerEditable,
+    cancelActiveInteraction,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
@@ -85,6 +87,20 @@ export function PixelCanvas({
     onCommitSelection,
     onPickColor,
     onHoverPoint,
+  });
+
+  const {
+    isTouchGesturing,
+    isTouchGestureActive,
+    handleTouchPointerDownCapture,
+    handleTouchPointerMoveCapture,
+    handleTouchPointerUpCapture,
+    handleTouchPointerCancelCapture,
+  } = useCanvasTouchGestures({
+    viewportRef,
+    onZoomIn,
+    onZoomOut,
+    onCancelActiveDrawing: cancelActiveInteraction,
   });
 
   const canvasDimensions = getCanvasDimensions(layerStack, { pixelScale, zoom });
@@ -137,17 +153,44 @@ export function PixelCanvas({
   const handleCanvasPointerDown = (
     event: ReactPointerEvent<HTMLCanvasElement>,
   ): void => {
-    if (isSpacePressed || isPanning || event.button === 1) {
+    if (
+      isSpacePressed ||
+      isPanning ||
+      isTouchGestureActive() ||
+      event.button === 1
+    ) {
       return;
     }
     handlePointerDown(event);
   };
 
+  const handleCanvasPointerMove = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+  ): void => {
+    if (isTouchGestureActive()) {
+      return;
+    }
+    handlePointerMove(event);
+  };
+
+  const handleCanvasPointerUp = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+  ): void => {
+    if (isTouchGestureActive()) {
+      return;
+    }
+    handlePointerUp(event);
+  };
+
   return (
     <div
       ref={viewportRef}
-      className={`canvas-viewport ${isPanning ? 'is-panning' : isSpacePressed ? 'is-pan-ready' : ''}`.trim()}
+      className={`canvas-viewport ${isPanning || isTouchGesturing ? 'is-panning' : isSpacePressed ? 'is-pan-ready' : ''}`.trim()}
       aria-label="Pixel Canvas Viewport"
+      onPointerDownCapture={handleTouchPointerDownCapture}
+      onPointerMoveCapture={handleTouchPointerMoveCapture}
+      onPointerUpCapture={handleTouchPointerUpCapture}
+      onPointerCancelCapture={handleTouchPointerCancelCapture}
       onPointerDown={handleViewportPointerDown}
       onPointerMove={handleViewportPointerMove}
       onPointerUp={handleViewportPointerUp}
@@ -173,13 +216,17 @@ export function PixelCanvas({
           height={canvasDimensions.height}
           aria-label="Pixel Art Canvas"
           onPointerDown={handleCanvasPointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
+          onPointerMove={handleCanvasPointerMove}
+          onPointerUp={handleCanvasPointerUp}
           onPointerCancel={handlePointerCancel}
           onPointerLeave={handlePointerLeave}
           onContextMenu={(event) => event.preventDefault()}
         />
-        {hoverRect && !isHoveringSelection && !isSpacePressed && !isPanning && (
+        {hoverRect &&
+          !isHoveringSelection &&
+          !isSpacePressed &&
+          !isPanning &&
+          !isTouchGesturing && (
           <div
             className="canvas-hover-box"
             aria-hidden="true"

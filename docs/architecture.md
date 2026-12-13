@@ -70,6 +70,7 @@ pixel-image-maker/
 │   │   ├── canvasInteractionSessions.ts # Pure pointer session types & stroke/shade/shape transition helpers
 │   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shade/shape/marquee/move)
 │   │   ├── useCanvasPan.ts        # Space+Drag & middle-mouse scroll panning hook for viewports
+│   │   ├── useCanvasTouchGestures.ts # Multi-touch two-finger pinch zoom & two-finger pan hook
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   │   ├── useCustomSwatches.ts   # Persistent user-saved custom color swatches (`localStorage`)
 │   │   ├── useEditorPreferences.ts # Persistent Dark/Light theme and collapsible sidebar preferences
@@ -88,9 +89,10 @@ pixel-image-maker/
 │   │   ├── panels.css             # Size Selector, Palette/Favorites, and Layers inspector panels
 │   │   └── tokens.css             # Dark & Light theme CSS variables, base resets, and shared form primitives
 │   ├── utils/
-│   │   ├── __tests__/             # Vitest unit tests for split layout tree, project storage & workspace state
+│   │   ├── __tests__/             # Vitest unit tests for split layout, project storage, workspace & touch gestures
 │   │   ├── projectStorage.ts      # `.pim.json` project serialization, validation & IndexedDB auto-save
 │   │   ├── splitLayout.ts         # Pure recursive split-tree helpers (up to 8 panes: 1:1..2x2..4x2)
+│   │   ├── touchGestures.ts       # Pure two-finger midpoint, distance & pinch-step hysteresis math
 │   │   └── workspaceState.ts      # Pure multi-canvas workspace tab, zoom & import state reducers
 │   ├── App.tsx                    # Top-level UI state coordination connecting engine and components
 │   ├── index.css                  # Root stylesheet importing modular `src/styles/*` + responsive rules
@@ -171,6 +173,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/hooks/canvasInteractionSessions.ts`**: Pure TypeScript pointer-session union types and stroke/shade/shape transition helpers shared by `useCanvasInteraction.ts`.
 - **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shade` / `shape` / `marquee` / `move-selection`), Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
 - **`src/hooks/useCanvasPan.ts`**: Enables smooth scroll-based canvas panning via `Space + Left-Drag` or Middle-Mouse-Button Drag across single and split-view viewports.
+- **`src/hooks/useCanvasTouchGestures.ts`**: Tracks multi-touch pointers in the capture phase for two-finger pinch-to-zoom and two-finger panning on tablets/mobile, cancelling accidental first-finger strokes automatically when a second finger lands.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
 - **`src/hooks/useCustomSwatches.ts`**: Persists user-saved custom palette swatches to `localStorage` with hex validation and deduplication.
 - **`src/hooks/useEditorPreferences.ts`**: Persists Dark/Light editor theme (`data-theme` on `<html>`) and right inspector sidebar collapsed state in `localStorage`.
