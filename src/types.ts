@@ -225,6 +225,25 @@ export interface PixelSelection {
 }
 
 /**
+ * Lossless pixel clipboard entry captured from a selection, active layer, or pasted image.
+ */
+export interface PixelClipboardData {
+  shape: SelectionShape;
+  /** Bounding-box width in grid pixels. */
+  width: number;
+  /** Bounding-box height in grid pixels. */
+  height: number;
+  /** Original top-left X coordinate in the source canvas. */
+  originX: number;
+  /** Original top-left Y coordinate in the source canvas. */
+  originY: number;
+  /** Relative coordinates (`0..width-1`, `0..height-1`) aligned 1:1 with `pixels`. */
+  points: GridPoint[];
+  /** Pixel colors aligned 1:1 with `points` (`null` preserves underlying pixels on paste). */
+  pixels: PixelColor[];
+}
+
+/**
  * Visual selection overlay passed to the canvas renderer (outline + optional floating pixels).
  */
 export interface CanvasSelectionOverlay {

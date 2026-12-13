@@ -131,8 +131,8 @@ export function StatusBar({
         )}
         <span>
           {selection
-            ? `Selected ${selection.basePoints.length} px · Drag / Arrows to move · Enter apply · Del clear · Esc cancel`
-            : 'X Mirror · Ctrl+S Save · [ / ] Tabs · ? Help'}
+            ? `Selected ${selection.basePoints.length} px · Ctrl+C/X Copy/Cut · Drag / Arrows move · Enter apply · Del clear · Esc cancel`
+            : 'Ctrl+C/X/V Copy/Paste · X Mirror · Ctrl+S Save · ? Help'}
         </span>
       </div>
     </footer>

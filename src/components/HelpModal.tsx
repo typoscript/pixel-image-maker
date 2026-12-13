@@ -27,9 +27,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Drag with Pen or Eraser for gap-free pixel strokes. Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap to 45 deg, squares, or circles. Press X to cycle Mirror Symmetry (Horizontal, Vertical, or 4-Way) with live dashed center guide lines.',
   },
   {
-    title: 'Select, Move & Auto Outline',
+    title: 'Select, Copy/Paste & Auto Outline',
     description:
-      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape) or Ctrl/Cmd+A. Drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate) or press Auto Outline (O) for a 1px 4-Way/8-Way outer border.',
+      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape) or Ctrl/Cmd+A. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs (and pastes external clipboard images as floating pixels). Drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate) or press Auto Outline (O) for a 1px 4-Way/8-Way outer border.',
   },
   {
     title: 'Favorite Colors (1-9)',
@@ -80,6 +80,9 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     heading: 'Canvas & History',
     entries: [
       { keys: ['Ctrl/Cmd', '+', 'A'], action: 'Select entire active layer' },
+      { keys: ['Ctrl/Cmd', '+', 'C'], action: 'Copy selection or active layer' },
+      { keys: ['Ctrl/Cmd', '+', 'X'], action: 'Cut selection or active layer' },
+      { keys: ['Ctrl/Cmd', '+', 'V'], action: 'Paste pixels (or external image)' },
       { keys: ['Arrows'], action: 'Nudge selection 1px (Shift: 5px)' },
       { keys: ['Enter', '/', 'Del'], action: 'Apply / Delete active selection' },
       { keys: ['Ctrl/Cmd', '+', 'S'], action: 'Save workspace project (.pim.json)' },

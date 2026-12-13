@@ -25,6 +25,7 @@ import {
 import { getNextSymmetryMode } from './engine/symmetry';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
+import { usePixelClipboard } from './hooks/usePixelClipboard';
 import { useSplitView } from './hooks/useSplitView';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
 import {
@@ -447,6 +448,21 @@ export function App() {
     });
   }, []);
 
+  const handleActivateSelectTool = useCallback(() => {
+    setActiveTool('select');
+  }, []);
+
+  const pixelClipboard = usePixelClipboard({
+    disabled: isImportOpen || isExportOpen || isHelpOpen,
+    activeLayerBuffer: activeLayer.buffer,
+    isActiveLayerVisible: activeLayer.visible,
+    selection,
+    onCommitActiveLayerBuffer: workspace.commitActiveLayerBuffer,
+    onChangeSelection: setSelection,
+    onActivateSelectTool: handleActivateSelectTool,
+    onNotify: showProjectNotice,
+  });
+
   useEditorShortcuts({
     disabled: isImportOpen || isExportOpen || isHelpOpen,
     hasSelection: selection !== null,
@@ -457,6 +473,8 @@ export function App() {
     onZoomReset: workspace.zoomReset,
     onSelectTool: handleSelectTool,
     onSelectAll: handleSelectAll,
+    onCopy: pixelClipboard.copySelection,
+    onCut: pixelClipboard.cutSelection,
     onNudgeSelection: handleNudgeSelection,
     onCommitSelection: () => commitActiveSelection(selection),
     onCancelSelection: handleCancelSelection,
@@ -511,6 +529,8 @@ export function App() {
           outlineColor={outlineColor}
           outlineConnectivity={outlineConnectivity}
           canApplyAutoOutline={activeLayer.visible}
+          canCopyCut={activeLayer.visible}
+          canPaste={activeLayer.visible && pixelClipboard.hasClipboard}
           showGrid={showGrid}
           canUndo={canUndo(activeDocument.history)}
           canRedo={canRedo(activeDocument.history)}
@@ -527,6 +547,9 @@ export function App() {
           onToggleGrid={() => setShowGrid((prev) => !prev)}
           onUndo={handleUndo}
           onRedo={handleRedo}
+          onCut={pixelClipboard.cutSelection}
+          onCopy={pixelClipboard.copySelection}
+          onPaste={pixelClipboard.pasteClipboard}
           onZoomIn={workspace.zoomIn}
           onZoomOut={workspace.zoomOut}
           onZoomReset={workspace.zoomReset}

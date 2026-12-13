@@ -40,6 +40,7 @@ pixel-image-maker/
 │   │   └── toolCursors.ts         # Custom 24x24 inline SVG cursors per drawing/shape tool & fill mode
 │   ├── engine/
 │   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> single-buffer & multi-layer renderer
+│   │   ├── clipboard.ts           # Pixel Copy/Cut/Paste, PNG clipboard sync & image paste decoder
 │   │   ├── colorQuantizer.ts      # Weighted median-cut RGB palette quantization
 │   │   ├── colorUtils.ts          # Hex/RGB validation, normalization, and formatting helpers
 │   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
@@ -59,6 +60,7 @@ pixel-image-maker/
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts with input-focus protection
 │   │   ├── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
+│   │   ├── usePixelClipboard.ts   # Workspace Copy/Cut/Paste & OS clipboard image interop hook
 │   │   ├── useSplitView.ts        # Multi-pane split view state & workspace tab synchronization
 │   │   └── useWorkspaceDocuments.ts # Atomic multi-canvas documents, layers, history & opacity commits
 │   ├── styles/
@@ -109,6 +111,8 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/selection.ts`**
   - Reuses `getRectanglePixels` and `getEllipsePixels` from `shapeTools.ts` for marquee masks (`createSelectionFromBounds`, `createFullCanvasSelection`) and provides iterative 4-connected Magic Wand flood selection (`createWandSelection`, supporting both same-color regions and `Shift+Click` whole-shape selection).
   - Handles lifting pixels off the active layer (cut or `Alt+Drag` duplicate), translating selections (`translateSelection`), committing floating pixels while preserving underlying pixels through transparent holes (`commitSelectionToBuffer`), and deleting selected regions (`deleteSelectionFromBuffer`).
+- **`src/engine/clipboard.ts`**
+  - Extracts lossless `PixelClipboardData` from active selections (including floating pixels) or full active layers (`copySelectionToClipboard`, `cutSelectionToClipboard`), creates floating `PixelSelection` pastes preserving original coordinates or centering across different canvas sizes (`createPastedSelection`), exports `1x` transparent PNG blobs for system clipboard sync (`exportClipboardToPngBlob`), and decodes pasted external image files (`decodeImageFileToClipboardData`).
 - **`src/engine/drawingTools.ts`**
   - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`), iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`), while re-exporting shape helpers from `shapeTools.ts`.
 - **`src/engine/layers.ts`**
@@ -138,8 +142,9 @@ React components own presentation, user input events, and view state, delegating
 - **`src/index.css` & `src/styles/*`**: Organizes dark theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), inspector panels (`panels.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
 - **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shape` / `marquee` / `move-selection`), Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
-- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/L/R/C`, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
+- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+A/C/X/S`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/M/L/R/C`, `O` auto outline, `X` symmetry, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
 - **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.
+- **`src/hooks/usePixelClipboard.ts`**: Manages workspace-wide lossless Copy, Cut, and Paste across layers and canvas tabs, syncs copied pixel regions to the system clipboard as `1x` PNGs, and handles native `paste` events (`Ctrl/Cmd+V`) for both in-app pixel data and external clipboard images.
 - **`src/hooks/useSplitView.ts`**: Encapsulates multi-pane Split View state (up to 8 unique panes), duplicate-tab prevention, pane drag rearrangement, and active-pane synchronization across tab selection, creation, import, and closing.
 - **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing (free of nested `setState`), per-document layer stacks, undo/redo history, zoom levels, and single-snapshot opacity slider commits via shared document-update helpers.
 - **`src/components/InlineEditableText.tsx`**: Reusable double-click inline renaming component shared by `DocumentTabBar.tsx` and `LayersPanel.tsx`.

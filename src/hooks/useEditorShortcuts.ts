@@ -11,6 +11,8 @@ export interface UseEditorShortcutsOptions {
   onZoomReset: () => void;
   onSelectTool: (tool: DrawingTool) => void;
   onSelectAll: () => void;
+  onCopy: () => void;
+  onCut: () => void;
   onNudgeSelection: (dx: number, dy: number) => void;
   onCommitSelection: () => void;
   onCancelSelection: () => void;
@@ -84,6 +86,8 @@ export function useEditorShortcuts({
   onZoomReset,
   onSelectTool,
   onSelectAll,
+  onCopy,
+  onCut,
   onNudgeSelection,
   onCommitSelection,
   onCancelSelection,
@@ -116,6 +120,16 @@ export function useEditorShortcuts({
         if (key === 'a') {
           event.preventDefault();
           onSelectAll();
+          return;
+        }
+        if ((key === 'c' || event.code === 'KeyC') && !event.shiftKey) {
+          event.preventDefault();
+          onCopy();
+          return;
+        }
+        if ((key === 'x' || event.code === 'KeyX') && !event.shiftKey) {
+          event.preventDefault();
+          onCut();
           return;
         }
         if (key === 'z' && !event.shiftKey) {
@@ -270,6 +284,8 @@ export function useEditorShortcuts({
     onZoomReset,
     onSelectTool,
     onSelectAll,
+    onCopy,
+    onCut,
     onNudgeSelection,
     onCommitSelection,
     onCancelSelection,
