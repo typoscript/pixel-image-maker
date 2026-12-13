@@ -16,6 +16,10 @@ import { clampBrushSize } from './engine/drawingTools';
 import { canRedo, canUndo } from './engine/history';
 import { updateActiveLayerBuffer } from './engine/layers';
 import { applyAutoOutline } from './engine/outline';
+import {
+  extractPaletteFromBuffer,
+  replaceColorInBuffer,
+} from './engine/paletteTools';
 import { getPixel } from './engine/pixelBuffer';
 import {
   commitSelectionToBuffer,
@@ -275,6 +279,55 @@ export function App() {
     setOutlineConnectivity((prev) => (prev === '4-way' ? '8-way' : '4-way'));
   }, []);
 
+  const handleReplaceColor = useCallback(
+    (sourceColor: HexColor, targetColor: HexColor) => {
+      if (!activeLayer.visible) {
+        persistence.showNotice('error', 'Unhide the active layer before replacing colors.');
+        return;
+      }
+
+      let targetBuffer = activeLayer.buffer;
+      let maskPoints: GridPoint[] | null = null;
+      let hadFloatingSelection = false;
+
+      if (selection) {
+        maskPoints = getTranslatedSelectionPoints(selection);
+        if (selection.floatingPixels !== null) {
+          hadFloatingSelection = true;
+          targetBuffer = commitSelectionToBuffer(activeLayer.buffer, selection).buffer;
+        }
+      }
+
+      const result = replaceColorInBuffer(
+        targetBuffer,
+        sourceColor,
+        targetColor,
+        maskPoints,
+      );
+
+      if (hadFloatingSelection) {
+        setSelection(null);
+      }
+
+      if (result.changed) {
+        workspace.commitActiveLayerBuffer(result.buffer);
+        persistence.showNotice(
+          'info',
+          `Replaced ${result.replacedCount} px (${sourceColor.toUpperCase()} → ${targetColor.toUpperCase()})`,
+        );
+      } else {
+        if (hadFloatingSelection) {
+          workspace.commitActiveLayerBuffer(targetBuffer);
+        }
+        persistence.showNotice(
+          'info',
+          `No ${sourceColor.toUpperCase()} pixels found in ${selection ? 'selection' : 'active layer'}`,
+        );
+      }
+    },
+    [activeLayer.visible, activeLayer.buffer, selection, workspace, persistence],
+  );
+
   const handleTransform = useCallback(
     (action: TransformAction) => {
       if (!activeLayer.visible) {
@@ -464,6 +517,11 @@ export function App() {
     onOpenHelp: () => setIsHelpOpen(true),
   });
 
+  const canvasColors = useMemo(
+    () => extractPaletteFromBuffer(compositedBuffer),
+    [compositedBuffer],
+  );
+
   const hoveredColor = hoverPoint
     ? getPixel(compositedBuffer, hoverPoint.x, hoverPoint.y)
     : null;
@@ -602,12 +660,16 @@ export function App() {
             lastSavedFavoriteSlot={lastSavedFavoriteSlot}
             isDefaultFavorites={isDefaultFavorites}
             swatches={DEFAULT_SWATCHES}
+            canvasColors={canvasColors}
             customSwatches={customSwatches}
+            hasSelection={selection !== null}
+            canReplaceColor={activeLayer.visible}
             onSelectColor={setActiveColor}
             onSelectFavorite={handleSelectFavorite}
             onSaveFavorite={handleSaveFavorite}
             onResetFavorites={handleResetFavorites}
             onAddSwatch={addCustomSwatch}
+            onReplaceColor={handleReplaceColor}
           />
           <LayersPanel
             stack={activeStack}

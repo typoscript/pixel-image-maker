@@ -39,6 +39,7 @@ pixel-image-maker/
 │   │   └── Toolbar.tsx            # Top header bar for history, clipboard, view/zoom, project I/O & export
 │   ├── constants/
 │   │   ├── editor.ts              # Default palettes, favorite defaults, zoom steps, and tool labels
+│   │   ├── palettes.ts            # Curated classic pixel-art palette presets (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy)
 │   │   └── toolCursors.ts         # Custom 24x24 inline SVG cursors per drawing/shape tool & fill mode
 │   ├── engine/
 │   │   ├── __tests__/             # Vitest unit tests for pure graphics engine modules
@@ -53,6 +54,7 @@ pixel-image-maker/
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
 │   │   ├── layers.ts              # Multi-layer stack management & Porter-Duff compositing
 │   │   ├── outline.ts             # Automatic 1px 4-way / 8-way outer border generator
+│   │   ├── paletteTools.ts        # Canvas palette color extraction & scoped Color Replace engine
 │   │   ├── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
 │   │   ├── selection.ts           # Rect/Ellipse marquee selection, floating pixel lift/move & delete
 │   │   ├── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
@@ -118,6 +120,8 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Performs drift-free horizontal/vertical flips and 90-degree clockwise/counter-clockwise rotations on both full `PixelBuffer` layers (`transformPixelBuffer`) and active `PixelSelection` masks (`transformSelection`, lifting static selections into editable floating pixels).
 - **`src/engine/outline.ts`**
   - Generates a 1px outer border (`applyAutoOutline`) around opaque pixels in either `4-way` (cardinal neighbors) or `8-way` (including diagonals) mode across the whole layer or scoped to an active selection mask without overwriting existing opaque pixels.
+- **`src/engine/paletteTools.ts`**
+  - Extracts unique opaque colors sorted by frequency from a `PixelBuffer` (`extractPaletteFromBuffer`) and performs atomic exact-color replacement across the active layer or scoped to a selection mask (`replaceColorInBuffer`).
 - **`src/engine/selection.ts`**
   - Reuses `getRectanglePixels` and `getEllipsePixels` from `shapeTools.ts` for marquee masks (`createSelectionFromBounds`, `createFullCanvasSelection`) and provides iterative 4-connected Magic Wand flood selection (`createWandSelection`, supporting both same-color regions and `Shift+Click` whole-shape selection).
   - Handles lifting pixels off the active layer (cut or `Alt+Drag` duplicate), translating selections (`translateSelection`), committing floating pixels while preserving underlying pixels through transparent holes (`commitSelectionToBuffer`), and deleting selected regions (`deleteSelectionFromBuffer`).
@@ -165,7 +169,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/Toolbar.tsx`**: Primary workspace header bar containing history (`Undo`/`Redo`), clipboard (`Cut`/`Copy`/`Paste`), viewport controls (`Grid`/zoom), project file `Open`/`Save`, `Clear`, `Import`, `Export`, and Help (`?`).
 - **`src/components/ToolOptionsBar.tsx`**: Secondary pixel-editing bar below the header containing drawing/shape tools (`Pen`, `Eraser`, `Fill`, `Eyedropper`, `Select`, `Line`, `Rect`, `Ellipse`), contextual tool options (Brush Size `1..8px` + `Pixel-Perfect` toggle for Pen/Eraser, `Rect`/`Ellipse`/`Wand` selection masks, or `Outline`/`Filled` shape modes), Mirror Symmetry, Flip/Rotate transforms, and Auto Outline controls.
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
-- **`src/components/PalettePanel.tsx`**: Provides 9 numbered favorite color slots (`1`-`9`) with active highlight, click-to-select, right-click/`+`/Shift+key overwrite, active color indicator, native color picker, `#RRGGBB` hex input, curated 32-color default swatches, and custom saved swatches.
+- **`src/components/PalettePanel.tsx`**: Provides 9 numbered favorite color slots (`1`-`9`) with active highlight, click-to-select, right-click/`+`/Shift+key overwrite, active color indicator, native color picker, `#RRGGBB` hex input, switchable classic palette presets (`Default 32`, `PICO-8`, `Sweetie 16`, `Endesga 32`, `NES Classic`, `Game Boy`), live `Canvas Colors` extraction, custom saved swatches, and a collapsible scoped **Color Replace** utility.
 - **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, displays custom tool cursors and hover pixel indicator, and delegates pointer interactions to `useCanvasInteraction`.
 - **`src/components/CanvasSplitStage.tsx`**: Coordinates single view and recursive multi-pane drag-to-split layout trees up to 8 unique panes with compact styling at 5+ panes.
 - **`src/components/SplitPaneView.tsx`**: Renders an individual split pane with a draggable header bar for rearranging panes, duplicate-protected document selector, close button, and per-pane drop preview overlays.

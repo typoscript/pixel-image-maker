@@ -32,9 +32,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape) or Ctrl/Cmd+A. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs (plus external clipboard images). Flip or rotate selections or active layers with Shift+H / Shift+V / Shift+L / Shift+R, drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate), or press Auto Outline (O) for a 1px border.',
   },
   {
-    title: 'Favorite Colors (1-9)',
+    title: 'Color Palettes, Favorites (1-9) & Color Replace',
     description:
-      'Press 1-9 to select a slot immediately. Click the pencil icon, click an already-selected slot, or double-click any slot to pick a custom color. Shift+1-9 or right-click saves the active color.',
+      'Press 1-9 to select a favorite slot (Shift+1-9 or right-click to save). Switch between classic pixel palettes (Default 32, PICO-8, Sweetie 16, Endesga 32, NES, Game Boy) or live Canvas Colors, and click Replace to swap any color across the active selection or layer.',
   },
   {
     title: 'Layers Panel & Alpha Lock',

@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import {
+  CANVAS_COLORS_PRESET_ID,
+  PALETTE_PRESETS,
+  PALETTE_PRESET_STORAGE_KEY,
+} from '../constants/palettes';
 import { isValidHexColor, normalizeHexColor } from '../engine/colorUtils';
+import type { ExtractedColorEntry } from '../engine/paletteTools';
 import type { HexColor } from '../types';
 
 export interface PalettePanelProps {
@@ -9,17 +15,42 @@ export interface PalettePanelProps {
   lastSavedFavoriteSlot?: number | null;
   isDefaultFavorites?: boolean;
   swatches: readonly HexColor[];
+  canvasColors?: readonly ExtractedColorEntry[];
   customSwatches?: readonly HexColor[];
+  hasSelection?: boolean;
+  canReplaceColor?: boolean;
   onSelectColor: (color: HexColor) => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number, nextColor?: HexColor) => void;
   onResetFavorites?: () => void;
   onAddSwatch?: (color: HexColor) => void;
+  onReplaceColor?: (sourceColor: HexColor, targetColor: HexColor) => void;
+}
+
+function loadSavedPresetId(): string {
+  const defaultId = PALETTE_PRESETS[0]?.id ?? 'default-32';
+  if (typeof window === 'undefined') {
+    return defaultId;
+  }
+  try {
+    const saved = window.localStorage.getItem(PALETTE_PRESET_STORAGE_KEY);
+    if (
+      saved &&
+      (saved === CANVAS_COLORS_PRESET_ID ||
+        PALETTE_PRESETS.some((preset) => preset.id === saved))
+    ) {
+      return saved;
+    }
+    return defaultId;
+  } catch {
+    return defaultId;
+  }
 }
 
 /**
- * Color palette panel featuring 9 keyboard-accessible favorite color slots (`1`-`9`)
- * with inline direct color pickers, active color controls, and pixel-art swatches.
+ * Color palette panel featuring 9 keyboard-accessible favorite color slots (`1`-`9`),
+ * active color controls, curated pixel-art palette presets, live canvas color extraction,
+ * custom swatches, and a scoped Color Replace utility.
  */
 export function PalettePanel({
   activeColor,
@@ -27,16 +58,63 @@ export function PalettePanel({
   lastSavedFavoriteSlot = null,
   isDefaultFavorites = true,
   swatches,
+  canvasColors = [],
   customSwatches = [],
+  hasSelection = false,
+  canReplaceColor = true,
   onSelectColor,
   onSelectFavorite,
   onSaveFavorite,
   onResetFavorites,
   onAddSwatch,
+  onReplaceColor,
 }: PalettePanelProps) {
   const favoritePickerRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [hexInput, setHexInput] = useState<string>(activeColor.toUpperCase());
   const [hexError, setHexError] = useState<string | null>(null);
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(loadSavedPresetId);
+  const [isReplaceOpen, setIsReplaceOpen] = useState<boolean>(false);
+  const [replaceFrom, setReplaceFrom] = useState<HexColor>('#000000');
+  const [replaceTo, setReplaceTo] = useState<HexColor>(activeColor);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    try {
+      window.localStorage.setItem(PALETTE_PRESET_STORAGE_KEY, selectedPresetId);
+    } catch {
+      // Ignore storage quota or private-mode restrictions.
+    }
+  }, [selectedPresetId]);
+
+  const activePresetSwatches = useMemo<readonly HexColor[]>(() => {
+    if (selectedPresetId === CANVAS_COLORS_PRESET_ID) {
+      return canvasColors.map((entry) => entry.color);
+    }
+    const preset = PALETTE_PRESETS.find((item) => item.id === selectedPresetId);
+    return preset ? preset.colors : swatches;
+  }, [selectedPresetId, canvasColors, swatches]);
+
+  const canvasColorCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const entry of canvasColors) {
+      map.set(entry.color.toLowerCase(), entry.count);
+    }
+    return map;
+  }, [canvasColors]);
+
+  const handleToggleReplacePanel = (): void => {
+    setIsReplaceOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        const defaultFrom = canvasColors[0]?.color ?? activeColor;
+        setReplaceFrom(defaultFrom);
+        setReplaceTo(activeColor);
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     setHexInput(activeColor.toUpperCase());
@@ -88,7 +166,9 @@ export function PalettePanel({
   };
 
   const isAlreadySaved =
-    swatches.some((color) => color.toLowerCase() === activeColor.toLowerCase()) ||
+    activePresetSwatches.some(
+      (color) => color.toLowerCase() === activeColor.toLowerCase(),
+    ) ||
     customSwatches.some((color) => color.toLowerCase() === activeColor.toLowerCase());
 
   return (
@@ -241,23 +321,183 @@ export function PalettePanel({
         </p>
       )}
 
-      <div className="swatch-grid" role="group" aria-label="Default Color Swatches">
-        {swatches.map((swatch) => {
-          const isSelected = swatch.toLowerCase() === activeColor.toLowerCase();
-          return (
-            <button
-              key={swatch}
-              type="button"
-              className={`swatch-btn ${isSelected ? 'is-active' : ''}`}
-              style={{ backgroundColor: swatch }}
-              aria-label={`Select color ${swatch.toUpperCase()}`}
-              aria-pressed={isSelected}
-              title={swatch.toUpperCase()}
-              onClick={() => onSelectColor(swatch)}
-            />
-          );
-        })}
+      <div className="palette-preset-bar">
+        <select
+          className="palette-preset-select"
+          value={selectedPresetId}
+          aria-label="Color Palette Preset"
+          title="Switch between curated pixel-art palettes or live Canvas Colors"
+          onChange={(event) => setSelectedPresetId(event.target.value)}
+        >
+          {PALETTE_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.name}
+            </option>
+          ))}
+          <option value={CANVAS_COLORS_PRESET_ID}>
+            Canvas Colors ({canvasColors.length})
+          </option>
+        </select>
+
+        {onReplaceColor && (
+          <button
+            type="button"
+            className={`palette-replace-toggle ${isReplaceOpen ? 'is-active' : ''}`}
+            aria-expanded={isReplaceOpen}
+            title="Replace one color with another across the selection or active layer"
+            onClick={handleToggleReplacePanel}
+          >
+            Replace
+          </button>
+        )}
       </div>
+
+      {activePresetSwatches.length > 0 ? (
+        <div
+          className="swatch-grid"
+          role="group"
+          aria-label={
+            selectedPresetId === CANVAS_COLORS_PRESET_ID
+              ? 'Canvas Extracted Colors'
+              : 'Palette Color Swatches'
+          }
+        >
+          {activePresetSwatches.map((swatch) => {
+            const isSelected = swatch.toLowerCase() === activeColor.toLowerCase();
+            const count =
+              selectedPresetId === CANVAS_COLORS_PRESET_ID
+                ? canvasColorCountMap.get(swatch.toLowerCase())
+                : undefined;
+            const tooltip =
+              count !== undefined
+                ? `${swatch.toUpperCase()} · ${count} px`
+                : swatch.toUpperCase();
+            return (
+              <button
+                key={swatch}
+                type="button"
+                className={`swatch-btn ${isSelected ? 'is-active' : ''}`}
+                style={{ backgroundColor: swatch }}
+                aria-label={`Select color ${swatch.toUpperCase()}`}
+                aria-pressed={isSelected}
+                title={tooltip}
+                onClick={() => onSelectColor(swatch)}
+              />
+            );
+          })}
+        </div>
+      ) : (
+        <p className="palette-empty-hint">
+          Draw pixels on the canvas to extract colors.
+        </p>
+      )}
+
+      {isReplaceOpen && onReplaceColor && (
+        <section className="color-replace-box" aria-label="Color Replace">
+          <div className="panel-header">
+            <span className="field-label">Replace Color</span>
+            <span className="panel-badge">
+              {hasSelection ? 'Selection' : 'Layer'}
+            </span>
+          </div>
+
+          <div className="color-replace-row">
+            <div className="replace-color-slot">
+              <label
+                className="replace-swatch-btn"
+                style={{ backgroundColor: replaceFrom }}
+                title={`Source color (${replaceFrom.toUpperCase()}) - Click to pick`}
+              >
+                <input
+                  type="color"
+                  className="native-color-input"
+                  value={replaceFrom}
+                  aria-label="Source Color to Replace"
+                  onChange={(event) => {
+                    const normalized = normalizeHexColor(event.target.value);
+                    if (normalized) {
+                      setReplaceFrom(normalized);
+                    }
+                  }}
+                />
+              </label>
+              <div className="replace-slot-meta">
+                <span className="replace-slot-hex">{replaceFrom.toUpperCase()}</span>
+                <button
+                  type="button"
+                  className="link-action-btn"
+                  title="Set source color to current active color"
+                  onClick={() => setReplaceFrom(activeColor)}
+                >
+                  Use Active
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="replace-swap-btn"
+              title="Swap From and To colors"
+              aria-label="Swap Source and Target Colors"
+              onClick={() => {
+                setReplaceFrom(replaceTo);
+                setReplaceTo(replaceFrom);
+              }}
+            >
+              ⇄
+            </button>
+
+            <div className="replace-color-slot">
+              <label
+                className="replace-swatch-btn"
+                style={{ backgroundColor: replaceTo }}
+                title={`Target color (${replaceTo.toUpperCase()}) - Click to pick`}
+              >
+                <input
+                  type="color"
+                  className="native-color-input"
+                  value={replaceTo}
+                  aria-label="Replacement Target Color"
+                  onChange={(event) => {
+                    const normalized = normalizeHexColor(event.target.value);
+                    if (normalized) {
+                      setReplaceTo(normalized);
+                    }
+                  }}
+                />
+              </label>
+              <div className="replace-slot-meta">
+                <span className="replace-slot-hex">{replaceTo.toUpperCase()}</span>
+                <button
+                  type="button"
+                  className="link-action-btn"
+                  title="Set target color to current active color"
+                  onClick={() => setReplaceTo(activeColor)}
+                >
+                  Use Active
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn-secondary replace-apply-btn"
+            disabled={
+              !canReplaceColor ||
+              replaceFrom.toLowerCase() === replaceTo.toLowerCase()
+            }
+            title={
+              hasSelection
+                ? `Replace ${replaceFrom.toUpperCase()} with ${replaceTo.toUpperCase()} inside active selection`
+                : `Replace ${replaceFrom.toUpperCase()} with ${replaceTo.toUpperCase()} on active layer`
+            }
+            onClick={() => onReplaceColor(replaceFrom, replaceTo)}
+          >
+            Replace in {hasSelection ? 'Selection' : 'Active Layer'}
+          </button>
+        </section>
+      )}
 
       {customSwatches.length > 0 && (
         <>
