@@ -150,8 +150,16 @@ export function filterPixelPerfectPoints(
 }
 
 /**
+ * Returns `true` when `(x, y)` lies on the 2x2 Bayer checkerboard dither lattice.
+ */
+export function isDitherCell(x: number, y: number): boolean {
+  return ((Math.trunc(x) + Math.trunc(y)) & 1) === 0;
+}
+
+/**
  * Plots an arbitrary list of integer grid points onto `buffer` with the given pixel color.
  * When `alphaLock` is `true`, transparent pixels cannot be painted and opaque pixels cannot be erased.
+ * When `ditherMode` is `true`, only pixels on the 2x2 checkerboard lattice are modified.
  * Returns the original buffer reference when no in-bounds pixel changes.
  */
 export function drawPixelPoints(
@@ -160,6 +168,7 @@ export function drawPixelPoints(
   color: PixelColor,
   symmetryMode: SymmetryMode = 'none',
   alphaLock: boolean = false,
+  ditherMode: boolean = false,
 ): ToolOperationResult {
   if (alphaLock && color === null) {
     return { buffer, changed: false };
@@ -173,6 +182,9 @@ export function drawPixelPoints(
 
   for (const point of effectivePoints) {
     if (!isWithinBounds(buffer, point.x, point.y)) {
+      continue;
+    }
+    if (ditherMode && !isDitherCell(point.x, point.y)) {
       continue;
     }
 
@@ -220,10 +232,18 @@ export function drawStrokeSegment(
   symmetryMode: SymmetryMode = 'none',
   brushSize: number = 1,
   alphaLock: boolean = false,
+  ditherMode: boolean = false,
 ): ToolOperationResult {
   const linePoints = getBresenhamLinePoints(start, end);
   const brushPoints = expandPointsWithBrush(linePoints, brushSize);
-  return drawPixelPoints(buffer, brushPoints, color, symmetryMode, alphaLock);
+  return drawPixelPoints(
+    buffer,
+    brushPoints,
+    color,
+    symmetryMode,
+    alphaLock,
+    ditherMode,
+  );
 }
 
 /**
@@ -361,6 +381,7 @@ export function applyDrawingTool(
   symmetryMode: SymmetryMode = 'none',
   brushSize: number = 1,
   alphaLock: boolean = false,
+  ditherMode: boolean = false,
 ): ToolOperationResult {
   switch (tool) {
     case 'pencil':
@@ -372,6 +393,7 @@ export function applyDrawingTool(
         symmetryMode,
         brushSize,
         alphaLock,
+        ditherMode,
       );
     case 'eraser':
       return drawStrokeSegment(
@@ -382,7 +404,13 @@ export function applyDrawingTool(
         symmetryMode,
         brushSize,
         alphaLock,
+        false,
       );
+    case 'shade':
+      return {
+        buffer,
+        changed: false,
+      };
     case 'fill':
       return floodFill(buffer, point, activeColor, symmetryMode, alphaLock);
     case 'eyedropper':

@@ -6,6 +6,7 @@ import type {
   HexColor,
   OutlineConnectivity,
   SelectionShape,
+  ShadeMode,
   ShapeFillMode,
   SymmetryMode,
   TransformAction,
@@ -15,6 +16,9 @@ export interface ToolOptionsBarProps {
   activeTool: DrawingTool;
   brushSize: number;
   pixelPerfect: boolean;
+  ditherMode: boolean;
+  shadeMode: ShadeMode;
+  shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   symmetryMode: SymmetryMode;
@@ -27,6 +31,9 @@ export interface ToolOptionsBarProps {
   onSelectTool: (tool: DrawingTool) => void;
   onChangeBrushSize: (size: number) => void;
   onTogglePixelPerfect: () => void;
+  onToggleDitherMode: () => void;
+  onChangeShadeMode: (mode: ShadeMode) => void;
+  onToggleShadeHueShift: () => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
   onCycleSymmetryMode: () => void;
@@ -68,6 +75,19 @@ const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
         <path d="M22 21H7" />
         <path d="m5 11 9 9" />
+      </svg>
+    ),
+  },
+  {
+    id: 'shade',
+    label: 'Shade',
+    shortcut: 'S',
+    tooltip: 'Shading Tool (S) - Darken or Lighten opaque pixels (Hold Alt to invert)',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 3v18" />
+        <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
       </svg>
     ),
   },
@@ -167,6 +187,9 @@ export function ToolOptionsBar({
   activeTool,
   brushSize,
   pixelPerfect,
+  ditherMode,
+  shadeMode,
+  shadeHueShift,
   shapeFillMode,
   selectionShape,
   symmetryMode,
@@ -179,6 +202,9 @@ export function ToolOptionsBar({
   onSelectTool,
   onChangeBrushSize,
   onTogglePixelPerfect,
+  onToggleDitherMode,
+  onChangeShadeMode,
+  onToggleShadeHueShift,
   onChangeShapeFillMode,
   onChangeSelectionShape,
   onCycleSymmetryMode,
@@ -188,11 +214,12 @@ export function ToolOptionsBar({
   onApplyAutoOutline,
   onToggleOutlineConnectivity,
 }: ToolOptionsBarProps) {
-  const showBrushOptions = activeTool === 'pencil' || activeTool === 'eraser';
+  const showBrushOptions =
+    activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade';
   const showShapeFillOptions =
     activeTool === 'rectangle' || activeTool === 'ellipse';
   const isPixelPerfectActive =
-    activeTool === 'pencil' && pixelPerfect && brushSize === 1;
+    activeTool === 'pencil' && pixelPerfect && brushSize === 1 && !ditherMode;
 
   return (
     <section className="tool-options-bar" aria-label="Drawing Tools and Options">
@@ -246,22 +273,85 @@ export function ToolOptionsBar({
               +
             </button>
             {activeTool === 'pencil' && (
-              <button
-                type="button"
-                className={`toolbar-btn ${isPixelPerfectActive ? 'is-active' : ''}`}
-                aria-pressed={isPixelPerfectActive}
-                title="Pixel-Perfect Mode (P) - Removes L-shaped corner doubles on 1px diagonal strokes"
-                onClick={onTogglePixelPerfect}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <rect x="3" y="17" width="4" height="4" rx="0.5" />
-                  <rect x="7" y="13" width="4" height="4" rx="0.5" />
-                  <rect x="11" y="9" width="4" height="4" rx="0.5" />
-                  <rect x="15" y="5" width="4" height="4" rx="0.5" />
-                </svg>
-                <span>Pixel-Perfect</span>
-                <kbd className="toolbar-kbd">P</kbd>
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={`toolbar-btn ${isPixelPerfectActive ? 'is-active' : ''}`}
+                  aria-pressed={isPixelPerfectActive}
+                  title="Pixel-Perfect Mode (P) - Removes L-shaped corner doubles on 1px diagonal strokes"
+                  onClick={onTogglePixelPerfect}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <rect x="3" y="17" width="4" height="4" rx="0.5" />
+                    <rect x="7" y="13" width="4" height="4" rx="0.5" />
+                    <rect x="11" y="9" width="4" height="4" rx="0.5" />
+                    <rect x="15" y="5" width="4" height="4" rx="0.5" />
+                  </svg>
+                  <span>Pixel-Perfect</span>
+                  <kbd className="toolbar-kbd">P</kbd>
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-btn ${ditherMode ? 'is-active' : ''}`}
+                  aria-pressed={ditherMode}
+                  title="2x2 Dither Mode (D) - Paints a 50% checkerboard pattern for smooth pixel gradients"
+                  onClick={onToggleDitherMode}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <rect x="2" y="2" width="3" height="3" />
+                    <rect x="8" y="2" width="3" height="3" />
+                    <rect x="5" y="5" width="3" height="3" />
+                    <rect x="11" y="5" width="3" height="3" />
+                    <rect x="2" y="8" width="3" height="3" />
+                    <rect x="8" y="8" width="3" height="3" />
+                    <rect x="5" y="11" width="3" height="3" />
+                    <rect x="11" y="11" width="3" height="3" />
+                  </svg>
+                  <span>Dither</span>
+                  <kbd className="toolbar-kbd">D</kbd>
+                </button>
+              </>
+            )}
+            {activeTool === 'shade' && (
+              <>
+                <button
+                  type="button"
+                  className={`toolbar-btn ${shadeMode === 'darken' ? 'is-active' : ''}`}
+                  aria-pressed={shadeMode === 'darken'}
+                  title="Darken pixels for shadows (Hold Alt while dragging to Lighten)"
+                  onClick={() => onChangeShadeMode('darken')}
+                >
+                  <span>Darken</span>
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-btn ${shadeMode === 'lighten' ? 'is-active' : ''}`}
+                  aria-pressed={shadeMode === 'lighten'}
+                  title="Lighten pixels for highlights (Hold Alt while dragging to Darken)"
+                  onClick={() => onChangeShadeMode('lighten')}
+                >
+                  <span>Lighten</span>
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-btn ${shadeHueShift ? 'is-active' : ''}`}
+                  aria-pressed={shadeHueShift}
+                  title="Hue Shift - Shifts highlights warmer toward yellow and shadows cooler toward indigo"
+                  onClick={onToggleShadeHueShift}
+                >
+                  <span>Hue Shift</span>
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-btn ${ditherMode ? 'is-active' : ''}`}
+                  aria-pressed={ditherMode}
+                  title="2x2 Dither Mode (D) - Shades in a 50% checkerboard pattern"
+                  onClick={onToggleDitherMode}
+                >
+                  <span>Dither</span>
+                  <kbd className="toolbar-kbd">D</kbd>
+                </button>
+              </>
             )}
           </div>
         )}

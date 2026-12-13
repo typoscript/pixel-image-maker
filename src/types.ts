@@ -66,11 +66,17 @@ export type SelectionShape = 'rectangle' | 'ellipse' | 'wand';
 export type OutlineConnectivity = '4-way' | '8-way';
 
 /**
+ * Direction of the Shading brush tool (`darken` for shadows, `lighten` for highlights).
+ */
+export type ShadeMode = 'darken' | 'lighten';
+
+/**
  * Available interactive drawing tools.
  */
 export type DrawingTool =
   | 'pencil'
   | 'eraser'
+  | 'shade'
   | 'fill'
   | 'eyedropper'
   | 'select'
@@ -122,6 +128,9 @@ export interface CanvasToolOptions {
   activeTool: DrawingTool;
   brushSize: number;
   pixelPerfect: boolean;
+  ditherMode: boolean;
+  shadeMode: ShadeMode;
+  shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   symmetryMode: SymmetryMode;

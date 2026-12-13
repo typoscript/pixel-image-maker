@@ -22,9 +22,9 @@ interface ShortcutGroup {
 
 const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
-    title: 'Drawing, Brush Size, Pixel-Perfect & Mirror Symmetry',
+    title: 'Drawing, Shading, Dither & Mirror Symmetry',
     description:
-      'Drag with Pen or Eraser for gap-free pixel strokes. Adjust Brush Size (1-8px) with , / . keys, or press P for Pixel-Perfect mode (removes L-shaped corner doubles on 1px diagonal strokes). Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap, or press X to cycle Mirror Symmetry.',
+      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert). Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for 2x2 Dither checkerboard shading, or press X to cycle Mirror Symmetry.',
   },
   {
     title: 'Select, Transform & Auto Outline',
@@ -59,6 +59,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     entries: [
       { keys: ['B'], action: 'Pen tool' },
       { keys: ['E'], action: 'Eraser tool' },
+      { keys: ['S'], action: 'Shade tool (Darken/Lighten, Alt: invert)' },
       { keys: ['G'], action: 'Flood Fill tool' },
       { keys: ['I'], action: 'Eyedropper tool' },
       { keys: ['M'], action: 'Select & Move tool (Rect / Ellipse / Wand)' },
@@ -69,6 +70,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['X'], action: 'Cycle Mirror Symmetry (Off / H / V / 4-Way)' },
       { keys: [',', '/', '.'], action: 'Decrease / Increase brush size (1-8px)' },
       { keys: ['P'], action: 'Toggle Pixel-Perfect 1px Pen mode' },
+      { keys: ['D'], action: 'Toggle 2x2 Dither checkerboard mode' },
     ],
   },
   {

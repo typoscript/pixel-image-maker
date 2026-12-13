@@ -61,6 +61,7 @@ export const DEFAULT_ZOOM_INDEX = 3; // 100%
 export const TOOL_LABELS: Record<DrawingTool, string> = {
   pencil: 'Pen',
   eraser: 'Eraser',
+  shade: 'Shade',
   fill: 'Fill',
   eyedropper: 'Eyedropper',
   select: 'Select',

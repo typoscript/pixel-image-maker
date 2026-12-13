@@ -24,6 +24,7 @@ import {
   isPointInSelection,
   liftSelectionPixels,
 } from '../engine/selection';
+import { shadeStrokeSegment } from '../engine/shading';
 import { expandPointsWithSymmetry } from '../engine/symmetry';
 import type {
   CanvasPreviewOverlay,
@@ -35,6 +36,7 @@ import type {
   PixelBuffer,
   PixelSelection,
   SelectionShape,
+  ShadeMode,
   ShapeTool,
 } from '../types';
 
@@ -48,6 +50,14 @@ type InteractionSession =
       draftBuffer: PixelBuffer;
       rawPath: GridPoint[];
       usePixelPerfect: boolean;
+      lastPoint: GridPoint | null;
+      changed: boolean;
+    }
+  | {
+      kind: 'shade';
+      mode: ShadeMode;
+      draftBuffer: PixelBuffer;
+      visitedIndices: Set<number>;
       lastPoint: GridPoint | null;
       changed: boolean;
     }
@@ -124,6 +134,9 @@ export function useCanvasInteraction({
     activeTool,
     brushSize,
     pixelPerfect,
+    ditherMode,
+    shadeMode,
+    shadeHueShift,
     shapeFillMode,
     selectionShape,
     symmetryMode,
@@ -257,7 +270,7 @@ export function useCanvasInteraction({
       renderSelectionState(session.selection);
       return;
     }
-    if (session.kind === 'stroke') {
+    if (session.kind === 'stroke' || session.kind === 'shade') {
       drawStackToCanvas(session.draftBuffer, null, null);
       return;
     }
@@ -369,7 +382,8 @@ export function useCanvasInteraction({
           onChangeSelection(session.selection);
           return;
         }
-        case 'stroke': {
+        case 'stroke':
+        case 'shade': {
           if (session.changed) {
             onCommitActiveLayerBuffer(session.draftBuffer);
           }
@@ -517,8 +531,39 @@ export function useCanvasInteraction({
       return;
     }
 
+    if (activeTool === 'shade') {
+      const effectiveMode: ShadeMode = event.altKey
+        ? shadeMode === 'darken'
+          ? 'lighten'
+          : 'darken'
+        : shadeMode;
+      const visitedIndices = new Set<number>();
+      const initialShade = shadeStrokeSegment(
+        activeLayerBuffer,
+        point,
+        point,
+        { mode: effectiveMode, hueShift: shadeHueShift },
+        visitedIndices,
+        symmetryMode,
+        brushSize,
+        ditherMode,
+      );
+      sessionRef.current = {
+        kind: 'shade',
+        mode: effectiveMode,
+        draftBuffer: initialShade.buffer,
+        visitedIndices,
+        lastPoint: point,
+        changed: initialShade.changed,
+      };
+      if (initialShade.changed) {
+        drawStackToCanvas(initialShade.buffer, null, null);
+      }
+      return;
+    }
+
     const usePixelPerfect =
-      activeTool === 'pencil' && pixelPerfect && brushSize === 1;
+      activeTool === 'pencil' && pixelPerfect && brushSize === 1 && !ditherMode;
     const initialResult = applyDrawingTool(
       activeLayerBuffer,
       activeTool,
@@ -530,6 +575,7 @@ export function useCanvasInteraction({
       symmetryMode,
       brushSize,
       activeLayerAlphaLock,
+      ditherMode,
     );
     sessionRef.current = {
       kind: 'stroke',
@@ -641,6 +687,37 @@ export function useCanvasInteraction({
       return;
     }
 
+    if (session.kind === 'shade') {
+      if (!point) {
+        session.lastPoint = null;
+        return;
+      }
+      if (
+        session.lastPoint &&
+        session.lastPoint.x === point.x &&
+        session.lastPoint.y === point.y
+      ) {
+        return;
+      }
+      const nextShade = shadeStrokeSegment(
+        session.draftBuffer,
+        session.lastPoint ?? point,
+        point,
+        { mode: session.mode, hueShift: shadeHueShift },
+        session.visitedIndices,
+        symmetryMode,
+        brushSize,
+        ditherMode,
+      );
+      session.draftBuffer = nextShade.buffer;
+      session.lastPoint = point;
+      if (nextShade.changed) {
+        session.changed = true;
+        drawStackToCanvas(nextShade.buffer, null, null);
+      }
+      return;
+    }
+
     if (session.kind !== 'stroke') {
       return;
     }
@@ -696,6 +773,7 @@ export function useCanvasInteraction({
       symmetryMode,
       brushSize,
       activeLayerAlphaLock,
+      ditherMode,
     );
 
     session.draftBuffer = nextResult.buffer;

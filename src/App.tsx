@@ -54,6 +54,7 @@ import type {
   PixelSelection,
   ResizeAnchor,
   SelectionShape,
+  ShadeMode,
   ShapeFillMode,
   SymmetryMode,
   TransformAction,
@@ -63,6 +64,9 @@ export function App() {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
   const [brushSize, setBrushSize] = useState<number>(1);
   const [pixelPerfect, setPixelPerfect] = useState<boolean>(false);
+  const [ditherMode, setDitherMode] = useState<boolean>(false);
+  const [shadeMode, setShadeMode] = useState<ShadeMode>('darken');
+  const [shadeHueShift, setShadeHueShift] = useState<boolean>(true);
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
   const [symmetryMode, setSymmetryMode] = useState<SymmetryMode>('none');
@@ -106,6 +110,9 @@ export function App() {
       activeTool,
       brushSize,
       pixelPerfect,
+      ditherMode,
+      shadeMode,
+      shadeHueShift,
       shapeFillMode,
       selectionShape,
       symmetryMode,
@@ -117,6 +124,9 @@ export function App() {
       activeTool,
       brushSize,
       pixelPerfect,
+      ditherMode,
+      shadeMode,
+      shadeHueShift,
       shapeFillMode,
       selectionShape,
       symmetryMode,
@@ -219,9 +229,18 @@ export function App() {
       const next = !prev;
       if (next) {
         setBrushSize(1);
+        setDitherMode(false);
       }
       return next;
     });
+  }, []);
+
+  const handleToggleDitherMode = useCallback(() => {
+    setDitherMode((prev) => !prev);
+  }, []);
+
+  const handleToggleShadeHueShift = useCallback(() => {
+    setShadeHueShift((prev) => !prev);
   }, []);
 
   const handleDeleteSelection = useCallback(() => {
@@ -552,6 +571,7 @@ export function App() {
     onDecreaseBrushSize: handleDecreaseBrushSize,
     onIncreaseBrushSize: handleIncreaseBrushSize,
     onTogglePixelPerfect: handleTogglePixelPerfect,
+    onToggleDitherMode: handleToggleDitherMode,
     onSaveProject: persistence.saveProjectFile,
     onOpenAdjustColor: handleOpenAdjustColor,
     onSelectFavorite: handleSelectFavorite,
@@ -622,6 +642,9 @@ export function App() {
         activeTool={activeTool}
         brushSize={brushSize}
         pixelPerfect={pixelPerfect}
+        ditherMode={ditherMode}
+        shadeMode={shadeMode}
+        shadeHueShift={shadeHueShift}
         shapeFillMode={shapeFillMode}
         selectionShape={selectionShape}
         symmetryMode={symmetryMode}
@@ -634,6 +657,9 @@ export function App() {
         onSelectTool={handleSelectTool}
         onChangeBrushSize={handleChangeBrushSize}
         onTogglePixelPerfect={handleTogglePixelPerfect}
+        onToggleDitherMode={handleToggleDitherMode}
+        onChangeShadeMode={setShadeMode}
+        onToggleShadeHueShift={handleToggleShadeHueShift}
         onChangeShapeFillMode={setShapeFillMode}
         onChangeSelectionShape={setSelectionShape}
         onCycleSymmetryMode={handleCycleSymmetryMode}
@@ -688,6 +714,8 @@ export function App() {
             activeTool={activeTool}
             brushSize={brushSize}
             pixelPerfect={pixelPerfect}
+            ditherMode={ditherMode}
+            shadeMode={shadeMode}
             selectionShape={selectionShape}
             shapeFillMode={shapeFillMode}
             symmetryMode={symmetryMode}

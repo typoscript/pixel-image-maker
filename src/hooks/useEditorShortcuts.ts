@@ -23,6 +23,7 @@ export interface UseEditorShortcutsOptions {
   onDecreaseBrushSize: () => void;
   onIncreaseBrushSize: () => void;
   onTogglePixelPerfect: () => void;
+  onToggleDitherMode: () => void;
   onSaveProject: () => void;
   onOpenAdjustColor: () => void;
   onSelectFavorite: (slotIndex: number) => void;
@@ -67,6 +68,7 @@ function getFavoriteSlotIndexFromEvent(event: KeyboardEvent): number | null {
 const TOOL_SHORTCUT_MAP: Readonly<Record<string, DrawingTool>> = {
   b: 'pencil',
   e: 'eraser',
+  s: 'shade',
   g: 'fill',
   i: 'eyedropper',
   m: 'select',
@@ -103,6 +105,7 @@ export function useEditorShortcuts({
   onDecreaseBrushSize,
   onIncreaseBrushSize,
   onTogglePixelPerfect,
+  onToggleDitherMode,
   onSaveProject,
   onOpenAdjustColor,
   onSelectFavorite,
@@ -318,6 +321,12 @@ export function useEditorShortcuts({
         return;
       }
 
+      if (key === 'd' || event.code === 'KeyD') {
+        event.preventDefault();
+        onToggleDitherMode();
+        return;
+      }
+
       const nextTool = TOOL_SHORTCUT_MAP[key];
       if (nextTool) {
         event.preventDefault();
@@ -349,6 +358,7 @@ export function useEditorShortcuts({
     onDecreaseBrushSize,
     onIncreaseBrushSize,
     onTogglePixelPerfect,
+    onToggleDitherMode,
     onSaveProject,
     onOpenAdjustColor,
     onSelectFavorite,

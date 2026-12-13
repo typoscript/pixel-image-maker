@@ -192,4 +192,24 @@ describe('drawingTools & shapeTools', () => {
     expect(getPixel(fillOpaque.buffer, 3, 2)).toBe('#00ff00');
     expect(countOpaquePixels(fillOpaque.buffer)).toBe(2);
   });
+
+  it('paints a 2x2 checkerboard pattern when ditherMode is enabled', () => {
+    const buffer = createPixelBuffer(8, 8);
+    // 4x4 brush centered at (3, 3) covers 16 cells; 2x2 dither paints exactly 8 checkerboard cells
+    const dithered = drawStrokeSegment(
+      buffer,
+      { x: 3, y: 3 },
+      { x: 3, y: 3 },
+      '#ff004d',
+      'none',
+      4,
+      false,
+      true,
+    );
+    expect(dithered.changed).toBe(true);
+    expect(countOpaquePixels(dithered.buffer)).toBe(8);
+    expect(getPixel(dithered.buffer, 2, 2)).toBe('#ff004d');
+    expect(getPixel(dithered.buffer, 3, 2)).toBeNull();
+    expect(getPixel(dithered.buffer, 3, 3)).toBe('#ff004d');
+  });
 });

@@ -6,6 +6,7 @@ import type {
   PixelColor,
   PixelSelection,
   SelectionShape,
+  ShadeMode,
   ShapeFillMode,
   SymmetryMode,
 } from '../types';
@@ -18,6 +19,8 @@ export interface StatusBarProps {
   activeTool: DrawingTool;
   brushSize: number;
   pixelPerfect: boolean;
+  ditherMode: boolean;
+  shadeMode: ShadeMode;
   selectionShape: SelectionShape;
   shapeFillMode: ShapeFillMode;
   symmetryMode: SymmetryMode;
@@ -46,6 +49,8 @@ export function StatusBar({
   activeTool,
   brushSize,
   pixelPerfect,
+  ditherMode,
+  shadeMode,
   selectionShape,
   shapeFillMode,
   symmetryMode,
@@ -75,14 +80,27 @@ export function StatusBar({
         <span className="status-item">
           Tool: <span className="status-mono">{TOOL_LABELS[activeTool]}</span>
         </span>
-        {(activeTool === 'pencil' || activeTool === 'eraser') && (
+        {(activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade') && (
           <span className="status-item">
             Size: <span className="status-mono">{brushSize}px</span>
           </span>
         )}
-        {activeTool === 'pencil' && pixelPerfect && brushSize === 1 && (
+        {activeTool === 'shade' && (
+          <span className="status-item">
+            Mode:{' '}
+            <span className="status-mono status-accent">
+              {shadeMode === 'darken' ? 'Darken' : 'Lighten'} (Alt: invert)
+            </span>
+          </span>
+        )}
+        {activeTool === 'pencil' && pixelPerfect && brushSize === 1 && !ditherMode && (
           <span className="status-item">
             <span className="status-mono status-accent">Pixel-Perfect</span>
+          </span>
+        )}
+        {(activeTool === 'pencil' || activeTool === 'shade') && ditherMode && (
+          <span className="status-item">
+            <span className="status-mono status-accent">2x2 Dither</span>
           </span>
         )}
         {activeTool === 'select' && (

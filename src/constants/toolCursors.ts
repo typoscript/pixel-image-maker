@@ -45,6 +45,16 @@ const BASE_CURSORS: Record<
     4,
     20,
   ),
+  shade: makeSvgCursor(
+    `
+      ${PRECISION_CROSSHAIR}
+      <circle cx="17.5" cy="17.5" r="4.5" stroke="#ffffff" stroke-width="2.8"/>
+      <circle cx="17.5" cy="17.5" r="4.5" fill="#f8fafc" stroke="#111827" stroke-width="1.4"/>
+      <path d="M17.5 13a4.5 4.5 0 0 0 0 9Z" fill="#111827"/>
+    `,
+    9,
+    9,
+  ),
   fill: makeSvgCursor(
     `
       <path d="M6.5 11.5L13 5l6 6-6.5 6.5a1.5 1.5 0 0 1-2.1 0l-3.9-3.9a1.5 1.5 0 0 1 0-2.1Z" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>

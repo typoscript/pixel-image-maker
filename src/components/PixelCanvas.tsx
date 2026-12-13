@@ -89,7 +89,9 @@ export function PixelCanvas({
 
   const canvasDimensions = getCanvasDimensions(layerStack, { pixelScale, zoom });
   const isBrushTool =
-    toolOptions.activeTool === 'pencil' || toolOptions.activeTool === 'eraser';
+    toolOptions.activeTool === 'pencil' ||
+    toolOptions.activeTool === 'eraser' ||
+    toolOptions.activeTool === 'shade';
   const effectiveBrushSize = isBrushTool ? Math.max(1, toolOptions.brushSize) : 1;
 
   let hoverRect: { x: number; y: number; width: number; height: number } | null = null;

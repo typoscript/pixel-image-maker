@@ -9,8 +9,9 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 - **Customizable Grid Sizes (`8x8` to `100x100`):** Switch instantly between `8x8`, `16x16`, `32x32`, `64x64`, and `100x100` presets or enter custom width and height dimensions with `Top-Left` or `Center` resize anchoring while preserving existing pixels.
 - **High-Performance Canvas Rendering, Panning & Live Preview:** Renders the entire grid on a single HTML5 `<canvas>` with crisp integer scaling (`imageSmoothingEnabled = false`), transparency checkerboard background, optional grid lines, smooth zoom controls (`25%` to `400%`), `Space + Drag` / Middle-Mouse panning, and a collapsible sidebar **Live Preview** card (`1x` / `2x` / `4x` over Checkerboard, Dark, or Light backgrounds).
 - **Complete Drawing Toolkit:**
-  - **Pen (`B`) & Brush Size (`, / .`) + Pixel-Perfect (`P`):** Continuous stroke drawing using Bresenham's line algorithm with adjustable square brush sizes (`1px`–`8px`), live brush-sized hover outline, and optional **Pixel-Perfect** mode that removes L-shaped corner doubles on `1px` diagonal strokes.
+  - **Pen (`B`) & Brush Size (`, / .`) + Pixel-Perfect (`P`) + 2x2 Dither (`D`):** Continuous stroke drawing using Bresenham's line algorithm with adjustable square brush sizes (`1px`–`8px`), live brush-sized hover outline, optional **Pixel-Perfect** mode (removes L-shaped corner doubles on `1px` diagonal strokes), and **2x2 Dither** checkerboard mode for crisp pixel gradients.
   - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation and configurable brush size (`1px`–`8px`).
+  - **Shade (`S`):** Darken (shadow) or Lighten (highlight) existing opaque pixels in smooth single-pass steps per stroke (hold `Alt` to invert direction on the fly), with classic pixel-art **Hue Shift** (warmer highlights toward yellow, cooler shadows toward indigo), brush sizes (`1px`–`8px`), Mirror Symmetry, and optional **2x2 Dither**.
   - **Flood Fill (`G`):** Iterative stack-based 4-connected fill engineered to run safely up to `100x100` without call-stack overflow.
   - **Eyedropper (`I`):** Sample any color directly from the composited canvas into the active palette.
   - **Select, Copy/Paste, Transform & Move (`M`):** Select regions using `Rect`, `Ellipse` (`Shift` locks square/circle), `Wand` (click a contiguous color region or `Shift+Click` an entire connected multi-color shape), or `Ctrl/Cmd+A` (full layer). Copy (`Ctrl/Cmd+C`), Cut (`Ctrl/Cmd+X`), and Paste (`Ctrl/Cmd+V`) pixels seamlessly across layers and canvas tabs (plus system clipboard PNG sync and external image pasting as floating pixels), flip (`Shift+H` / `Shift+V`) or rotate 90° (`Shift+L` / `Shift+R`) either the active selection or the whole active layer, drag or nudge with Arrow keys (`1px`, `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
@@ -36,6 +37,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | --- | --- |
 | `B` | Select **Pen** tool |
 | `E` | Select **Eraser** tool |
+| `S` | Select **Shade** tool (Darken/Lighten opaque pixels, `Alt` inverts) |
 | `G` | Select **Flood Fill** tool |
 | `I` | Select **Eyedropper** tool |
 | `M` | Select **Marquee / Wand Select & Move** tool (`Rect` / `Ellipse` / `Wand`) |
@@ -46,6 +48,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `X` | Cycle **Mirror Symmetry** (`Off` → `Horizontal` → `Vertical` → `4-Way`) |
 | `,` / `.` | Decrease / Increase **Brush Size** (`1px`–`8px`) |
 | `P` | Toggle **Pixel-Perfect** `1px` Pen mode |
+| `D` | Toggle **2x2 Dither** checkerboard mode (Pen / Shade) |
 | `Ctrl+S` / `Cmd+S` | **Save Project** file (`.pim.json`) with all tabs, layers, and split layout |
 | `Ctrl+A` / `Cmd+A` | **Select All** pixels on the active layer |
 | `Ctrl+C` / `Cmd+C` | **Copy** active selection (or opaque active layer) to clipboard |
