@@ -59,6 +59,7 @@ export interface UseCanvasInteractionParams {
 export interface UseCanvasInteractionResult {
   hoverPoint: GridPoint | null;
   isActiveLayerEditable: boolean;
+  isRightClickSampling: boolean;
   cancelActiveInteraction: () => void;
   handlePointerDown: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
   handlePointerMove: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
@@ -100,6 +101,7 @@ export function useCanvasInteraction({
 
   const sessionRef = useRef<InteractionSession>(IDLE_SESSION);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
+  const [isRightClickSampling, setIsRightClickSampling] = useState<boolean>(false);
 
   const activeLayer = getActiveLayer(layerStack);
   const activeLayerBuffer = activeLayer.buffer;
@@ -193,6 +195,7 @@ export function useCanvasInteraction({
   // Cancel any stale session if the active layer or canvas dimensions change externally.
   useEffect(() => {
     sessionRef.current = IDLE_SESSION;
+    setIsRightClickSampling(false);
   }, [layerStack.activeLayerId, layerStack.width, layerStack.height]);
 
   // Re-render whenever layer stack, selection, zoom, pixelScale, or grid visibility changes.
@@ -266,6 +269,7 @@ export function useCanvasInteraction({
     (cancel: boolean = false) => {
       const session = sessionRef.current;
       sessionRef.current = IDLE_SESSION;
+      setIsRightClickSampling(false);
 
       switch (session.kind) {
         case 'idle':
@@ -341,7 +345,8 @@ export function useCanvasInteraction({
   );
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
-    if (event.button !== 0) {
+    const isRightButton = event.button === 2;
+    if (event.button !== 0 && !isRightButton) {
       return;
     }
 
@@ -365,8 +370,11 @@ export function useCanvasInteraction({
       return;
     }
 
-    if (activeTool === 'eyedropper') {
+    if (isRightButton || activeTool === 'eyedropper') {
       sessionRef.current = { kind: 'sample' };
+      if (isRightButton) {
+        setIsRightClickSampling(true);
+      }
       const result = applyDrawingTool(compositedBuffer, 'eyedropper', point, activeColor);
       if (result.pickedColor) {
         onPickColor(result.pickedColor);
@@ -641,6 +649,7 @@ export function useCanvasInteraction({
   return {
     hoverPoint,
     isActiveLayerEditable,
+    isRightClickSampling,
     cancelActiveInteraction,
     handlePointerDown,
     handlePointerMove,

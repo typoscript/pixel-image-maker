@@ -66,7 +66,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['E'], action: 'Eraser tool' },
       { keys: ['S'], action: 'Shade tool (Darken/Lighten, Alt: invert)' },
       { keys: ['G'], action: 'Flood Fill tool' },
-      { keys: ['I'], action: 'Eyedropper tool' },
+      { keys: ['I'], action: 'Eyedropper tool (or Right-Click canvas anytime)' },
       { keys: ['M'], action: 'Select & Move tool (Rect / Ellipse / Wand)' },
       { keys: ['L'], action: 'Line tool (Shift: snap 45 deg)' },
       { keys: ['R'], action: 'Rectangle tool (Shift: square)' },

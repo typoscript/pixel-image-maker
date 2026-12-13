@@ -68,6 +68,7 @@ export function PixelCanvas({
   const {
     hoverPoint,
     isActiveLayerEditable,
+    isRightClickSampling,
     cancelActiveInteraction,
     handlePointerDown,
     handlePointerMove,
@@ -142,13 +143,15 @@ export function PixelCanvas({
     ? 'grabbing'
     : isSpacePressed
       ? 'grab'
-      : getToolCursor(
-          toolOptions.activeTool,
-          toolOptions.shapeFillMode,
-          !isActiveLayerEditable,
-          toolOptions.selectionShape,
-          isHoveringSelection,
-        );
+      : isRightClickSampling
+        ? getToolCursor('eyedropper', toolOptions.shapeFillMode, false)
+        : getToolCursor(
+            toolOptions.activeTool,
+            toolOptions.shapeFillMode,
+            !isActiveLayerEditable,
+            toolOptions.selectionShape,
+            isHoveringSelection,
+          );
 
   const handleCanvasPointerDown = (
     event: ReactPointerEvent<HTMLCanvasElement>,

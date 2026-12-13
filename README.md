@@ -13,7 +13,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
   - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation and configurable brush size (`1px`–`8px`).
   - **Shade (`S`):** Darken (shadow) or Lighten (highlight) existing opaque pixels in smooth single-pass steps per stroke (hold `Alt` to invert direction on the fly), with classic pixel-art **Hue Shift** (warmer highlights toward yellow, cooler shadows toward indigo), brush sizes (`1px`–`8px`), Mirror Symmetry, and optional **2x2 Dither**.
   - **Flood Fill (`G`):** Iterative stack-based 4-connected fill engineered to run safely up to `100x100` without call-stack overflow.
-  - **Eyedropper (`I`):** Sample any color directly from the composited canvas into the active palette.
+  - **Eyedropper (`I` or Right-Click anytime):** Sample any color directly from the composited canvas into the active palette — right-click (or right-click drag) anywhere on the canvas with any tool selected to pick colors instantaneously without switching tools.
   - **Select, Copy/Paste, Transform & Move (`M`):** Select regions using `Rect`, `Ellipse` (`Shift` locks square/circle), `Wand` (click a contiguous color region or `Shift+Click` an entire connected multi-color shape), or `Ctrl/Cmd+A` (full layer). Copy (`Ctrl/Cmd+C`), Cut (`Ctrl/Cmd+X`), and Paste (`Ctrl/Cmd+V`) pixels seamlessly across layers and canvas tabs (plus system clipboard PNG sync and external image pasting as floating pixels), flip (`Shift+H` / `Shift+V`) or rotate 90° (`Shift+L` / `Shift+R`) either the active selection or the whole active layer, drag or nudge with Arrow keys (`1px`, `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
   - **Drag-Based Shapes (`L` Line, `R` Rectangle, `C` Ellipse):** Real-time non-destructive canvas preview during drag, `Outline` / `Filled` mode toggle, atomic single-step Undo on release, and `Shift` constraint for 45° lines, perfect squares, and circles.
   - **Auto Outline (`O`):** Automatically paints a crisp 1px outer border (`4-Way` cardinal edges or `8-Way` thick sticker corners) around opaque pixels in the current selection or entire active layer using its own dedicated outline color picker (defaults to `#000000`) without changing your brush color.
@@ -40,7 +40,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `E` | Select **Eraser** tool |
 | `S` | Select **Shade** tool (Darken/Lighten opaque pixels, `Alt` inverts) |
 | `G` | Select **Flood Fill** tool |
-| `I` | Select **Eyedropper** tool |
+| `I` (or `Right-Click` on canvas) | Select **Eyedropper** tool / instantly sample color without switching tools |
 | `M` | Select **Marquee / Wand Select & Move** tool (`Rect` / `Ellipse` / `Wand`) |
 | `L` | Select **Line** tool (`Shift` snaps to 45°) |
 | `R` | Select **Rectangle** tool (`Shift` locks square) |
