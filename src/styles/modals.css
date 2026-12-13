@@ -392,13 +392,13 @@
 }
 
 .btn-secondary.is-danger-text {
-  color: #fca5a5;
+  color: var(--danger-text);
   border-color: rgba(239, 68, 68, 0.35);
 }
 
 .btn-secondary.is-danger-text:hover:not(:disabled) {
   background: var(--danger-soft);
-  color: #fecaca;
+  color: var(--danger-text);
 }
 
 @media (max-width: 680px) {

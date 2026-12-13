@@ -1,26 +1,78 @@
 :root {
+  color-scheme: dark;
   --bg-app: #0d1017;
   --bg-surface: #151924;
   --bg-elevated: #1c2231;
+  --bg-subbar: rgba(24, 24, 34, 0.92);
   --bg-hover: #252d40;
+  --bg-hover-strong: #2f3952;
   --bg-canvas-stage: #090b10;
+  --bg-pane-active: #1a1f30;
   --border-subtle: #272f42;
   --border-strong: #39445e;
+  --border-hover: #4f5d80;
   --text-primary: #eef2ff;
   --text-secondary: #9aa6c2;
   --text-muted: #6c7894;
   --accent: #6366f1;
   --accent-hover: #4f46e5;
   --accent-soft: rgba(99, 102, 241, 0.18);
+  --accent-text: #c7d2fe;
+  --link-text: #a5b4fc;
+  --link-text-hover: #c7d2fe;
   --danger: #ef4444;
   --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-text: #fca5a5;
   --success: #22c55e;
+  --status-accent: #38bdf8;
+  --status-save-text: #6ee7b7;
+  --swatch-active-ring: #ffffff;
+  --kbd-bg: rgba(255, 255, 255, 0.08);
+  --kbd-active-bg: rgba(99, 102, 241, 0.28);
+  --stage-dot-color: rgba(255, 255, 255, 0.04);
+  --canvas-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 18px 42px rgba(0, 0, 0, 0.65);
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-app: #eef2f7;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f8fafc;
+  --bg-subbar: #f1f5f9;
+  --bg-hover: #e2e8f0;
+  --bg-hover-strong: #cbd5e1;
+  --bg-canvas-stage: #e2e8f0;
+  --bg-pane-active: #eef2ff;
+  --border-subtle: #d5dde8;
+  --border-strong: #b6c2d6;
+  --border-hover: #94a3b8;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.12);
+  --accent-text: #3730a3;
+  --link-text: #4338ca;
+  --link-text-hover: #312e81;
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --danger-text: #b91c1c;
+  --success: #16a34a;
+  --status-accent: #0284c7;
+  --status-save-text: #047857;
+  --swatch-active-ring: #0f172a;
+  --kbd-bg: rgba(15, 23, 42, 0.08);
+  --kbd-active-bg: rgba(79, 70, 229, 0.18);
+  --stage-dot-color: rgba(15, 23, 42, 0.1);
+  --canvas-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14), 0 14px 36px rgba(15, 23, 42, 0.16);
+  --shadow-lg: 0 20px 48px rgba(15, 23, 42, 0.2);
 }
 
 *,
@@ -142,8 +194,8 @@ button:disabled {
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #2f3952;
-  border-color: #4f5d80;
+  background: var(--bg-hover-strong);
+  border-color: var(--border-hover);
 }
 
 .btn-primary {
@@ -168,11 +220,11 @@ button:disabled {
   padding: 0;
   font-size: 11.5px;
   font-weight: 600;
-  color: #a5b4fc;
+  color: var(--link-text);
 }
 
 .link-action-btn:hover {
-  color: #c7d2fe;
+  color: var(--link-text-hover);
   text-decoration: underline;
 }
 
@@ -185,7 +237,7 @@ button:disabled {
 .validation-error {
   margin: 0;
   font-size: 11.5px;
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 
 .inline-rename-input {

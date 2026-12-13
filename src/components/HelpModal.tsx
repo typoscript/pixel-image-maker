@@ -112,6 +112,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['['], action: 'Switch to previous canvas tab' },
       { keys: [']'], action: 'Switch to next canvas tab' },
       { keys: ['Alt', '+', 'N'], action: 'Create new canvas tab' },
+      { keys: ['Ctrl/Cmd', '+', 'B'], action: 'Toggle right inspector sidebar (or \\)' },
       { keys: ['?'], action: 'Open Help & Shortcuts' },
       { keys: ['Esc'], action: 'Close active dialog' },
     ],

@@ -6,6 +6,8 @@ import type { DrawingTool, HexColor } from '../types';
 
 export const FAVORITE_COLORS_STORAGE_KEY = 'pixel-image-maker:favorite-colors';
 export const CUSTOM_SWATCHES_STORAGE_KEY = 'pixel-image-maker:custom-swatches';
+export const EDITOR_THEME_STORAGE_KEY = 'pixel-image-maker:theme';
+export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'pixel-image-maker:sidebar-collapsed';
 
 export const DEFAULT_FAVORITE_COLORS: readonly HexColor[] = [
   '#ef4444', // 1: Red

@@ -108,7 +108,7 @@
 
 .document-tab-close:hover {
   background: var(--danger-soft);
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 
 .document-tab-add {
@@ -128,7 +128,7 @@
 .document-tab-add:hover {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: #e0e7ff;
+  color: var(--accent-text);
 }
 
 /* Canvas Viewport & Split Stage */
@@ -229,7 +229,7 @@
 }
 
 .split-pane.is-active .split-pane-header {
-  background: #1a1f30;
+  background: var(--bg-pane-active);
   border-bottom-color: rgba(99, 102, 241, 0.45);
 }
 
@@ -304,7 +304,7 @@
 
 .split-pane-close:hover {
   background: var(--danger-soft);
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 
 /* Windows 11 / VS Code Translucent Split Drop Preview */
@@ -410,7 +410,7 @@
   place-items: center;
   padding: 28px;
   min-height: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-image: radial-gradient(var(--stage-dot-color) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
@@ -428,7 +428,7 @@
   display: inline-block;
   line-height: 0;
   border-radius: 4px;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 18px 42px rgba(0, 0, 0, 0.65);
+  box-shadow: var(--canvas-shadow);
   user-select: none;
 }
 
@@ -479,7 +479,7 @@
 }
 
 .status-accent {
-  color: #38bdf8;
+  color: var(--status-accent);
 }
 
 .status-save-badge {
@@ -487,7 +487,7 @@
   border-radius: 999px;
   background: rgba(16, 185, 129, 0.14);
   border: 1px solid rgba(52, 211, 153, 0.35);
-  color: #6ee7b7;
+  color: var(--status-save-text);
   font-size: 11px;
   font-weight: 600;
 }
@@ -495,7 +495,7 @@
 .status-save-badge.is-error {
   background: var(--danger-soft);
   border-color: rgba(248, 113, 113, 0.45);
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 
 .status-color-dot {

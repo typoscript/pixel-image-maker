@@ -29,6 +29,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
   - **PNG / WebP / JPG:** Export crisp scaled raster images (`1x`, `4x`, `8x`, `16x`) with transparent or solid background and adjustable compression quality (`WebP` / `JPG`).
   - **ICO (Multi-Size Favicon):** Package `16px`, `32px`, `48px`, and `64px` frames into a standards-compliant `.ico` file directly in the browser.
   - **SVG:** Export clean vector files that omit transparent pixels and merge adjacent identical hex colors horizontally and vertically into minimal `<rect>` elements, with live preview, markup inspection, and one-click copy/download.
+- **Dark & Light Themes + Collapsible Sidebar (`Ctrl/Cmd+B` or `\`):** Switch between dark and light editor themes with instant `localStorage` persistence, and collapse the right inspector sidebar anytime to maximize canvas space for wide or multi-pane split editing.
 - **100% Client-Side:** Runs completely in the browser with no backend required.
 
 ## Keyboard Shortcuts
@@ -70,6 +71,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `Space + Drag` (or Middle-Click Drag) | **Pan** zoomed canvas viewport |
 | `[` / `]` | Switch to **Previous / Next Canvas Tab** |
 | `Alt+N` | Create **New Canvas Tab** |
+| `Ctrl+B` / `Cmd+B` (or `\`) | Toggle **Right Inspector Sidebar** (collapse/expand) |
 | `?` | Open **Help & Keyboard Shortcuts** dialog |
 | `Esc` | Close active dialog |
 

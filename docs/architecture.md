@@ -72,6 +72,7 @@ pixel-image-maker/
 │   │   ├── useCanvasPan.ts        # Space+Drag & middle-mouse scroll panning hook for viewports
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   │   ├── useCustomSwatches.ts   # Persistent user-saved custom color swatches (`localStorage`)
+│   │   ├── useEditorPreferences.ts # Persistent Dark/Light theme and collapsible sidebar preferences
 │   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts with input-focus protection
 │   │   ├── useEditorToolState.ts  # Active tool, brush/dither/shade/symmetry/outline/overlay state
 │   │   ├── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
@@ -85,7 +86,7 @@ pixel-image-maker/
 │   │   ├── layout.css             # App shell, header, toolbar, workspace grid, and sidebar shell
 │   │   ├── modals.css             # Shared modal shell, Export, Import, and Help dialog styles
 │   │   ├── panels.css             # Size Selector, Palette/Favorites, and Layers inspector panels
-│   │   └── tokens.css             # Dark theme CSS variables, base resets, and shared form primitives
+│   │   └── tokens.css             # Dark & Light theme CSS variables, base resets, and shared form primitives
 │   ├── utils/
 │   │   ├── __tests__/             # Vitest unit tests for split layout tree, project storage & workspace state
 │   │   ├── projectStorage.ts      # `.pim.json` project serialization, validation & IndexedDB auto-save
@@ -172,7 +173,8 @@ React components own presentation, user input events, and view state, delegating
 - **`src/hooks/useCanvasPan.ts`**: Enables smooth scroll-based canvas panning via `Space + Left-Drag` or Middle-Mouse-Button Drag across single and split-view viewports.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
 - **`src/hooks/useCustomSwatches.ts`**: Persists user-saved custom palette swatches to `localStorage` with hex validation and deduplication.
-- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+A/C/X/S/U`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/S/G/I/M/L/R/C`, `,/.` brush size, `P` pixel-perfect, `D` dither, `Shift+H/V/L/R` transform, `O` auto outline, `X` symmetry, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
+- **`src/hooks/useEditorPreferences.ts`**: Persists Dark/Light editor theme (`data-theme` on `<html>`) and right inspector sidebar collapsed state in `localStorage`.
+- **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+A/C/X/S/U/B`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/S/G/I/M/L/R/C`, `,/.` brush size, `P` pixel-perfect, `D` dither, `Shift+H/V/L/R` transform, `O` auto outline, `X` symmetry, `\` sidebar toggle, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
 - **`src/hooks/useEditorToolState.ts`**: Centralizes active drawing tool, brush size, Pixel-Perfect, 2x2 Dither, Shading options, shape/selection modes, Mirror Symmetry, Auto Outline color/mode, grid visibility, and tracing reference overlay state.
 - **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.
 - **`src/hooks/usePixelClipboard.ts`**: Manages workspace-wide lossless Copy, Cut, and Paste across layers and canvas tabs, syncs copied pixel regions to the system clipboard as `1x` PNGs, and handles native `paste` events (`Ctrl/Cmd+V`) for both in-app pixel data and external clipboard images.

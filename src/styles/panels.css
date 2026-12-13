@@ -24,7 +24,7 @@
 .preset-btn.is-active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: #e0e7ff;
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -94,8 +94,8 @@
 }
 
 .favorite-slot.is-active {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 3.5px #ffffff;
+  border-color: var(--swatch-active-ring);
+  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 3.5px var(--swatch-active-ring);
   z-index: 2;
 }
 
@@ -315,7 +315,7 @@
 }
 
 .swatch-btn.is-active {
-  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 4px #ffffff;
+  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 4px var(--swatch-active-ring);
   z-index: 2;
 }
 
@@ -370,7 +370,7 @@
 .palette-replace-toggle.is-active {
   background: var(--accent-soft);
   border-color: rgba(99, 102, 241, 0.55);
-  color: #c7d2fe;
+  color: var(--accent-text);
 }
 
 .palette-empty-hint {
@@ -568,9 +568,9 @@
 }
 
 .layer-alpha-btn.is-locked {
-  background: rgba(99, 102, 241, 0.22);
+  background: var(--accent-soft);
   border-color: rgba(99, 102, 241, 0.55);
-  color: #c7d2fe;
+  color: var(--accent-text);
 }
 
 .layer-thumb-box {
@@ -646,7 +646,7 @@
 .layer-action-btn.is-danger:hover:not(:disabled) {
   background: var(--danger-soft);
   border-color: rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 
 /* Live Preview Panel */
@@ -722,7 +722,7 @@
 .preview-pill-btn.is-active {
   background: var(--accent-soft);
   border-color: rgba(99, 102, 241, 0.5);
-  color: #c7d2fe;
+  color: var(--accent-text);
 }
 
 .tile-wrap-bar {
@@ -749,7 +749,7 @@
 .tile-wrap-half-btn:hover:not(:disabled) {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: #e0e7ff;
+  color: var(--accent-text);
 }
 
 .tile-wrap-arrows {

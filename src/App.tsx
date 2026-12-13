@@ -19,6 +19,7 @@ import { extractPaletteFromBuffer } from './engine/paletteTools';
 import { getPixel } from './engine/pixelBuffer';
 import { getTranslatedSelectionPoints } from './engine/selection';
 import { useCustomSwatches } from './hooks/useCustomSwatches';
+import { useEditorPreferences } from './hooks/useEditorPreferences';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useEditorToolState } from './hooks/useEditorToolState';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
@@ -47,6 +48,7 @@ export function App() {
   const [isReferenceOpen, setIsReferenceOpen] = useState<boolean>(false);
 
   const tools = useEditorToolState();
+  const preferences = useEditorPreferences();
   const { customSwatches, addCustomSwatch } = useCustomSwatches();
 
   const clearTransientOverlay = useCallback(() => {
@@ -263,6 +265,7 @@ export function App() {
     onPrevDocument: splitView.prevDocumentOrPane,
     onNextDocument: splitView.nextDocumentOrPane,
     onNewDocument: handleCreateDocument,
+    onToggleSidebar: preferences.toggleSidebar,
     onOpenHelp: () => setIsHelpOpen(true),
   });
 
@@ -292,6 +295,8 @@ export function App() {
         </div>
 
         <Toolbar
+          theme={preferences.theme}
+          isSidebarCollapsed={preferences.isSidebarCollapsed}
           canCopyCut={activeLayer.visible}
           canPaste={activeLayer.visible && pixelClipboard.hasClipboard}
           showGrid={tools.showGrid}
@@ -302,6 +307,8 @@ export function App() {
           zoom={zoom}
           canZoomIn={activeDocument.zoomIndex < ZOOM_STEPS.length - 1}
           canZoomOut={activeDocument.zoomIndex > 0}
+          onToggleTheme={preferences.toggleTheme}
+          onToggleSidebar={preferences.toggleSidebar}
           onToggleGrid={tools.toggleGrid}
           onOpenReferenceOverlay={() => setIsReferenceOpen(true)}
           onToggleReferenceOverlayVisibility={tools.toggleReferenceVisibility}
@@ -354,7 +361,9 @@ export function App() {
         onToggleOutlineConnectivity={tools.toggleOutlineConnectivity}
       />
 
-      <div className="app-workspace">
+      <div
+        className={`app-workspace ${preferences.isSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`.trim()}
+      >
         <main className="canvas-stage-column">
           <DocumentTabBar
             documents={workspace.documents}
@@ -411,63 +420,65 @@ export function App() {
           />
         </main>
 
-        <div className="app-sidebar">
-          <LivePreviewPanel
-            buffer={compositedBuffer}
-            canWrapLayer={activeLayer.visible}
-            onWrapOffset={edits.wrapOffsetAction}
-          />
-          <SizeSelector
-            dimensions={{ width: activeStack.width, height: activeStack.height }}
-            onChangeDimensions={handleChangeDimensions}
-          />
-          <PalettePanel
-            activeColor={tools.activeColor}
-            favoriteColors={favoriteColors}
-            lastSavedFavoriteSlot={lastSavedFavoriteSlot}
-            isDefaultFavorites={isDefaultFavorites}
-            swatches={DEFAULT_SWATCHES}
-            canvasColors={canvasColors}
-            customSwatches={customSwatches}
-            hasSelection={selection !== null}
-            canReplaceColor={activeLayer.visible}
-            onSelectColor={tools.setActiveColor}
-            onSelectFavorite={handleSelectFavorite}
-            onSaveFavorite={handleSaveFavorite}
-            onResetFavorites={handleResetFavorites}
-            onAddSwatch={addCustomSwatch}
-            onReplaceColor={edits.replaceColorAction}
-          />
-          <LayersPanel
-            stack={activeStack}
-            onSelectLayer={handleSelectLayer}
-            onAddLayer={() => {
-              edits.flushSelectionIfPresent();
-              workspace.addNewLayer();
-            }}
-            onDuplicateLayer={(id) => {
-              edits.flushSelectionIfPresent();
-              workspace.duplicateLayerById(id);
-            }}
-            onDeleteLayer={(id) => {
-              setSelection(null);
-              workspace.deleteLayerById(id);
-            }}
-            onRenameLayer={workspace.renameLayerById}
-            onToggleVisibility={workspace.toggleLayerVisibility}
-            onToggleAlphaLock={workspace.toggleLayerAlphaLock}
-            onPreviewOpacity={workspace.previewLayerOpacity}
-            onCommitOpacity={workspace.commitLayerOpacity}
-            onMoveLayer={(id, dir) => {
-              edits.flushSelectionIfPresent();
-              workspace.moveLayerById(id, dir);
-            }}
-            onMergeLayerDown={(id) => {
-              edits.flushSelectionIfPresent();
-              workspace.mergeLayerDownById(id);
-            }}
-          />
-        </div>
+        {!preferences.isSidebarCollapsed && (
+          <div className="app-sidebar">
+            <LivePreviewPanel
+              buffer={compositedBuffer}
+              canWrapLayer={activeLayer.visible}
+              onWrapOffset={edits.wrapOffsetAction}
+            />
+            <SizeSelector
+              dimensions={{ width: activeStack.width, height: activeStack.height }}
+              onChangeDimensions={handleChangeDimensions}
+            />
+            <PalettePanel
+              activeColor={tools.activeColor}
+              favoriteColors={favoriteColors}
+              lastSavedFavoriteSlot={lastSavedFavoriteSlot}
+              isDefaultFavorites={isDefaultFavorites}
+              swatches={DEFAULT_SWATCHES}
+              canvasColors={canvasColors}
+              customSwatches={customSwatches}
+              hasSelection={selection !== null}
+              canReplaceColor={activeLayer.visible}
+              onSelectColor={tools.setActiveColor}
+              onSelectFavorite={handleSelectFavorite}
+              onSaveFavorite={handleSaveFavorite}
+              onResetFavorites={handleResetFavorites}
+              onAddSwatch={addCustomSwatch}
+              onReplaceColor={edits.replaceColorAction}
+            />
+            <LayersPanel
+              stack={activeStack}
+              onSelectLayer={handleSelectLayer}
+              onAddLayer={() => {
+                edits.flushSelectionIfPresent();
+                workspace.addNewLayer();
+              }}
+              onDuplicateLayer={(id) => {
+                edits.flushSelectionIfPresent();
+                workspace.duplicateLayerById(id);
+              }}
+              onDeleteLayer={(id) => {
+                setSelection(null);
+                workspace.deleteLayerById(id);
+              }}
+              onRenameLayer={workspace.renameLayerById}
+              onToggleVisibility={workspace.toggleLayerVisibility}
+              onToggleAlphaLock={workspace.toggleLayerAlphaLock}
+              onPreviewOpacity={workspace.previewLayerOpacity}
+              onCommitOpacity={workspace.commitLayerOpacity}
+              onMoveLayer={(id, dir) => {
+                edits.flushSelectionIfPresent();
+                workspace.moveLayerById(id, dir);
+              }}
+              onMergeLayerDown={(id) => {
+                edits.flushSelectionIfPresent();
+                workspace.mergeLayerDownById(id);
+              }}
+            />
+          </div>
+        )}
       </div>
 
       <ImportModal

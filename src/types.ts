@@ -71,6 +71,11 @@ export type OutlineConnectivity = '4-way' | '8-way';
 export type ShadeMode = 'darken' | 'lighten';
 
 /**
+ * UI color theme for the editor shell (`dark` or `light`).
+ */
+export type EditorTheme = 'dark' | 'light';
+
+/**
  * Available interactive drawing tools.
  */
 export type DrawingTool =

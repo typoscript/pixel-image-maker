@@ -31,6 +31,7 @@ export interface UseEditorShortcutsOptions {
   onPrevDocument: () => void;
   onNextDocument: () => void;
   onNewDocument: () => void;
+  onToggleSidebar: () => void;
   onOpenHelp: () => void;
 }
 
@@ -113,6 +114,7 @@ export function useEditorShortcuts({
   onPrevDocument,
   onNextDocument,
   onNewDocument,
+  onToggleSidebar,
   onOpenHelp,
 }: UseEditorShortcutsOptions): void {
   useEffect(() => {
@@ -133,6 +135,11 @@ export function useEditorShortcuts({
         if ((key === 'u' || event.code === 'KeyU') && !event.shiftKey) {
           event.preventDefault();
           onOpenAdjustColor();
+          return;
+        }
+        if ((key === 'b' || event.code === 'KeyB') && !event.shiftKey) {
+          event.preventDefault();
+          onToggleSidebar();
           return;
         }
         if (key === 'a') {
@@ -291,6 +298,12 @@ export function useEditorShortcuts({
         return;
       }
 
+      if (event.key === '\\' || event.code === 'Backslash') {
+        event.preventDefault();
+        onToggleSidebar();
+        return;
+      }
+
       if (key === 'o') {
         event.preventDefault();
         onApplyAutoOutline();
@@ -366,6 +379,7 @@ export function useEditorShortcuts({
     onPrevDocument,
     onNextDocument,
     onNewDocument,
+    onToggleSidebar,
     onOpenHelp,
   ]);
 }

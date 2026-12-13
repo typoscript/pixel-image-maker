@@ -1,4 +1,8 @@
+import type { EditorTheme } from '../types';
+
 export interface ToolbarProps {
+  theme: EditorTheme;
+  isSidebarCollapsed: boolean;
   canCopyCut: boolean;
   canPaste: boolean;
   showGrid: boolean;
@@ -9,6 +13,8 @@ export interface ToolbarProps {
   zoom: number;
   canZoomIn: boolean;
   canZoomOut: boolean;
+  onToggleTheme: () => void;
+  onToggleSidebar: () => void;
   onToggleGrid: () => void;
   onOpenReferenceOverlay: () => void;
   onToggleReferenceOverlayVisibility: () => void;
@@ -34,6 +40,8 @@ export interface ToolbarProps {
  * canvas actions (Clear/Import/Export/Help).
  */
 export function Toolbar({
+  theme,
+  isSidebarCollapsed,
   canCopyCut,
   canPaste,
   showGrid,
@@ -44,6 +52,8 @@ export function Toolbar({
   zoom,
   canZoomIn,
   canZoomOut,
+  onToggleTheme,
+  onToggleSidebar,
   onToggleGrid,
   onOpenReferenceOverlay,
   onToggleReferenceOverlayVisibility,
@@ -302,6 +312,60 @@ export function Toolbar({
           onClick={onOpenExport}
         >
           Export
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn toolbar-icon-btn"
+          title={
+            theme === 'dark'
+              ? 'Switch to Light Theme'
+              : 'Switch to Dark Theme'
+          }
+          aria-label={
+            theme === 'dark'
+              ? 'Switch to Light Theme'
+              : 'Switch to Dark Theme'
+          }
+          onClick={onToggleTheme}
+        >
+          {theme === 'dark' ? (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2" />
+              <path d="M12 20v2" />
+              <path d="m4.93 4.93 1.41 1.41" />
+              <path d="m17.66 17.66 1.41 1.41" />
+              <path d="M2 12h2" />
+              <path d="M20 12h2" />
+              <path d="m6.34 17.66-1.41 1.41" />
+              <path d="m19.07 4.93-1.41 1.41" />
+            </svg>
+          ) : (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          )}
+        </button>
+        <button
+          type="button"
+          className={`toolbar-btn toolbar-icon-btn ${!isSidebarCollapsed ? 'is-active' : ''}`}
+          aria-pressed={!isSidebarCollapsed}
+          aria-label={
+            isSidebarCollapsed
+              ? 'Show Inspector Sidebar'
+              : 'Hide Inspector Sidebar'
+          }
+          title={
+            isSidebarCollapsed
+              ? 'Show Inspector Sidebar (Ctrl/Cmd+B or \\)'
+              : 'Hide Inspector Sidebar (Ctrl/Cmd+B or \\)'
+          }
+          onClick={onToggleSidebar}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <line x1="15" y1="3" x2="15" y2="21" />
+          </svg>
         </button>
         <button
           type="button"
