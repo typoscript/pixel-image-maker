@@ -554,6 +554,7 @@ export function App() {
         isOpen={isExportOpen}
         buffer={compositedBuffer}
         documentName={activeDocument.name}
+        documents={workspace.documents}
         onClose={() => setIsExportOpen(false)}
       />
 

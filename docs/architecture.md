@@ -53,6 +53,7 @@ pixel-image-maker/
 │   │   ├── colorUtils.ts          # Hex/RGB/HSL conversion, validation, and normalization helpers
 │   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
 │   │   ├── exporters.ts           # Unified raster export facade (PNG/WebP/JPG) & browser downloads
+│   │   ├── exportTransforms.ts    # Transparent-border trim, uniform padding & multi-tab sprite sheet packing
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
 │   │   ├── icoExporter.ts         # Multi-size favicon `.ico` binary packer & square frame renderer
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
@@ -159,6 +160,8 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Renders crisp aspect-preserving square icon frames and packs standards-compliant multi-size `.ico` favicon binaries (`packPngBuffersToIcoBytes`, `exportBufferToIcoBlob`, `exportBufferToIcoPreviewDataUrl`).
 - **`src/engine/exporters.ts`**
   - Unified export facade rendering scaled PNG / WebP / JPEG blobs and Data URLs, triggering browser downloads (`triggerBlobDownload`, `downloadPixelBuffer`), and re-exporting `svgExporter.ts` and `icoExporter.ts`.
+- **`src/engine/exportTransforms.ts`**
+  - Computes tight opaque bounding boxes (`getOpaqueBounds`), crops transparent outer margins and applies uniform grid-pixel padding (`trimAndPadPixelBuffer`), packs multiple open tabs into uniform-cell strip or grid sprite sheets (`packSpriteSheet`), and serializes scaled JSON frame metadata (`formatSpriteSheetMetadataJson`).
 - **`src/engine/imageImporter.ts`**
   - Loads external browser-supported images (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`, `ICO`, `AVIF`) and downsamples them onto an offscreen HTML5 `<canvas>` to any grid size between `8x8` and `100x100`.
   - Supports `contain`, `cover`, and `stretch` fit modes, `smooth` or `nearest` resampling, configurable alpha transparency thresholding, and delegates color reduction to `colorQuantizer.ts`.
@@ -204,7 +207,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/LivePreviewPanel.tsx`**: Renders a collapsible real-time preview of the composited canvas at crisp integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds, with a `3x3` seamless tilemap toggle and cyclic `Wrap 50%` / `1px` edge-wrap controls in the right inspector sidebar.
 - **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, destination selection (`New Layer`, `Replace Layer`, or `New Tab`), target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview.
 - **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).
-- **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG, WebP, JPG (`1x`–`16x` scale + quality slider), multi-size ICO (`16/32/48/64px` favicon), and optimized SVG (computing merged `<rect>` descriptors once and reusing them for stats, markup preview, and Data URL preview).
+- **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG, WebP, JPG (`1x`–`16x` scale + quality slider), multi-size ICO (`16/32/48/64px` favicon), and optimized SVG, plus transparent-border trimming, uniform padding (`0–8px`), and multi-tab Sprite Sheet packing (Strip/Grid layout, cell spacing, and copyable/downloadable JSON metadata).
 
 ## Data Flow
 

@@ -54,7 +54,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Auto-Save, Project Files & Export',
     description:
-      'Your workspace tabs, layers, and split layout auto-save locally in IndexedDB so refreshes restore your session. Use Save (Ctrl/Cmd+S) and Open for portable .pim.json project files, Import for external images, or Export for PNG, SVG, WebP, JPG, and multi-size ICO.',
+      'Your workspace tabs, layers, and split layout auto-save locally in IndexedDB so refreshes restore your session. Use Save (Ctrl/Cmd+S) and Open for portable .pim.json project files, Import for external images, or Export for PNG, SVG, WebP, JPG, and multi-size ICO — with optional Trim Transparent borders, Padding (0-8px), and multi-tab Sprite Sheet packing (+ JSON frame metadata).',
   },
 ];
 
