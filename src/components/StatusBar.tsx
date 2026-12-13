@@ -149,7 +149,7 @@ export function StatusBar({
         <span>
           {selection
             ? `Selected ${selection.basePoints.length} px · Ctrl+C/X Copy/Cut · Shift+H/V/L/R Flip/Rotate · Enter apply · Esc cancel`
-            : 'Ctrl+C/X/V Copy/Paste · Shift+H/V/L/R Flip/Rotate · X Mirror · ? Help'}
+            : 'Space+Drag Pan · Ctrl+C/X/V Copy/Paste · Shift+H/V/L/R Flip/Rotate · ? Help'}
         </span>
       </div>
     </footer>

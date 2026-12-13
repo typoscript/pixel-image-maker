@@ -5,6 +5,7 @@ import { ExportModal } from './components/ExportModal';
 import { HelpModal } from './components/HelpModal';
 import { ImportModal } from './components/ImportModal';
 import { LayersPanel } from './components/LayersPanel';
+import { LivePreviewPanel } from './components/LivePreviewPanel';
 import { PalettePanel } from './components/PalettePanel';
 import { SizeSelector } from './components/SizeSelector';
 import { StatusBar } from './components/StatusBar';
@@ -590,6 +591,7 @@ export function App() {
         </main>
 
         <div className="app-sidebar">
+          <LivePreviewPanel buffer={compositedBuffer} />
           <SizeSelector
             dimensions={{ width: activeStack.width, height: activeStack.height }}
             onChangeDimensions={handleChangeDimensions}

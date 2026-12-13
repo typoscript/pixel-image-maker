@@ -414,6 +414,15 @@
   background-size: 20px 20px;
 }
 
+.canvas-viewport.is-pan-ready {
+  cursor: grab;
+}
+
+.canvas-viewport.is-panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .canvas-frame {
   position: relative;
   display: inline-block;

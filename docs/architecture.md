@@ -28,6 +28,7 @@ pixel-image-maker/
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
 │   │   ├── InlineEditableText.tsx # Reusable double-click inline rename text input component
 │   │   ├── LayersPanel.tsx        # Photoshop-style Layers inspector panel below Color Palette
+│   │   ├── LivePreviewPanel.tsx   # Compact 1x/2x/4x live preview card with Grid/Dark/Light backgrounds
 │   │   ├── Modal.tsx              # Reusable accessible modal shell (Escape/backdrop dismissal)
 │   │   ├── PalettePanel.tsx       # Favorite color slots (1-9), color picker, and swatch palette UI
 │   │   ├── PixelCanvas.tsx        # Single-<canvas> multi-layer interactive drawing viewport
@@ -60,6 +61,7 @@ pixel-image-maker/
 │   │   └── transform.ts           # Horizontal/vertical flip and 90-degree CW/CCW rotation
 │   ├── hooks/
 │   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shape/marquee/move)
+│   │   ├── useCanvasPan.ts        # Space+Drag & middle-mouse scroll panning hook for viewports
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   │   ├── useCustomSwatches.ts   # Persistent user-saved custom color swatches (`localStorage`)
 │   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts with input-focus protection
@@ -149,6 +151,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/constants/toolCursors.ts`**: Generates high-contrast 24x24 inline SVG cursors with accurate hotspots for each drawing and shape tool (including outline vs. filled badges for Rectangle and Ellipse).
 - **`src/index.css` & `src/styles/*`**: Organizes dark theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), inspector panels (`panels.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
 - **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shape` / `marquee` / `move-selection`), Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
+- **`src/hooks/useCanvasPan.ts`**: Enables smooth scroll-based canvas panning via `Space + Left-Drag` or Middle-Mouse-Button Drag across single and split-view viewports.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
 - **`src/hooks/useCustomSwatches.ts`**: Persists user-saved custom palette swatches to `localStorage` with hex validation and deduplication.
 - **`src/hooks/useEditorShortcuts.ts`**: Registers global keyboard shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+A/C/X/S`, `Ctrl/Cmd+ +/-/0` canvas-only zoom, `B/E/G/I/M/L/R/C`, `Shift+H/V/L/R` transform, `O` auto outline, `X` symmetry, `1`-`9` & `Shift+1`-`9` favorite colors, `[`/`]` tab cycling, `Alt+N` new tab, `?` help) while skipping events when dialogs are open or form fields are focused.
@@ -171,6 +174,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/utils/splitLayout.ts`**: Framework-agnostic pure tree utilities managing recursive multi-pane split layouts (same-axis flattening for equal splits, cross-axis nesting for `2x2` / `4x2` grids, duplicate-document prevention, drag-to-rearrange `movePaneInLayout`, max-8-pane cap, normalization on pane/tab close, and adjacent pane cycling).
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, visibility toggles, per-layer Alpha Lock toggles, inline renaming, opacity slider, reorder, duplicate, merge-down, and delete controls.
+- **`src/components/LivePreviewPanel.tsx`**: Renders a collapsible real-time preview of the composited canvas at crisp integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds in the right inspector sidebar.
 - **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, destination selection (`New Layer`, `Replace Layer`, or `New Tab`), target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview.
 - **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).
 - **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG, WebP, JPG (`1x`–`16x` scale + quality slider), multi-size ICO (`16/32/48/64px` favicon), and optimized SVG (computing merged `<rect>` descriptors once and reusing them for stats, markup preview, and Data URL preview).

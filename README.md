@@ -7,7 +7,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 ## Features
 
 - **Customizable Grid Sizes (`8x8` to `100x100`):** Switch instantly between `8x8`, `16x16`, `32x32`, `64x64`, and `100x100` presets or enter custom width and height dimensions with `Top-Left` or `Center` resize anchoring while preserving existing pixels.
-- **High-Performance Canvas Rendering:** Renders the entire grid on a single HTML5 `<canvas>` with crisp integer scaling (`imageSmoothingEnabled = false`), transparency checkerboard background, optional grid lines, and smooth zoom controls (`25%` to `400%`).
+- **High-Performance Canvas Rendering, Panning & Live Preview:** Renders the entire grid on a single HTML5 `<canvas>` with crisp integer scaling (`imageSmoothingEnabled = false`), transparency checkerboard background, optional grid lines, smooth zoom controls (`25%` to `400%`), `Space + Drag` / Middle-Mouse panning, and a collapsible sidebar **Live Preview** card (`1x` / `2x` / `4x` over Checkerboard, Dark, or Light backgrounds).
 - **Complete Drawing Toolkit:**
   - **Pen (`B`) & Brush Size (`, / .`) + Pixel-Perfect (`P`):** Continuous stroke drawing using Bresenham's line algorithm with adjustable square brush sizes (`1px`–`8px`), live brush-sized hover outline, and optional **Pixel-Perfect** mode that removes L-shaped corner doubles on `1px` diagonal strokes.
   - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation and configurable brush size (`1px`–`8px`).
@@ -62,6 +62,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `Ctrl++` / `Cmd++` (or `Ctrl/Cmd` + Wheel Up / Pinch Out) | **Zoom In** (canvas only) |
 | `Ctrl+-` / `Cmd+-` (or `Ctrl/Cmd` + Wheel Down / Pinch In) | **Zoom Out** (canvas only) |
 | `Ctrl+0` / `Cmd+0` | **Reset Zoom** to `100%` |
+| `Space + Drag` (or Middle-Click Drag) | **Pan** zoomed canvas viewport |
 | `[` / `]` | Switch to **Previous / Next Canvas Tab** |
 | `Alt+N` | Create **New Canvas Tab** |
 | `?` | Open **Help & Keyboard Shortcuts** dialog |
