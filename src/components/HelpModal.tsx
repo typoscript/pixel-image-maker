@@ -42,9 +42,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Inspect your sprite at crisp 1x/2x/4x scale over Checkerboard, Dark, or Light backgrounds in the top-right Live Preview panel. Enable 3x3 to preview repeating tiles seamlessly and use Wrap 50% or 1px wrap arrows to bring outer tile seams into the center for effortless touch-ups.',
   },
   {
-    title: 'Layers Panel & Alpha Lock',
+    title: 'Layers Panel, Drag Reorder & Alpha Lock',
     description:
-      'Stack multiple layers below the Color Palette. Toggle visibility, click the lock icon to enable Alpha Lock (paints only over existing opaque pixels for effortless shading), adjust opacity, reorder, duplicate, merge down, or double-click a layer name to rename it.',
+      'Stack multiple layers below the Color Palette. Drag rows to reorder, Alt+Click the eye icon to solo a layer, click the lock icon for Alpha Lock (paints only over existing opaque pixels), adjust opacity, duplicate, merge down, Flatten all visible layers, or double-click a name to rename.',
   },
   {
     title: 'Multi-Canvas Tabs & Split View',

@@ -491,6 +491,24 @@
   color: #ffffff;
 }
 
+.layer-flatten-btn {
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.layer-flatten-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
 .layers-list {
   display: flex;
   flex-direction: column;
@@ -500,6 +518,7 @@
 }
 
 .layer-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -508,7 +527,31 @@
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
+  transition: border-color 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
+}
+
+.layer-row.is-dragging {
+  opacity: 0.45;
+}
+
+.layer-row.is-drop-above::before,
+.layer-row.is-drop-below::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.layer-row.is-drop-above::before {
+  top: -3px;
+}
+
+.layer-row.is-drop-below::after {
+  bottom: -3px;
 }
 
 .layer-row:hover {

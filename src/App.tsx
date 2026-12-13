@@ -465,6 +465,7 @@ export function App() {
               }}
               onRenameLayer={workspace.renameLayerById}
               onToggleVisibility={workspace.toggleLayerVisibility}
+              onSoloLayer={workspace.soloLayerById}
               onToggleAlphaLock={workspace.toggleLayerAlphaLock}
               onPreviewOpacity={workspace.previewLayerOpacity}
               onCommitOpacity={workspace.commitLayerOpacity}
@@ -472,9 +473,18 @@ export function App() {
                 edits.flushSelectionIfPresent();
                 workspace.moveLayerById(id, dir);
               }}
+              onReorderLayer={(src, target, pos) => {
+                edits.flushSelectionIfPresent();
+                workspace.reorderLayerById(src, target, pos);
+              }}
               onMergeLayerDown={(id) => {
                 edits.flushSelectionIfPresent();
                 workspace.mergeLayerDownById(id);
+              }}
+              onFlattenLayers={() => {
+                edits.flushSelectionIfPresent();
+                workspace.flattenLayers();
+                persistence.showNotice('info', 'Flattened visible layers');
               }}
             />
           </div>

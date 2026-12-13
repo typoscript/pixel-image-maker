@@ -379,6 +379,36 @@ export function setLayerAlphaLock(
 }
 
 /**
+ * Toggles Photoshop-style Solo visibility (`Alt+Click` on eye icon):
+ * - If `layerId` is already the sole visible layer, makes all layers visible.
+ * - Otherwise hides every layer except `layerId` (and ensures `layerId` is visible).
+ */
+export function soloLayerVisibility(stack: LayerStack, layerId: string): LayerStack {
+  const target = stack.layers.find((layer) => layer.id === layerId);
+  if (!target) {
+    return stack;
+  }
+
+  if (stack.layers.length <= 1) {
+    return target.visible ? stack : setLayerVisibility(stack, layerId, true);
+  }
+
+  const isAlreadySolo =
+    target.visible &&
+    stack.layers.every((layer) => layer.id === layerId || !layer.visible);
+
+  const nextLayers = stack.layers.map((layer) => {
+    const nextVisible = isAlreadySolo ? true : layer.id === layerId;
+    return layer.visible === nextVisible ? layer : { ...layer, visible: nextVisible };
+  });
+
+  return {
+    ...stack,
+    layers: nextLayers,
+  };
+}
+
+/**
  * Sets a layer's opacity (`0..1`).
  */
 export function setLayerOpacity(
@@ -419,6 +449,53 @@ export function moveLayer(
 
   nextLayers[index] = swappedLayer;
   nextLayers[targetIndex] = movingLayer;
+
+  return {
+    ...stack,
+    layers: nextLayers,
+  };
+}
+
+/**
+ * Reorders `sourceLayerId` directly `above` (higher z-order) or `below` (lower z-order)
+ * `targetLayerId` within `stack.layers` (where index `0` is bottom and `length - 1` is top).
+ */
+export function reorderLayer(
+  stack: LayerStack,
+  sourceLayerId: string,
+  targetLayerId: string,
+  position: 'above' | 'below',
+): LayerStack {
+  if (sourceLayerId === targetLayerId) {
+    return stack;
+  }
+
+  const sourceIndex = stack.layers.findIndex((layer) => layer.id === sourceLayerId);
+  const targetIndex = stack.layers.findIndex((layer) => layer.id === targetLayerId);
+  if (sourceIndex < 0 || targetIndex < 0) {
+    return stack;
+  }
+
+  const movingLayer = stack.layers[sourceIndex];
+  if (!movingLayer) {
+    return stack;
+  }
+
+  const remaining = stack.layers.filter((_, index) => index !== sourceIndex);
+  const adjustedTargetIndex =
+    sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
+  const insertIndex =
+    position === 'above' ? adjustedTargetIndex + 1 : adjustedTargetIndex;
+
+  if (insertIndex === sourceIndex) {
+    return stack;
+  }
+
+  const nextLayers = [
+    ...remaining.slice(0, insertIndex),
+    movingLayer,
+    ...remaining.slice(insertIndex),
+  ];
 
   return {
     ...stack,

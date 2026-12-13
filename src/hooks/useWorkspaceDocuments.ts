@@ -13,15 +13,18 @@ import {
   compositeLayers,
   deleteLayer,
   duplicateLayer,
+  flattenVisibleLayers,
   getActiveLayer,
   mergeLayerDown,
   moveLayer,
   renameLayer,
+  reorderLayer,
   resizeLayerStack,
   selectLayer,
   setLayerAlphaLock,
   setLayerOpacity,
   setLayerVisibility,
+  soloLayerVisibility,
   updateActiveLayerBuffer,
 } from '../engine/layers';
 import type {
@@ -91,11 +94,18 @@ export interface UseWorkspaceDocumentsResult {
   deleteLayerById: (layerId: string) => void;
   renameLayerById: (layerId: string, nextName: string) => void;
   toggleLayerVisibility: (layerId: string, visible: boolean) => void;
+  soloLayerById: (layerId: string) => void;
   toggleLayerAlphaLock: (layerId: string, alphaLock: boolean) => void;
   previewLayerOpacity: (layerId: string, opacity: number) => void;
   commitLayerOpacity: () => void;
   moveLayerById: (layerId: string, direction: 'up' | 'down') => void;
+  reorderLayerById: (
+    sourceLayerId: string,
+    targetLayerId: string,
+    position: 'above' | 'below',
+  ) => void;
   mergeLayerDownById: (layerId: string) => void;
+  flattenLayers: () => void;
 }
 
 /**
@@ -414,6 +424,13 @@ export function useWorkspaceDocuments(
     [pushActiveStackChange],
   );
 
+  const soloLayerById = useCallback(
+    (layerId: string) => {
+      pushActiveStackChange((stack) => soloLayerVisibility(stack, layerId));
+    },
+    [pushActiveStackChange],
+  );
+
   const toggleLayerAlphaLock = useCallback(
     (layerId: string, alphaLock: boolean) => {
       pushActiveStackChange((stack) => setLayerAlphaLock(stack, layerId, alphaLock));
@@ -483,12 +500,29 @@ export function useWorkspaceDocuments(
     [pushActiveStackChange],
   );
 
+  const reorderLayerById = useCallback(
+    (
+      sourceLayerId: string,
+      targetLayerId: string,
+      position: 'above' | 'below',
+    ) => {
+      pushActiveStackChange((stack) =>
+        reorderLayer(stack, sourceLayerId, targetLayerId, position),
+      );
+    },
+    [pushActiveStackChange],
+  );
+
   const mergeLayerDownById = useCallback(
     (layerId: string) => {
       pushActiveStackChange((stack) => mergeLayerDown(stack, layerId));
     },
     [pushActiveStackChange],
   );
+
+  const flattenLayers = useCallback(() => {
+    pushActiveStackChange(flattenVisibleLayers);
+  }, [pushActiveStackChange]);
 
   return {
     documents: workspace.documents,
@@ -522,10 +556,13 @@ export function useWorkspaceDocuments(
     deleteLayerById,
     renameLayerById,
     toggleLayerVisibility,
+    soloLayerById,
     toggleLayerAlphaLock,
     previewLayerOpacity,
     commitLayerOpacity,
     moveLayerById,
+    reorderLayerById,
     mergeLayerDownById,
+    flattenLayers,
   };
 }
