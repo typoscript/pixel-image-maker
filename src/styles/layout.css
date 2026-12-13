@@ -138,6 +138,12 @@
   font-weight: 700;
 }
 
+.toolbar-icon-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
 .toolbar-kbd {
   font-family: var(--font-mono);
   font-size: 10px;

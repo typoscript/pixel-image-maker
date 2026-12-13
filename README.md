@@ -13,7 +13,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
   - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation.
   - **Flood Fill (`G`):** Iterative stack-based 4-connected fill engineered to run safely up to `100x100` without call-stack overflow.
   - **Eyedropper (`I`):** Sample any color directly from the composited canvas into the active palette.
-  - **Select, Copy/Paste & Move (`M`):** Select regions using `Rect`, `Ellipse` (`Shift` locks square/circle), `Wand` (click a contiguous color region or `Shift+Click` an entire connected multi-color shape), or `Ctrl/Cmd+A` (full layer). Copy (`Ctrl/Cmd+C`), Cut (`Ctrl/Cmd+X`), and Paste (`Ctrl/Cmd+V`) pixels seamlessly across layers and canvas tabs (plus system clipboard PNG sync and external image pasting as floating pixels), drag or nudge with Arrow keys (`1px`, `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
+  - **Select, Copy/Paste, Transform & Move (`M`):** Select regions using `Rect`, `Ellipse` (`Shift` locks square/circle), `Wand` (click a contiguous color region or `Shift+Click` an entire connected multi-color shape), or `Ctrl/Cmd+A` (full layer). Copy (`Ctrl/Cmd+C`), Cut (`Ctrl/Cmd+X`), and Paste (`Ctrl/Cmd+V`) pixels seamlessly across layers and canvas tabs (plus system clipboard PNG sync and external image pasting as floating pixels), flip (`Shift+H` / `Shift+V`) or rotate 90° (`Shift+L` / `Shift+R`) either the active selection or the whole active layer, drag or nudge with Arrow keys (`1px`, `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
   - **Drag-Based Shapes (`L` Line, `R` Rectangle, `C` Ellipse):** Real-time non-destructive canvas preview during drag, `Outline` / `Filled` mode toggle, atomic single-step Undo on release, and `Shift` constraint for 45° lines, perfect squares, and circles.
   - **Auto Outline (`O`):** Automatically paints a crisp 1px outer border (`4-Way` cardinal edges or `8-Way` thick sticker corners) around opaque pixels in the current selection or entire active layer using its own dedicated outline color picker (defaults to `#000000`) without changing your brush color.
   - **Mirror Symmetry (`X`):** Toggle live `Horizontal` (left/right), `Vertical` (top/bottom), or `4-Way` quadrant mirroring across Pen, Eraser, Flood Fill, Line, Rectangle, and Ellipse with crisp dashed center guide lines.
@@ -48,6 +48,8 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `Ctrl+C` / `Cmd+C` | **Copy** active selection (or opaque active layer) to clipboard |
 | `Ctrl+X` / `Cmd+X` | **Cut** active selection (or active layer) to clipboard |
 | `Ctrl+V` / `Cmd+V` | **Paste** copied pixels (or external OS clipboard image) as floating selection |
+| `Shift+H` / `Shift+V` | **Flip** active selection or active layer **Horizontally / Vertically** |
+| `Shift+L` / `Shift+R` | **Rotate** active selection or active layer **90° CCW / CW** |
 | `Arrow Keys` | **Nudge** active selection `1px` (`Shift+Arrow`: `5px`) |
 | `Alt+Drag` | **Duplicate** and move active selection |
 | `Enter` / `Delete` | **Apply** / **Delete** active selection |

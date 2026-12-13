@@ -86,6 +86,11 @@ export type ShapeFillMode = 'outline' | 'filled';
 export type SymmetryMode = 'none' | 'horizontal' | 'vertical' | 'both';
 
 /**
+ * Pixel transformation operation applied to an active selection or active layer.
+ */
+export type TransformAction = 'flip-h' | 'flip-v' | 'rotate-cw' | 'rotate-ccw';
+
+/**
  * Shared editor tool and rendering options passed into canvas viewports.
  */
 export interface CanvasToolOptions {

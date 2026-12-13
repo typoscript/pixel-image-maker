@@ -7,6 +7,7 @@ import type {
   SelectionShape,
   ShapeFillMode,
   SymmetryMode,
+  TransformAction,
 } from '../types';
 
 export interface ToolbarProps {
@@ -17,6 +18,8 @@ export interface ToolbarProps {
   outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
   canApplyAutoOutline: boolean;
+  canTransform: boolean;
+  hasSelection: boolean;
   canCopyCut: boolean;
   canPaste: boolean;
   showGrid: boolean;
@@ -32,6 +35,7 @@ export interface ToolbarProps {
   onChangeOutlineColor: (color: HexColor) => void;
   onApplyAutoOutline: () => void;
   onToggleOutlineConnectivity: () => void;
+  onTransform: (action: TransformAction) => void;
   onToggleGrid: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -168,6 +172,8 @@ export function Toolbar({
   outlineColor,
   outlineConnectivity,
   canApplyAutoOutline,
+  canTransform,
+  hasSelection,
   canCopyCut,
   canPaste,
   showGrid,
@@ -183,6 +189,7 @@ export function Toolbar({
   onChangeOutlineColor,
   onApplyAutoOutline,
   onToggleOutlineConnectivity,
+  onTransform,
   onToggleGrid,
   onUndo,
   onRedo,
@@ -469,6 +476,63 @@ export function Toolbar({
           onClick={onZoomIn}
         >
           +
+        </button>
+      </div>
+
+      <div className="toolbar-group" role="group" aria-label="Transform">
+        <button
+          type="button"
+          className="toolbar-btn toolbar-icon-btn"
+          disabled={!canTransform}
+          title={`Flip ${hasSelection ? 'Selection' : 'Active Layer'} Horizontally (Shift+H)`}
+          aria-label="Flip Horizontal"
+          onClick={() => onTransform('flip-h')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <line x1="12" y1="3" x2="12" y2="21" strokeDasharray="3 2.5" />
+            <polygon points="8 7 3 12 8 17 8 7" fill="currentColor" />
+            <polygon points="16 7 21 12 16 17 16 7" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn toolbar-icon-btn"
+          disabled={!canTransform}
+          title={`Flip ${hasSelection ? 'Selection' : 'Active Layer'} Vertically (Shift+V)`}
+          aria-label="Flip Vertical"
+          onClick={() => onTransform('flip-v')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <line x1="3" y1="12" x2="21" y2="12" strokeDasharray="3 2.5" />
+            <polygon points="7 8 12 3 17 8 7 8" fill="currentColor" />
+            <polygon points="7 16 12 21 17 16 7 16" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn toolbar-icon-btn"
+          disabled={!canTransform}
+          title={`Rotate ${hasSelection ? 'Selection' : 'Active Layer'} 90° Counter-Clockwise (Shift+L)`}
+          aria-label="Rotate 90 Degrees Counter-Clockwise"
+          onClick={() => onTransform('rotate-ccw')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn toolbar-icon-btn"
+          disabled={!canTransform}
+          title={`Rotate ${hasSelection ? 'Selection' : 'Active Layer'} 90° Clockwise (Shift+R)`}
+          aria-label="Rotate 90 Degrees Clockwise"
+          onClick={() => onTransform('rotate-cw')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
         </button>
       </div>
 

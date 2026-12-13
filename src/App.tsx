@@ -23,6 +23,7 @@ import {
   translateSelection,
 } from './engine/selection';
 import { getNextSymmetryMode } from './engine/symmetry';
+import { transformPixelBuffer, transformSelection } from './engine/transform';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
 import { usePixelClipboard } from './hooks/usePixelClipboard';
@@ -49,6 +50,7 @@ import type {
   SelectionShape,
   ShapeFillMode,
   SymmetryMode,
+  TransformAction,
 } from './types';
 
 export function App() {
@@ -332,6 +334,36 @@ export function App() {
     setOutlineConnectivity((prev) => (prev === '4-way' ? '8-way' : '4-way'));
   }, []);
 
+  const handleTransform = useCallback(
+    (action: TransformAction) => {
+      if (!activeLayer.visible) {
+        showProjectNotice('error', 'Unhide the active layer before transforming.');
+        return;
+      }
+
+      const actionLabels: Record<TransformAction, string> = {
+        'flip-h': 'Flipped horizontally',
+        'flip-v': 'Flipped vertically',
+        'rotate-cw': 'Rotated 90° CW',
+        'rotate-ccw': 'Rotated 90° CCW',
+      };
+
+      if (selection) {
+        const transformed = transformSelection(activeLayer.buffer, selection, action);
+        setSelection(transformed);
+        showProjectNotice('info', `${actionLabels[action]} (selection)`);
+        return;
+      }
+
+      const result = transformPixelBuffer(activeLayer.buffer, action);
+      if (result.changed) {
+        workspace.commitActiveLayerBuffer(result.buffer);
+        showProjectNotice('info', `${actionLabels[action]} (layer)`);
+      }
+    },
+    [activeLayer.visible, activeLayer.buffer, selection, workspace, showProjectNotice],
+  );
+
   const handleNudgeSelection = useCallback(
     (dx: number, dy: number) => {
       if (!selection || !activeLayer.visible) {
@@ -480,6 +512,7 @@ export function App() {
     onCancelSelection: handleCancelSelection,
     onDeleteSelection: handleDeleteSelection,
     onApplyAutoOutline: handleApplyAutoOutline,
+    onTransform: handleTransform,
     onCycleSymmetryMode: handleCycleSymmetryMode,
     onSaveProject: handleSaveProject,
     onSelectFavorite: handleSelectFavorite,
@@ -529,6 +562,8 @@ export function App() {
           outlineColor={outlineColor}
           outlineConnectivity={outlineConnectivity}
           canApplyAutoOutline={activeLayer.visible}
+          canTransform={activeLayer.visible}
+          hasSelection={selection !== null}
           canCopyCut={activeLayer.visible}
           canPaste={activeLayer.visible && pixelClipboard.hasClipboard}
           showGrid={showGrid}
@@ -544,6 +579,7 @@ export function App() {
           onChangeOutlineColor={setOutlineColor}
           onApplyAutoOutline={handleApplyAutoOutline}
           onToggleOutlineConnectivity={handleToggleOutlineConnectivity}
+          onTransform={handleTransform}
           onToggleGrid={() => setShowGrid((prev) => !prev)}
           onUndo={handleUndo}
           onRedo={handleRedo}

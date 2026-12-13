@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { DrawingTool } from '../types';
+import type { DrawingTool, TransformAction } from '../types';
 
 export interface UseEditorShortcutsOptions {
   disabled: boolean;
@@ -18,6 +18,7 @@ export interface UseEditorShortcutsOptions {
   onCancelSelection: () => void;
   onDeleteSelection: () => void;
   onApplyAutoOutline: () => void;
+  onTransform: (action: TransformAction) => void;
   onCycleSymmetryMode: () => void;
   onSaveProject: () => void;
   onSelectFavorite: (slotIndex: number) => void;
@@ -93,6 +94,7 @@ export function useEditorShortcuts({
   onCancelSelection,
   onDeleteSelection,
   onApplyAutoOutline,
+  onTransform,
   onCycleSymmetryMode,
   onSaveProject,
   onSelectFavorite,
@@ -238,6 +240,26 @@ export function useEditorShortcuts({
       }
 
       if (event.shiftKey) {
+        if (key === 'h' || event.code === 'KeyH') {
+          event.preventDefault();
+          onTransform('flip-h');
+          return;
+        }
+        if (key === 'v' || event.code === 'KeyV') {
+          event.preventDefault();
+          onTransform('flip-v');
+          return;
+        }
+        if (key === 'r' || event.code === 'KeyR') {
+          event.preventDefault();
+          onTransform('rotate-cw');
+          return;
+        }
+        if (key === 'l' || event.code === 'KeyL') {
+          event.preventDefault();
+          onTransform('rotate-ccw');
+          return;
+        }
         return;
       }
 
@@ -291,6 +313,7 @@ export function useEditorShortcuts({
     onCancelSelection,
     onDeleteSelection,
     onApplyAutoOutline,
+    onTransform,
     onCycleSymmetryMode,
     onSaveProject,
     onSelectFavorite,

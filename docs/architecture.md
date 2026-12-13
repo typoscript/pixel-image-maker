@@ -54,7 +54,8 @@ pixel-image-maker/
 │   │   ├── selection.ts           # Rect/Ellipse marquee selection, floating pixel lift/move & delete
 │   │   ├── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
 │   │   ├── svgExporter.ts         # Contiguous-run SVG rectangle optimizer & markup serializer
-│   │   └── symmetry.ts            # Mirror symmetry coordinate expansion (H / V / 4-Way)
+│   │   ├── symmetry.ts            # Mirror symmetry coordinate expansion (H / V / 4-Way)
+│   │   └── transform.ts           # Horizontal/vertical flip and 90-degree CW/CCW rotation
 │   ├── hooks/
 │   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shape/marquee/move)
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
@@ -106,6 +107,8 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) and pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
 - **`src/engine/symmetry.ts`**
   - Expands single points and pixel arrays across horizontal, vertical, or 4-way quadrant mirror axes (`getSymmetricPoints`, `expandPointsWithSymmetry`, `getNextSymmetryMode`) for mirrored strokes, flood fills, and shape previews/commits.
+- **`src/engine/transform.ts`**
+  - Performs drift-free horizontal/vertical flips and 90-degree clockwise/counter-clockwise rotations on both full `PixelBuffer` layers (`transformPixelBuffer`) and active `PixelSelection` masks (`transformSelection`, lifting static selections into editable floating pixels).
 - **`src/engine/outline.ts`**
   - Generates a 1px outer border (`applyAutoOutline`) around opaque pixels in either `4-way` (cardinal neighbors) or `8-way` (including diagonals) mode across the whole layer or scoped to an active selection mask without overwriting existing opaque pixels.
 - **`src/engine/selection.ts`**
