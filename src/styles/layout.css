@@ -218,6 +218,26 @@
   border-color: var(--accent);
 }
 
+/* Secondary Tool & Options Bar */
+.tool-options-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 18px;
+  background: rgba(24, 24, 34, 0.92);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.tool-options-left,
+.tool-options-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* Workspace Body & Right Inspector Sidebar */
 .app-workspace {
   display: grid;

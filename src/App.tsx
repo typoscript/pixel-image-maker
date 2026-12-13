@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { CanvasSplitStage } from './components/CanvasSplitStage';
 import { DocumentTabBar } from './components/DocumentTabBar';
 import { ExportModal } from './components/ExportModal';
@@ -9,9 +8,11 @@ import { LayersPanel } from './components/LayersPanel';
 import { PalettePanel } from './components/PalettePanel';
 import { SizeSelector } from './components/SizeSelector';
 import { StatusBar } from './components/StatusBar';
+import { ToolOptionsBar } from './components/ToolOptionsBar';
 import { Toolbar } from './components/Toolbar';
 import { DEFAULT_SWATCHES, ZOOM_STEPS } from './constants/editor';
 import { canRedo, canUndo } from './engine/history';
+import { updateActiveLayerBuffer } from './engine/layers';
 import { applyAutoOutline } from './engine/outline';
 import { getPixel } from './engine/pixelBuffer';
 import {
@@ -24,19 +25,15 @@ import {
 } from './engine/selection';
 import { getNextSymmetryMode } from './engine/symmetry';
 import { transformPixelBuffer, transformSelection } from './engine/transform';
+import { useCustomSwatches } from './hooks/useCustomSwatches';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
 import { useFavoriteColors } from './hooks/useFavoriteColors';
 import { usePixelClipboard } from './hooks/usePixelClipboard';
+import { useProjectPersistence } from './hooks/useProjectPersistence';
 import { useSplitView } from './hooks/useSplitView';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
-import {
-  downloadProjectFile,
-  loadAutoSaveProject,
-  parseProjectJson,
-  saveAutoSaveProject,
-  serializeWorkspaceToProject,
-} from './utils/projectStorage';
 import type {
+  CanvasDocument,
   CanvasToolOptions,
   DrawingTool,
   GridDimensions,
@@ -63,24 +60,11 @@ export function App() {
     useState<OutlineConnectivity>('4-way');
   const [selection, setSelection] = useState<PixelSelection | null>(null);
   const [activeColor, setActiveColor] = useState<HexColor>('#6366f1');
-  const [customSwatches, setCustomSwatches] = useState<HexColor[]>([]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
   const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
-  const [hasHydratedAutoSave, setHasHydratedAutoSave] = useState<boolean>(false);
-  const [autoSaveState, setAutoSaveState] = useState<
-    'idle' | 'saving' | 'saved' | 'restored'
-  >('idle');
-  const [projectNotice, setProjectNotice] = useState<{
-    kind: 'info' | 'error';
-    text: string;
-  } | null>(null);
-
-  const projectFileInputRef = useRef<HTMLInputElement | null>(null);
-  const skipInitialAutoSaveRef = useRef<boolean>(true);
-  const noticeTimerRef = useRef<number | null>(null);
 
   const clearTransientOverlay = useCallback(() => {
     setHoverPoint(null);
@@ -88,6 +72,7 @@ export function App() {
   }, []);
 
   const workspace = useWorkspaceDocuments(clearTransientOverlay);
+  const { customSwatches, addCustomSwatch } = useCustomSwatches();
 
   const {
     favoriteColors,
@@ -113,29 +98,7 @@ export function App() {
     [activeTool, shapeFillMode, selectionShape, symmetryMode, activeColor, showGrid],
   );
 
-  const showProjectNotice = useCallback(
-    (kind: 'info' | 'error', text: string) => {
-      setProjectNotice({ kind, text });
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-      noticeTimerRef.current = window.setTimeout(() => {
-        setProjectNotice(null);
-        noticeTimerRef.current = null;
-      }, kind === 'error' ? 5000 : 3000);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    return () => {
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-    };
-  }, []);
-
-  // --- Selection & Auto Outline Actions ---
+  // --- Selection Lifecycle & Synchronous Save Flush ---
 
   const commitActiveSelection = useCallback(
     (target: PixelSelection | null = selection) => {
@@ -157,6 +120,30 @@ export function App() {
     }
   }, [selection, commitActiveSelection]);
 
+  const prepareDocumentsForSave = useCallback((): readonly CanvasDocument[] => {
+    if (!selection) {
+      return workspace.documents;
+    }
+    const committed = commitSelectionToBuffer(activeLayer.buffer, selection);
+    setSelection(null);
+    if (!committed.changed) {
+      return workspace.documents;
+    }
+    workspace.commitActiveLayerBuffer(committed.buffer);
+    const updatedStack = updateActiveLayerBuffer(activeStack, committed.buffer);
+    return workspace.documents.map((doc) =>
+      doc.id === activeDocument.id
+        ? {
+            ...doc,
+            history: {
+              ...doc.history,
+              present: updatedStack,
+            },
+          }
+        : doc,
+    );
+  }, [selection, activeLayer.buffer, activeStack, activeDocument.id, workspace]);
+
   const splitView = useSplitView({
     activeDocumentId: activeDocument.id,
     onBeforeFocusChange: flushSelectionIfPresent,
@@ -166,117 +153,25 @@ export function App() {
     onNextWorkspaceDocument: workspace.nextDocument,
   });
 
-  // Restore auto-saved workspace from IndexedDB / localStorage on startup.
-  const { restoreWorkspace } = workspace;
-  const { restoreSplitLayout } = splitView;
+  const handleClearSelection = useCallback(() => {
+    setSelection(null);
+  }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    void loadAutoSaveProject().then((restored) => {
-      if (cancelled) {
-        return;
-      }
-      if (restored) {
-        restoreWorkspace(restored.documents, restored.activeDocumentId);
-        restoreSplitLayout(restored.splitLayout);
-        setAutoSaveState('restored');
-      }
-      setHasHydratedAutoSave(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [restoreWorkspace, restoreSplitLayout]);
+  const persistence = useProjectPersistence({
+    documents: workspace.documents,
+    activeDocumentId: activeDocument.id,
+    activeDocumentName: activeDocument.name,
+    splitLayout: splitView.splitLayout,
+    restoreWorkspace: workspace.restoreWorkspace,
+    restoreSplitLayout: splitView.restoreSplitLayout,
+    onBeforeProjectLoad: handleClearSelection,
+    prepareDocumentsForSave,
+  });
 
-  // Debounced automatic persistence whenever workspace documents or split layout change.
-  useEffect(() => {
-    if (!hasHydratedAutoSave) {
-      return;
-    }
-    if (skipInitialAutoSaveRef.current) {
-      skipInitialAutoSaveRef.current = false;
-      return;
-    }
-
-    setAutoSaveState('saving');
-    const timer = window.setTimeout(() => {
-      const project = serializeWorkspaceToProject(
-        workspace.documents,
-        activeDocument.id,
-        splitView.splitLayout,
-      );
-      void saveAutoSaveProject(project).then(() => {
-        setAutoSaveState('saved');
-      });
-    }, 600);
-
-    return () => window.clearTimeout(timer);
-  }, [hasHydratedAutoSave, workspace.documents, activeDocument.id, splitView.splitLayout]);
+  // --- Pixel Editing Actions (Transform, Outline, Selection) ---
 
   const handleCycleSymmetryMode = useCallback(() => {
     setSymmetryMode((prev) => getNextSymmetryMode(prev));
-  }, []);
-
-  const handleSaveProject = useCallback(() => {
-    flushSelectionIfPresent();
-    const project = serializeWorkspaceToProject(
-      workspace.documents,
-      activeDocument.id,
-      splitView.splitLayout,
-    );
-    void saveAutoSaveProject(project);
-    downloadProjectFile(project, activeDocument.name);
-    setAutoSaveState('saved');
-    showProjectNotice('info', `Saved ${activeDocument.name}.pim.json`);
-  }, [
-    flushSelectionIfPresent,
-    workspace.documents,
-    activeDocument.id,
-    activeDocument.name,
-    splitView.splitLayout,
-    showProjectNotice,
-  ]);
-
-  const handleOpenProject = useCallback(() => {
-    projectFileInputRef.current?.click();
-  }, []);
-
-  const handleProjectFileSelected = useCallback(
-    async (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (!file) {
-        return;
-      }
-
-      try {
-        const text = await file.text();
-        const parsed = parseProjectJson(text);
-        if (!parsed.ok) {
-          showProjectNotice('error', parsed.error);
-          return;
-        }
-
-        setSelection(null);
-        restoreWorkspace(parsed.data.documents, parsed.data.activeDocumentId);
-        restoreSplitLayout(parsed.data.splitLayout);
-        const snapshot = serializeWorkspaceToProject(
-          parsed.data.documents,
-          parsed.data.activeDocumentId,
-          parsed.data.splitLayout,
-        );
-        void saveAutoSaveProject(snapshot);
-        setAutoSaveState('saved');
-        showProjectNotice('info', `Loaded ${file.name}`);
-      } catch {
-        showProjectNotice('error', 'Could not read the selected project file.');
-      }
-    },
-    [restoreWorkspace, restoreSplitLayout, showProjectNotice],
-  );
-
-  const handleCancelSelection = useCallback(() => {
-    setSelection(null);
   }, []);
 
   const handleDeleteSelection = useCallback(() => {
@@ -337,7 +232,7 @@ export function App() {
   const handleTransform = useCallback(
     (action: TransformAction) => {
       if (!activeLayer.visible) {
-        showProjectNotice('error', 'Unhide the active layer before transforming.');
+        persistence.showNotice('error', 'Unhide the active layer before transforming.');
         return;
       }
 
@@ -351,17 +246,17 @@ export function App() {
       if (selection) {
         const transformed = transformSelection(activeLayer.buffer, selection, action);
         setSelection(transformed);
-        showProjectNotice('info', `${actionLabels[action]} (selection)`);
+        persistence.showNotice('info', `${actionLabels[action]} (selection)`);
         return;
       }
 
       const result = transformPixelBuffer(activeLayer.buffer, action);
       if (result.changed) {
         workspace.commitActiveLayerBuffer(result.buffer);
-        showProjectNotice('info', `${actionLabels[action]} (layer)`);
+        persistence.showNotice('info', `${actionLabels[action]} (layer)`);
       }
     },
-    [activeLayer.visible, activeLayer.buffer, selection, workspace, showProjectNotice],
+    [activeLayer.visible, activeLayer.buffer, selection, workspace, persistence],
   );
 
   const handleNudgeSelection = useCallback(
@@ -408,6 +303,10 @@ export function App() {
     },
     [selection, commitActiveSelection],
   );
+
+  const handleActivateSelectTool = useCallback(() => {
+    setActiveTool('select');
+  }, []);
 
   const handleCreateDocument = useCallback(() => {
     flushSelectionIfPresent();
@@ -470,20 +369,6 @@ export function App() {
     [flushSelectionIfPresent, workspace],
   );
 
-  const handleAddSwatch = useCallback((color: HexColor) => {
-    setCustomSwatches((prev) => {
-      const normalized = color.toLowerCase() as HexColor;
-      if (prev.includes(normalized)) {
-        return prev;
-      }
-      return [...prev, normalized];
-    });
-  }, []);
-
-  const handleActivateSelectTool = useCallback(() => {
-    setActiveTool('select');
-  }, []);
-
   const pixelClipboard = usePixelClipboard({
     disabled: isImportOpen || isExportOpen || isHelpOpen,
     activeLayerBuffer: activeLayer.buffer,
@@ -492,7 +377,7 @@ export function App() {
     onCommitActiveLayerBuffer: workspace.commitActiveLayerBuffer,
     onChangeSelection: setSelection,
     onActivateSelectTool: handleActivateSelectTool,
-    onNotify: showProjectNotice,
+    onNotify: persistence.showNotice,
   });
 
   useEditorShortcuts({
@@ -509,12 +394,12 @@ export function App() {
     onCut: pixelClipboard.cutSelection,
     onNudgeSelection: handleNudgeSelection,
     onCommitSelection: () => commitActiveSelection(selection),
-    onCancelSelection: handleCancelSelection,
+    onCancelSelection: handleClearSelection,
     onDeleteSelection: handleDeleteSelection,
     onApplyAutoOutline: handleApplyAutoOutline,
     onTransform: handleTransform,
     onCycleSymmetryMode: handleCycleSymmetryMode,
-    onSaveProject: handleSaveProject,
+    onSaveProject: persistence.saveProjectFile,
     onSelectFavorite: handleSelectFavorite,
     onSaveFavorite: handleSaveFavorite,
     onPrevDocument: splitView.prevDocumentOrPane,
@@ -526,17 +411,6 @@ export function App() {
   const hoveredColor = hoverPoint
     ? getPixel(compositedBuffer, hoverPoint.x, hoverPoint.y)
     : null;
-
-  const saveStatusText = projectNotice
-    ? projectNotice.text
-    : autoSaveState === 'saving'
-      ? 'Saving...'
-      : autoSaveState === 'saved'
-        ? 'Auto-saved'
-        : autoSaveState === 'restored'
-          ? 'Session restored'
-          : null;
-  const saveStatusIsError = projectNotice?.kind === 'error';
 
   return (
     <div className="app-shell">
@@ -555,15 +429,6 @@ export function App() {
         </div>
 
         <Toolbar
-          activeTool={activeTool}
-          shapeFillMode={shapeFillMode}
-          selectionShape={selectionShape}
-          symmetryMode={symmetryMode}
-          outlineColor={outlineColor}
-          outlineConnectivity={outlineConnectivity}
-          canApplyAutoOutline={activeLayer.visible}
-          canTransform={activeLayer.visible}
-          hasSelection={selection !== null}
           canCopyCut={activeLayer.visible}
           canPaste={activeLayer.visible && pixelClipboard.hasClipboard}
           showGrid={showGrid}
@@ -572,14 +437,6 @@ export function App() {
           zoom={zoom}
           canZoomIn={activeDocument.zoomIndex < ZOOM_STEPS.length - 1}
           canZoomOut={activeDocument.zoomIndex > 0}
-          onSelectTool={handleSelectTool}
-          onChangeShapeFillMode={setShapeFillMode}
-          onChangeSelectionShape={setSelectionShape}
-          onCycleSymmetryMode={handleCycleSymmetryMode}
-          onChangeOutlineColor={setOutlineColor}
-          onApplyAutoOutline={handleApplyAutoOutline}
-          onToggleOutlineConnectivity={handleToggleOutlineConnectivity}
-          onTransform={handleTransform}
           onToggleGrid={() => setShowGrid((prev) => !prev)}
           onUndo={handleUndo}
           onRedo={handleRedo}
@@ -590,13 +447,33 @@ export function App() {
           onZoomOut={workspace.zoomOut}
           onZoomReset={workspace.zoomReset}
           onClear={handleClearLayer}
-          onOpenProject={handleOpenProject}
-          onSaveProject={handleSaveProject}
+          onOpenProject={persistence.openProjectFilePicker}
+          onSaveProject={persistence.saveProjectFile}
           onOpenImport={() => setIsImportOpen(true)}
           onOpenExport={handleOpenExport}
           onOpenHelp={() => setIsHelpOpen(true)}
         />
       </header>
+
+      <ToolOptionsBar
+        activeTool={activeTool}
+        shapeFillMode={shapeFillMode}
+        selectionShape={selectionShape}
+        symmetryMode={symmetryMode}
+        outlineColor={outlineColor}
+        outlineConnectivity={outlineConnectivity}
+        canApplyAutoOutline={activeLayer.visible}
+        canTransform={activeLayer.visible}
+        hasSelection={selection !== null}
+        onSelectTool={handleSelectTool}
+        onChangeShapeFillMode={setShapeFillMode}
+        onChangeSelectionShape={setSelectionShape}
+        onCycleSymmetryMode={handleCycleSymmetryMode}
+        onTransform={handleTransform}
+        onChangeOutlineColor={setOutlineColor}
+        onApplyAutoOutline={handleApplyAutoOutline}
+        onToggleOutlineConnectivity={handleToggleOutlineConnectivity}
+      />
 
       <div className="app-workspace">
         <main className="canvas-stage-column">
@@ -645,8 +522,8 @@ export function App() {
             hoverPoint={hoverPoint}
             hoveredColor={hoveredColor}
             selection={selection}
-            saveStatusText={saveStatusText}
-            saveStatusIsError={saveStatusIsError}
+            saveStatusText={persistence.saveStatusText}
+            saveStatusIsError={persistence.saveStatusIsError}
           />
         </main>
 
@@ -666,7 +543,7 @@ export function App() {
             onSelectFavorite={handleSelectFavorite}
             onSaveFavorite={handleSaveFavorite}
             onResetFavorites={handleResetFavorites}
-            onAddSwatch={handleAddSwatch}
+            onAddSwatch={addCustomSwatch}
           />
           <LayersPanel
             stack={activeStack}
@@ -716,12 +593,12 @@ export function App() {
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
 
       <input
-        ref={projectFileInputRef}
+        ref={persistence.fileInputRef}
         type="file"
         accept=".pim.json,.json,application/json"
         style={{ display: 'none' }}
         aria-hidden="true"
-        onChange={handleProjectFileSelected}
+        onChange={persistence.handleProjectFileSelected}
       />
     </div>
   );

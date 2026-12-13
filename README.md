@@ -67,7 +67,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 
 ## Tech Stack
 
-- **Build Tool:** Vite
+- **Build Tool & Testing:** Vite + Vitest
 - **UI Framework:** React + TypeScript (strict mode)
 - **Graphics Engine:** Pure TypeScript + HTML5 `<canvas>` (isolated from React)
 - **Hosting:** GitHub Pages via GitHub Actions
@@ -93,10 +93,11 @@ npm run dev
 
 Open the local URL printed by Vite in your browser.
 
-### Type Checking & Production Build
+### Type Checking, Unit Tests & Production Build
 
 ```bash
 npx tsc --noEmit
+npm test
 npm run build
 ```
 
