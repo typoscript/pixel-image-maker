@@ -9,6 +9,12 @@ export const MIN_GRID_SIZE = 8;
 /** Maximum supported canvas width and height in pixels. */
 export const MAX_GRID_SIZE = 100;
 
+/** Minimum supported brush width/height in grid pixels. */
+export const MIN_BRUSH_SIZE = 1;
+
+/** Maximum supported brush width/height in grid pixels. */
+export const MAX_BRUSH_SIZE = 8;
+
 /**
  * Hex color string in `#RRGGBB` format (e.g. `#ff00aa`).
  */
@@ -95,6 +101,8 @@ export type TransformAction = 'flip-h' | 'flip-v' | 'rotate-cw' | 'rotate-ccw';
  */
 export interface CanvasToolOptions {
   activeTool: DrawingTool;
+  brushSize: number;
+  pixelPerfect: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   symmetryMode: SymmetryMode;
@@ -124,6 +132,8 @@ export interface Layer {
   id: string;
   name: string;
   visible: boolean;
+  /** When `true`, transparent pixels are protected and only existing opaque pixels can be recolored. */
+  alphaLock: boolean;
   /** Opacity between `0` (fully transparent) and `1` (fully opaque). */
   opacity: number;
   buffer: PixelBuffer;

@@ -6,6 +6,7 @@
  * - Unified drawing tool dispatch (re-exporting shape rasterizers from `shapeTools.ts`).
  */
 
+import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../types';
 import type {
   DrawingTool,
   GridPoint,
@@ -39,7 +40,118 @@ export interface ToolOperationResult {
 }
 
 /**
+ * Clamps a requested brush size to `[MIN_BRUSH_SIZE, MAX_BRUSH_SIZE]`.
+ */
+export function clampBrushSize(size: number): number {
+  if (!Number.isFinite(size)) {
+    return MIN_BRUSH_SIZE;
+  }
+  return Math.max(MIN_BRUSH_SIZE, Math.min(MAX_BRUSH_SIZE, Math.trunc(size)));
+}
+
+/**
+ * Returns the centered square grid footprint for a brush of `brushSize` (`1..8`) around `center`.
+ */
+export function getBrushFootprint(
+  center: GridPoint,
+  brushSize: number = 1,
+): GridPoint[] {
+  const size = clampBrushSize(brushSize);
+  const cx = Math.trunc(center.x);
+  const cy = Math.trunc(center.y);
+  if (size === 1) {
+    return [{ x: cx, y: cy }];
+  }
+
+  const offset = Math.floor((size - 1) / 2);
+  const startX = cx - offset;
+  const startY = cy - offset;
+  const result: GridPoint[] = [];
+
+  for (let dy = 0; dy < size; dy += 1) {
+    for (let dx = 0; dx < size; dx += 1) {
+      result.push({ x: startX + dx, y: startY + dy });
+    }
+  }
+  return result;
+}
+
+/**
+ * Expands a list of stroke center coordinates into all cells covered by a `brushSize x brushSize`
+ * square brush, deduplicating overlapping cells.
+ */
+export function expandPointsWithBrush(
+  points: readonly GridPoint[],
+  brushSize: number = 1,
+): GridPoint[] {
+  const size = clampBrushSize(brushSize);
+  if (size === 1) {
+    return points.map((p) => ({ x: Math.trunc(p.x), y: Math.trunc(p.y) }));
+  }
+
+  const seen = new Set<string>();
+  const expanded: GridPoint[] = [];
+
+  for (const center of points) {
+    const footprint = getBrushFootprint(center, size);
+    for (const cell of footprint) {
+      const key = `${cell.x},${cell.y}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        expanded.push(cell);
+      }
+    }
+  }
+
+  return expanded;
+}
+
+/**
+ * Removes redundant L-shaped corner doubles from a sequential 1px freehand stroke path
+ * so diagonal lines stay crisp and pixel-perfect.
+ */
+export function filterPixelPerfectPoints(
+  points: readonly GridPoint[],
+): GridPoint[] {
+  if (points.length <= 2) {
+    return points.map((p) => ({ x: Math.trunc(p.x), y: Math.trunc(p.y) }));
+  }
+
+  const filtered: GridPoint[] = [];
+  let i = 0;
+
+  while (i < points.length) {
+    const prev = filtered[filtered.length - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+
+    if (!curr) {
+      break;
+    }
+
+    const isCornerDouble =
+      prev !== undefined &&
+      next !== undefined &&
+      Math.abs(curr.x - prev.x) + Math.abs(curr.y - prev.y) === 1 &&
+      Math.abs(next.x - curr.x) + Math.abs(next.y - curr.y) === 1 &&
+      Math.abs(next.x - prev.x) === 1 &&
+      Math.abs(next.y - prev.y) === 1;
+
+    if (isCornerDouble) {
+      i += 1;
+      continue;
+    }
+
+    filtered.push({ x: Math.trunc(curr.x), y: Math.trunc(curr.y) });
+    i += 1;
+  }
+
+  return filtered;
+}
+
+/**
  * Plots an arbitrary list of integer grid points onto `buffer` with the given pixel color.
+ * When `alphaLock` is `true`, transparent pixels cannot be painted and opaque pixels cannot be erased.
  * Returns the original buffer reference when no in-bounds pixel changes.
  */
 export function drawPixelPoints(
@@ -47,7 +159,12 @@ export function drawPixelPoints(
   points: readonly GridPoint[],
   color: PixelColor,
   symmetryMode: SymmetryMode = 'none',
+  alphaLock: boolean = false,
 ): ToolOperationResult {
+  if (alphaLock && color === null) {
+    return { buffer, changed: false };
+  }
+
   const effectivePoints =
     symmetryMode === 'none'
       ? points
@@ -61,6 +178,9 @@ export function drawPixelPoints(
 
     const index = getPixelIndex(buffer, point.x, point.y);
     const current = nextPixels ? nextPixels[index] : buffer.pixels[index];
+    if (alphaLock && current === null) {
+      continue;
+    }
     if (current === color) {
       continue;
     }
@@ -90,7 +210,7 @@ export function drawPixelPoints(
 
 /**
  * Draws a continuous stroke between `start` and `end` with the specified pixel color
- * (`null` erases pixels back to transparent).
+ * (`null` erases pixels back to transparent), expanded to `brushSize` and mirrored if enabled.
  */
 export function drawStrokeSegment(
   buffer: PixelBuffer,
@@ -98,13 +218,12 @@ export function drawStrokeSegment(
   end: GridPoint,
   color: PixelColor,
   symmetryMode: SymmetryMode = 'none',
+  brushSize: number = 1,
+  alphaLock: boolean = false,
 ): ToolOperationResult {
-  return drawPixelPoints(
-    buffer,
-    getBresenhamLinePoints(start, end),
-    color,
-    symmetryMode,
-  );
+  const linePoints = getBresenhamLinePoints(start, end);
+  const brushPoints = expandPointsWithBrush(linePoints, brushSize);
+  return drawPixelPoints(buffer, brushPoints, color, symmetryMode, alphaLock);
 }
 
 /**
@@ -117,13 +236,18 @@ export function floodFill(
   origin: GridPoint,
   replacementColor: PixelColor,
   symmetryMode: SymmetryMode = 'none',
+  alphaLock: boolean = false,
 ): ToolOperationResult {
+  if (alphaLock && replacementColor === null) {
+    return { buffer, changed: false };
+  }
+
   const seeds = getSymmetricPoints(origin, buffer, symmetryMode);
   let currentBuffer = buffer;
   let anyChanged = false;
 
   for (const seed of seeds) {
-    const step = floodFillSingle(currentBuffer, seed, replacementColor);
+    const step = floodFillSingle(currentBuffer, seed, replacementColor, alphaLock);
     if (step.changed) {
       currentBuffer = step.buffer;
       anyChanged = true;
@@ -140,6 +264,7 @@ function floodFillSingle(
   buffer: PixelBuffer,
   origin: GridPoint,
   replacementColor: PixelColor,
+  alphaLock: boolean = false,
 ): ToolOperationResult {
   const startX = Math.trunc(origin.x);
   const startY = Math.trunc(origin.y);
@@ -149,6 +274,9 @@ function floodFillSingle(
   }
 
   const targetColor = getPixel(buffer, startX, startY);
+  if (alphaLock && targetColor === null) {
+    return { buffer, changed: false };
+  }
   if (targetColor === replacementColor) {
     return { buffer, changed: false };
   }
@@ -231,6 +359,8 @@ export function applyDrawingTool(
   shapeFillMode: ShapeFillMode = 'outline',
   constrainAspect: boolean = false,
   symmetryMode: SymmetryMode = 'none',
+  brushSize: number = 1,
+  alphaLock: boolean = false,
 ): ToolOperationResult {
   switch (tool) {
     case 'pencil':
@@ -240,6 +370,8 @@ export function applyDrawingTool(
         point,
         activeColor,
         symmetryMode,
+        brushSize,
+        alphaLock,
       );
     case 'eraser':
       return drawStrokeSegment(
@@ -248,9 +380,11 @@ export function applyDrawingTool(
         point,
         null,
         symmetryMode,
+        brushSize,
+        alphaLock,
       );
     case 'fill':
-      return floodFill(buffer, point, activeColor, symmetryMode);
+      return floodFill(buffer, point, activeColor, symmetryMode, alphaLock);
     case 'eyedropper':
       return {
         buffer,
@@ -272,7 +406,7 @@ export function applyDrawingTool(
         shapeFillMode,
         constrainAspect,
       );
-      return drawPixelPoints(buffer, shapePoints, activeColor, symmetryMode);
+      return drawPixelPoints(buffer, shapePoints, activeColor, symmetryMode, alphaLock);
     }
   }
 }

@@ -20,6 +20,9 @@ export interface UseEditorShortcutsOptions {
   onApplyAutoOutline: () => void;
   onTransform: (action: TransformAction) => void;
   onCycleSymmetryMode: () => void;
+  onDecreaseBrushSize: () => void;
+  onIncreaseBrushSize: () => void;
+  onTogglePixelPerfect: () => void;
   onSaveProject: () => void;
   onSelectFavorite: (slotIndex: number) => void;
   onSaveFavorite: (slotIndex: number) => void;
@@ -96,6 +99,9 @@ export function useEditorShortcuts({
   onApplyAutoOutline,
   onTransform,
   onCycleSymmetryMode,
+  onDecreaseBrushSize,
+  onIncreaseBrushSize,
+  onTogglePixelPerfect,
   onSaveProject,
   onSelectFavorite,
   onSaveFavorite,
@@ -281,9 +287,27 @@ export function useEditorShortcuts({
         return;
       }
 
-      if (key === 'x') {
+      if (key === 'x' || event.code === 'KeyX') {
         event.preventDefault();
         onCycleSymmetryMode();
+        return;
+      }
+
+      if (event.key === ',' || event.code === 'Comma') {
+        event.preventDefault();
+        onDecreaseBrushSize();
+        return;
+      }
+
+      if (event.key === '.' || event.code === 'Period') {
+        event.preventDefault();
+        onIncreaseBrushSize();
+        return;
+      }
+
+      if (key === 'p' || event.code === 'KeyP') {
+        event.preventDefault();
+        onTogglePixelPerfect();
         return;
       }
 
@@ -315,6 +339,9 @@ export function useEditorShortcuts({
     onApplyAutoOutline,
     onTransform,
     onCycleSymmetryMode,
+    onDecreaseBrushSize,
+    onIncreaseBrushSize,
+    onTogglePixelPerfect,
     onSaveProject,
     onSelectFavorite,
     onSaveFavorite,

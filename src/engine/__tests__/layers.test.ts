@@ -8,6 +8,7 @@ import {
   getActiveLayer,
   mergeLayerDown,
   moveLayer,
+  setLayerAlphaLock,
   setLayerOpacity,
   setLayerVisibility,
   updateActiveLayerBuffer,
@@ -66,5 +67,17 @@ describe('layers', () => {
     expect(merged.layers.length).toBe(1);
     expect(merged.activeLayerId).toBe(bottomId);
     expect(getPixel(getActiveLayer(merged).buffer, 0, 0)).toBe('#800080');
+  });
+
+  it('toggles and preserves layer alphaLock across duplication', () => {
+    let stack = createLayerStack(8, 8);
+    const id = stack.activeLayerId;
+    expect(getActiveLayer(stack).alphaLock).toBe(false);
+
+    stack = setLayerAlphaLock(stack, id, true);
+    expect(getActiveLayer(stack).alphaLock).toBe(true);
+
+    const duplicated = duplicateLayer(stack, id);
+    expect(getActiveLayer(duplicated).alphaLock).toBe(true);
   });
 });

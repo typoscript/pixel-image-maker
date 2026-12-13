@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyDrawingTool,
+  clampBrushSize,
+  drawPixelPoints,
   drawStrokeSegment,
+  filterPixelPerfectPoints,
   floodFill,
   getBresenhamLinePoints,
+  getBrushFootprint,
   getEllipsePixels,
   getRectanglePixels,
 } from '../drawingTools';
-import { countOpaquePixels, createPixelBuffer, getPixel } from '../pixelBuffer';
+import {
+  countOpaquePixels,
+  createPixelBuffer,
+  getPixel,
+  setPixel,
+} from '../pixelBuffer';
 
 describe('drawingTools & shapeTools', () => {
   it('interpolates continuous gap-free Bresenham strokes', () => {
@@ -80,5 +89,107 @@ describe('drawingTools & shapeTools', () => {
     );
     expect(sampled.changed).toBe(false);
     expect(sampled.pickedColor).toBe('#abcdef');
+  });
+
+  it('expands brush sizes 1-8px cleanly and mirrors strokes symmetrically', () => {
+    expect(clampBrushSize(0)).toBe(1);
+    expect(clampBrushSize(4)).toBe(4);
+    expect(clampBrushSize(20)).toBe(8);
+
+    expect(getBrushFootprint({ x: 4, y: 4 }, 1)).toEqual([{ x: 4, y: 4 }]);
+    expect(getBrushFootprint({ x: 4, y: 4 }, 3)).toHaveLength(9);
+
+    const buffer = createPixelBuffer(16, 16);
+    const painted = drawStrokeSegment(
+      buffer,
+      { x: 4, y: 4 },
+      { x: 4, y: 4 },
+      '#ff0000',
+      'none',
+      3,
+    );
+    expect(countOpaquePixels(painted.buffer)).toBe(9);
+    expect(getPixel(painted.buffer, 3, 3)).toBe('#ff0000');
+    expect(getPixel(painted.buffer, 5, 5)).toBe('#ff0000');
+
+    // Even 2x2 brush mirrored horizontally stays perfectly symmetric
+    const symBuffer = createPixelBuffer(8, 8);
+    const mirrored = drawStrokeSegment(
+      symBuffer,
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      '#00ff00',
+      'horizontal',
+      2,
+    );
+    expect(getPixel(mirrored.buffer, 0, 0)).toBe('#00ff00');
+    expect(getPixel(mirrored.buffer, 1, 0)).toBe('#00ff00');
+    expect(getPixel(mirrored.buffer, 6, 0)).toBe('#00ff00');
+    expect(getPixel(mirrored.buffer, 7, 0)).toBe('#00ff00');
+  });
+
+  it('removes L-shaped corner doubles in Pixel-Perfect mode', () => {
+    const staircase = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 2, y: 2 },
+      { x: 3, y: 2 },
+      { x: 3, y: 3 },
+    ];
+    expect(filterPixelPerfectPoints(staircase)).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+      { x: 3, y: 3 },
+    ]);
+
+    // Straight lines stay untouched
+    const straight = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+      { x: 3, y: 0 },
+    ];
+    expect(filterPixelPerfectPoints(straight)).toEqual(straight);
+  });
+
+  it('protects transparent cells and blocks erasing when alphaLock is enabled', () => {
+    let buffer = createPixelBuffer(8, 8);
+    buffer = setPixel(buffer, 2, 2, '#111111');
+    buffer = setPixel(buffer, 3, 2, '#111111');
+
+    // Painting a 3x3 brush centered at (2, 2) with alphaLock only recolors existing opaque cells
+    const recolored = drawStrokeSegment(
+      buffer,
+      { x: 2, y: 2 },
+      { x: 2, y: 2 },
+      '#ff0000',
+      'none',
+      3,
+      true,
+    );
+    expect(recolored.changed).toBe(true);
+    expect(getPixel(recolored.buffer, 2, 2)).toBe('#ff0000');
+    expect(getPixel(recolored.buffer, 3, 2)).toBe('#ff0000');
+    expect(getPixel(recolored.buffer, 1, 2)).toBeNull();
+    expect(countOpaquePixels(recolored.buffer)).toBe(2);
+
+    // Erasing with alphaLock is a no-op
+    const erased = drawPixelPoints(recolored.buffer, [{ x: 2, y: 2 }], null, 'none', true);
+    expect(erased.changed).toBe(false);
+    expect(getPixel(erased.buffer, 2, 2)).toBe('#ff0000');
+
+    // Flood fill on transparent cell does nothing when alphaLock is true
+    const fillTransparent = floodFill(recolored.buffer, { x: 0, y: 0 }, '#00ff00', 'none', true);
+    expect(fillTransparent.changed).toBe(false);
+
+    // Flood fill on opaque cell recolors only the contiguous opaque region
+    const fillOpaque = floodFill(recolored.buffer, { x: 2, y: 2 }, '#00ff00', 'none', true);
+    expect(fillOpaque.changed).toBe(true);
+    expect(getPixel(fillOpaque.buffer, 2, 2)).toBe('#00ff00');
+    expect(getPixel(fillOpaque.buffer, 3, 2)).toBe('#00ff00');
+    expect(countOpaquePixels(fillOpaque.buffer)).toBe(2);
   });
 });

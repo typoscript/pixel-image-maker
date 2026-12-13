@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createLayerHistoryState } from '../../engine/history';
-import { addLayer, createLayerStack, updateActiveLayerBuffer } from '../../engine/layers';
+import {
+  addLayer,
+  createLayerStack,
+  setLayerAlphaLock,
+  updateActiveLayerBuffer,
+} from '../../engine/layers';
 import { createPixelBuffer, getPixel, setPixel } from '../../engine/pixelBuffer';
 import type { CanvasDocument } from '../../types';
 import {
@@ -17,6 +22,7 @@ describe('projectStorage', () => {
       setPixel(createPixelBuffer(16, 16), 3, 4, '#ff5500'),
     );
     stack1 = addLayer(stack1, 'Highlights');
+    stack1 = setLayerAlphaLock(stack1, stack1.activeLayerId, true);
     stack1 = updateActiveLayerBuffer(
       stack1,
       setPixel(createPixelBuffer(16, 16), 5, 6, '#ffffff'),
@@ -52,6 +58,8 @@ describe('projectStorage', () => {
     expect(
       getPixel(parsed.data.documents[0]!.history.present.layers[1]!.buffer, 5, 6),
     ).toBe('#ffffff');
+    expect(parsed.data.documents[0]!.history.present.layers[0]!.alphaLock).toBe(false);
+    expect(parsed.data.documents[0]!.history.present.layers[1]!.alphaLock).toBe(true);
     expect(parsed.data.splitLayout).not.toBeNull();
   });
 

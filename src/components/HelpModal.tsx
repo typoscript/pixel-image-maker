@@ -22,9 +22,9 @@ interface ShortcutGroup {
 
 const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
-    title: 'Drawing, Shapes & Mirror Symmetry',
+    title: 'Drawing, Brush Size, Pixel-Perfect & Mirror Symmetry',
     description:
-      'Drag with Pen or Eraser for gap-free pixel strokes. Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap to 45 deg, squares, or circles. Press X to cycle Mirror Symmetry (Horizontal, Vertical, or 4-Way) with live dashed center guide lines.',
+      'Drag with Pen or Eraser for gap-free pixel strokes. Adjust Brush Size (1-8px) with , / . keys, or press P for Pixel-Perfect mode (removes L-shaped corner doubles on 1px diagonal strokes). Use Line, Rectangle, or Ellipse with Outline/Filled mode and hold Shift to snap, or press X to cycle Mirror Symmetry.',
   },
   {
     title: 'Select, Transform & Auto Outline',
@@ -37,9 +37,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Press 1-9 to select a slot immediately. Click the pencil icon, click an already-selected slot, or double-click any slot to pick a custom color. Shift+1-9 or right-click saves the active color.',
   },
   {
-    title: 'Layers Panel',
+    title: 'Layers Panel & Alpha Lock',
     description:
-      'Stack multiple layers below the Color Palette. Toggle visibility, adjust opacity, reorder, duplicate, merge down, or double-click a layer name to rename it.',
+      'Stack multiple layers below the Color Palette. Toggle visibility, click the lock icon to enable Alpha Lock (paints only over existing opaque pixels for effortless shading), adjust opacity, reorder, duplicate, merge down, or double-click a layer name to rename it.',
   },
   {
     title: 'Multi-Canvas Tabs & Split View',
@@ -67,6 +67,8 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['C'], action: 'Ellipse tool (Shift: circle)' },
       { keys: ['O'], action: 'Apply 1px Auto Outline (4-Way / 8-Way)' },
       { keys: ['X'], action: 'Cycle Mirror Symmetry (Off / H / V / 4-Way)' },
+      { keys: [',', '/', '.'], action: 'Decrease / Increase brush size (1-8px)' },
+      { keys: ['P'], action: 'Toggle Pixel-Perfect 1px Pen mode' },
     ],
   },
   {

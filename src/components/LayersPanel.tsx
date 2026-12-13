@@ -12,6 +12,7 @@ export interface LayersPanelProps {
   onDeleteLayer: (layerId: string) => void;
   onRenameLayer: (layerId: string, nextName: string) => void;
   onToggleVisibility: (layerId: string, visible: boolean) => void;
+  onToggleAlphaLock: (layerId: string, alphaLock: boolean) => void;
   onPreviewOpacity: (layerId: string, opacity: number) => void;
   onCommitOpacity: () => void;
   onMoveLayer: (layerId: string, direction: 'up' | 'down') => void;
@@ -60,6 +61,7 @@ export function LayersPanel({
   onDeleteLayer,
   onRenameLayer,
   onToggleVisibility,
+  onToggleAlphaLock,
   onPreviewOpacity,
   onCommitOpacity,
   onMoveLayer,
@@ -146,6 +148,35 @@ export function LayersPanel({
                   {Math.round(layer.opacity * 100)}%
                 </span>
               </div>
+
+              <button
+                type="button"
+                className={`layer-alpha-btn ${layer.alphaLock ? 'is-locked' : ''}`}
+                aria-label={
+                  layer.alphaLock
+                    ? `Unlock alpha for ${layer.name}`
+                    : `Lock alpha for ${layer.name}`
+                }
+                aria-pressed={layer.alphaLock}
+                title={
+                  layer.alphaLock
+                    ? 'Alpha Lock ON - Transparent pixels are protected (click to unlock)'
+                    : 'Alpha Lock OFF - Click to paint only over existing opaque pixels'
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleAlphaLock(layer.id, !layer.alphaLock);
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  {layer.alphaLock ? (
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  ) : (
+                    <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+                  )}
+                </svg>
+              </button>
             </div>
           );
         })}

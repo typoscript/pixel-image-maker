@@ -21,6 +21,7 @@ import {
   renameLayer,
   resizeLayerStack,
   selectLayer,
+  setLayerAlphaLock,
   setLayerOpacity,
   setLayerVisibility,
   updateActiveLayerBuffer,
@@ -113,6 +114,7 @@ export interface UseWorkspaceDocumentsResult {
   deleteLayerById: (layerId: string) => void;
   renameLayerById: (layerId: string, nextName: string) => void;
   toggleLayerVisibility: (layerId: string, visible: boolean) => void;
+  toggleLayerAlphaLock: (layerId: string, alphaLock: boolean) => void;
   previewLayerOpacity: (layerId: string, opacity: number) => void;
   commitLayerOpacity: () => void;
   moveLayerById: (layerId: string, direction: 'up' | 'down') => void;
@@ -573,6 +575,13 @@ export function useWorkspaceDocuments(
     [pushActiveStackChange],
   );
 
+  const toggleLayerAlphaLock = useCallback(
+    (layerId: string, alphaLock: boolean) => {
+      pushActiveStackChange((stack) => setLayerAlphaLock(stack, layerId, alphaLock));
+    },
+    [pushActiveStackChange],
+  );
+
   // Live opacity preview without spamming undo history during slider drag.
   const previewLayerOpacity = useCallback(
     (layerId: string, opacity: number) => {
@@ -704,6 +713,7 @@ export function useWorkspaceDocuments(
     deleteLayerById,
     renameLayerById,
     toggleLayerVisibility,
+    toggleLayerAlphaLock,
     previewLayerOpacity,
     commitLayerOpacity,
     moveLayerById,

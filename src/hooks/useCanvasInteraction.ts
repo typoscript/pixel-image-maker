@@ -8,10 +8,13 @@ import {
 import {
   applyDrawingTool,
   drawPixelPoints,
+  filterPixelPerfectPoints,
+  getBresenhamLinePoints,
   getShapePixels,
   isShapeTool,
 } from '../engine/drawingTools';
 import { getActiveLayer } from '../engine/layers';
+import { getPixel } from '../engine/pixelBuffer';
 import {
   commitSelectionToBuffer,
   createSelectionFromBounds,
@@ -41,7 +44,10 @@ type InteractionSession =
   | {
       kind: 'stroke';
       tool: 'pencil' | 'eraser';
+      baseBuffer: PixelBuffer;
       draftBuffer: PixelBuffer;
+      rawPath: GridPoint[];
+      usePixelPerfect: boolean;
       lastPoint: GridPoint | null;
       changed: boolean;
     }
@@ -116,6 +122,8 @@ export function useCanvasInteraction({
 }: UseCanvasInteractionParams): UseCanvasInteractionResult {
   const {
     activeTool,
+    brushSize,
+    pixelPerfect,
     shapeFillMode,
     selectionShape,
     symmetryMode,
@@ -128,6 +136,7 @@ export function useCanvasInteraction({
 
   const activeLayer = getActiveLayer(layerStack);
   const activeLayerBuffer = activeLayer.buffer;
+  const activeLayerAlphaLock = activeLayer.alphaLock;
   const isActiveLayerEditable = activeLayer.visible;
 
   const drawStackToCanvas = useCallback(
@@ -170,11 +179,16 @@ export function useCanvasInteraction({
         shapeFillMode,
         session.shiftPressed,
       );
-      const previewPoints = expandPointsWithSymmetry(
+      const rawPreviewPoints = expandPointsWithSymmetry(
         basePreviewPoints,
         layerStack,
         symmetryMode,
       );
+      const previewPoints = activeLayerAlphaLock
+        ? rawPreviewPoints.filter(
+            (point) => getPixel(activeLayerBuffer, point.x, point.y) !== null,
+          )
+        : rawPreviewPoints;
 
       drawStackToCanvas(null, {
         points: previewPoints,
@@ -182,7 +196,15 @@ export function useCanvasInteraction({
         alpha: SHAPE_PREVIEW_ALPHA,
       });
     },
-    [shapeFillMode, layerStack, symmetryMode, activeColor, drawStackToCanvas],
+    [
+      shapeFillMode,
+      layerStack,
+      symmetryMode,
+      activeLayerAlphaLock,
+      activeLayerBuffer,
+      activeColor,
+      drawStackToCanvas,
+    ],
   );
 
   const renderMarqueeSession = useCallback(
@@ -308,6 +330,7 @@ export function useCanvasInteraction({
               finalPoints,
               activeColor,
               symmetryMode,
+              activeLayerAlphaLock,
             );
             if (result.changed) {
               drawStackToCanvas(result.buffer, null, null);
@@ -356,6 +379,7 @@ export function useCanvasInteraction({
       shapeFillMode,
       symmetryMode,
       activeLayerBuffer,
+      activeLayerAlphaLock,
       activeColor,
       layerStack,
       selection,
@@ -468,6 +492,8 @@ export function useCanvasInteraction({
         shapeFillMode,
         false,
         symmetryMode,
+        brushSize,
+        activeLayerAlphaLock,
       );
       if (result.changed) {
         drawStackToCanvas(result.buffer, null, null);
@@ -489,6 +515,8 @@ export function useCanvasInteraction({
       return;
     }
 
+    const usePixelPerfect =
+      activeTool === 'pencil' && pixelPerfect && brushSize === 1;
     const initialResult = applyDrawingTool(
       activeLayerBuffer,
       activeTool,
@@ -498,11 +526,16 @@ export function useCanvasInteraction({
       shapeFillMode,
       false,
       symmetryMode,
+      brushSize,
+      activeLayerAlphaLock,
     );
     sessionRef.current = {
       kind: 'stroke',
       tool: activeTool,
+      baseBuffer: activeLayerBuffer,
       draftBuffer: initialResult.buffer,
+      rawPath: [point],
+      usePixelPerfect,
       lastPoint: point,
       changed: initialResult.changed,
     };
@@ -623,6 +656,33 @@ export function useCanvasInteraction({
       return;
     }
 
+    if (session.usePixelPerfect) {
+      const segmentPoints = session.lastPoint
+        ? getBresenhamLinePoints(session.lastPoint, point)
+        : [point];
+      for (const segPoint of segmentPoints) {
+        const tail = session.rawPath[session.rawPath.length - 1];
+        if (!tail || tail.x !== segPoint.x || tail.y !== segPoint.y) {
+          session.rawPath.push(segPoint);
+        }
+      }
+
+      const cleanPoints = filterPixelPerfectPoints(session.rawPath);
+      const nextResult = drawPixelPoints(
+        session.baseBuffer,
+        cleanPoints,
+        activeColor,
+        symmetryMode,
+        activeLayerAlphaLock,
+      );
+
+      session.draftBuffer = nextResult.buffer;
+      session.lastPoint = point;
+      session.changed = nextResult.changed;
+      drawStackToCanvas(nextResult.buffer, null, null);
+      return;
+    }
+
     const nextResult = applyDrawingTool(
       session.draftBuffer,
       session.tool,
@@ -632,6 +692,8 @@ export function useCanvasInteraction({
       shapeFillMode,
       false,
       symmetryMode,
+      brushSize,
+      activeLayerAlphaLock,
     );
 
     session.draftBuffer = nextResult.buffer;

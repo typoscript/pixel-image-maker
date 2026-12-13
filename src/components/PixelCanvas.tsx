@@ -77,9 +77,32 @@ export function PixelCanvas({
   });
 
   const canvasDimensions = getCanvasDimensions(layerStack, { pixelScale, zoom });
-  const hoverRect = hoverPoint
-    ? gridPointToCanvasRect(hoverPoint, { pixelScale, zoom })
-    : null;
+  const isBrushTool =
+    toolOptions.activeTool === 'pencil' || toolOptions.activeTool === 'eraser';
+  const effectiveBrushSize = isBrushTool ? Math.max(1, toolOptions.brushSize) : 1;
+
+  let hoverRect: { x: number; y: number; width: number; height: number } | null = null;
+  if (hoverPoint) {
+    const offset = Math.floor((effectiveBrushSize - 1) / 2);
+    const minX = Math.max(0, hoverPoint.x - offset);
+    const minY = Math.max(0, hoverPoint.y - offset);
+    const maxX = Math.min(layerStack.width - 1, hoverPoint.x - offset + effectiveBrushSize - 1);
+    const maxY = Math.min(layerStack.height - 1, hoverPoint.y - offset + effectiveBrushSize - 1);
+
+    if (maxX >= minX && maxY >= minY) {
+      const topLeft = gridPointToCanvasRect({ x: minX, y: minY }, { pixelScale, zoom });
+      const bottomRight = gridPointToCanvasRect(
+        { x: maxX, y: maxY },
+        { pixelScale, zoom },
+      );
+      hoverRect = {
+        x: topLeft.x,
+        y: topLeft.y,
+        width: bottomRight.x + bottomRight.width - topLeft.x,
+        height: bottomRight.y + bottomRight.height - topLeft.y,
+      };
+    }
+  }
   const isHoveringSelection = Boolean(
     toolOptions.activeTool === 'select' &&
       selection &&

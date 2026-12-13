@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { normalizeHexColor } from '../engine/colorUtils';
+import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../types';
 import type {
   DrawingTool,
   HexColor,
@@ -12,6 +13,8 @@ import type {
 
 export interface ToolOptionsBarProps {
   activeTool: DrawingTool;
+  brushSize: number;
+  pixelPerfect: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   symmetryMode: SymmetryMode;
@@ -21,6 +24,8 @@ export interface ToolOptionsBarProps {
   canTransform: boolean;
   hasSelection: boolean;
   onSelectTool: (tool: DrawingTool) => void;
+  onChangeBrushSize: (size: number) => void;
+  onTogglePixelPerfect: () => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
   onCycleSymmetryMode: () => void;
@@ -158,6 +163,8 @@ const SYMMETRY_DESCRIPTIONS: Record<SymmetryMode, string> = {
  */
 export function ToolOptionsBar({
   activeTool,
+  brushSize,
+  pixelPerfect,
   shapeFillMode,
   selectionShape,
   symmetryMode,
@@ -167,6 +174,8 @@ export function ToolOptionsBar({
   canTransform,
   hasSelection,
   onSelectTool,
+  onChangeBrushSize,
+  onTogglePixelPerfect,
   onChangeShapeFillMode,
   onChangeSelectionShape,
   onCycleSymmetryMode,
@@ -175,8 +184,11 @@ export function ToolOptionsBar({
   onApplyAutoOutline,
   onToggleOutlineConnectivity,
 }: ToolOptionsBarProps) {
+  const showBrushOptions = activeTool === 'pencil' || activeTool === 'eraser';
   const showShapeFillOptions =
     activeTool === 'rectangle' || activeTool === 'ellipse';
+  const isPixelPerfectActive =
+    activeTool === 'pencil' && pixelPerfect && brushSize === 1;
 
   return (
     <section className="tool-options-bar" aria-label="Drawing Tools and Options">
@@ -200,6 +212,55 @@ export function ToolOptionsBar({
             );
           })}
         </div>
+
+        {showBrushOptions && (
+          <div className="toolbar-group" role="group" aria-label="Brush Options">
+            <button
+              type="button"
+              className="toolbar-btn toolbar-icon-btn"
+              disabled={brushSize <= MIN_BRUSH_SIZE}
+              title="Decrease Brush Size (,)"
+              aria-label="Decrease Brush Size"
+              onClick={() => onChangeBrushSize(brushSize - 1)}
+            >
+              -
+            </button>
+            <span
+              className="brush-size-readout"
+              title="Brush Size (1-8 px) - Use , / . keys to adjust"
+            >
+              {brushSize}px
+            </span>
+            <button
+              type="button"
+              className="toolbar-btn toolbar-icon-btn"
+              disabled={brushSize >= MAX_BRUSH_SIZE}
+              title="Increase Brush Size (.)"
+              aria-label="Increase Brush Size"
+              onClick={() => onChangeBrushSize(brushSize + 1)}
+            >
+              +
+            </button>
+            {activeTool === 'pencil' && (
+              <button
+                type="button"
+                className={`toolbar-btn ${isPixelPerfectActive ? 'is-active' : ''}`}
+                aria-pressed={isPixelPerfectActive}
+                title="Pixel-Perfect Mode (P) - Removes L-shaped corner doubles on 1px diagonal strokes"
+                onClick={onTogglePixelPerfect}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="3" y="17" width="4" height="4" rx="0.5" />
+                  <rect x="7" y="13" width="4" height="4" rx="0.5" />
+                  <rect x="11" y="9" width="4" height="4" rx="0.5" />
+                  <rect x="15" y="5" width="4" height="4" rx="0.5" />
+                </svg>
+                <span>Pixel-Perfect</span>
+                <kbd className="toolbar-kbd">P</kbd>
+              </button>
+            )}
+          </div>
+        )}
 
         {activeTool === 'select' && (
           <div

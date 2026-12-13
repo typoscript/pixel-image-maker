@@ -89,6 +89,7 @@ export function createLayer(
     id: id ?? generateLayerId(),
     name: name.trim() || 'Layer',
     visible: true,
+    alphaLock: false,
     opacity: 1,
     buffer: layerBuffer,
   };
@@ -123,6 +124,7 @@ export function cloneLayer(layer: Layer): Layer {
     id: layer.id,
     name: layer.name,
     visible: layer.visible,
+    alphaLock: layer.alphaLock,
     opacity: layer.opacity,
     buffer: clonePixelBuffer(layer.buffer),
   };
@@ -166,6 +168,7 @@ export function areLayerStacksEqual(a: LayerStack, b: LayerStack): boolean {
       layerA.id !== layerB.id ||
       layerA.name !== layerB.name ||
       layerA.visible !== layerB.visible ||
+      layerA.alphaLock !== layerB.alphaLock ||
       layerA.opacity !== layerB.opacity ||
       !arePixelBuffersEqual(layerA.buffer, layerB.buffer)
     ) {
@@ -270,6 +273,7 @@ export function duplicateLayer(stack: LayerStack, layerId: string): LayerStack {
     id: generateLayerId(),
     name: `${source.name} Copy`,
     visible: source.visible,
+    alphaLock: source.alphaLock,
     opacity: source.opacity,
     buffer: clonePixelBuffer(source.buffer),
   };
@@ -358,6 +362,19 @@ export function setLayerVisibility(
 ): LayerStack {
   return updateLayerById(stack, layerId, (layer) =>
     layer.visible === visible ? layer : { ...layer, visible },
+  );
+}
+
+/**
+ * Sets a layer's alpha-lock flag (protecting transparent pixels from edits).
+ */
+export function setLayerAlphaLock(
+  stack: LayerStack,
+  layerId: string,
+  alphaLock: boolean,
+): LayerStack {
+  return updateLayerById(stack, layerId, (layer) =>
+    layer.alphaLock === alphaLock ? layer : { ...layer, alphaLock },
   );
 }
 
@@ -544,6 +561,7 @@ export function mergeLayerDown(stack: LayerStack, layerId: string): LayerStack {
     id: lower.id,
     name: lower.name,
     visible: true,
+    alphaLock: lower.alphaLock,
     opacity: 1,
     buffer: mergedBuffer,
   };

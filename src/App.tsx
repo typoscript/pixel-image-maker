@@ -11,6 +11,7 @@ import { StatusBar } from './components/StatusBar';
 import { ToolOptionsBar } from './components/ToolOptionsBar';
 import { Toolbar } from './components/Toolbar';
 import { DEFAULT_SWATCHES, ZOOM_STEPS } from './constants/editor';
+import { clampBrushSize } from './engine/drawingTools';
 import { canRedo, canUndo } from './engine/history';
 import { updateActiveLayerBuffer } from './engine/layers';
 import { applyAutoOutline } from './engine/outline';
@@ -52,6 +53,8 @@ import type {
 
 export function App() {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
+  const [brushSize, setBrushSize] = useState<number>(1);
+  const [pixelPerfect, setPixelPerfect] = useState<boolean>(false);
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
   const [symmetryMode, setSymmetryMode] = useState<SymmetryMode>('none');
@@ -89,13 +92,24 @@ export function App() {
   const toolOptions = useMemo<CanvasToolOptions>(
     () => ({
       activeTool,
+      brushSize,
+      pixelPerfect,
       shapeFillMode,
       selectionShape,
       symmetryMode,
       activeColor,
       showGrid,
     }),
-    [activeTool, shapeFillMode, selectionShape, symmetryMode, activeColor, showGrid],
+    [
+      activeTool,
+      brushSize,
+      pixelPerfect,
+      shapeFillMode,
+      selectionShape,
+      symmetryMode,
+      activeColor,
+      showGrid,
+    ],
   );
 
   // --- Selection Lifecycle & Synchronous Save Flush ---
@@ -174,6 +188,28 @@ export function App() {
     setSymmetryMode((prev) => getNextSymmetryMode(prev));
   }, []);
 
+  const handleChangeBrushSize = useCallback((nextSize: number) => {
+    setBrushSize(clampBrushSize(nextSize));
+  }, []);
+
+  const handleDecreaseBrushSize = useCallback(() => {
+    setBrushSize((prev) => clampBrushSize(prev - 1));
+  }, []);
+
+  const handleIncreaseBrushSize = useCallback(() => {
+    setBrushSize((prev) => clampBrushSize(prev + 1));
+  }, []);
+
+  const handleTogglePixelPerfect = useCallback(() => {
+    setPixelPerfect((prev) => {
+      const next = !prev;
+      if (next) {
+        setBrushSize(1);
+      }
+      return next;
+    });
+  }, []);
+
   const handleDeleteSelection = useCallback(() => {
     if (!selection || !activeLayer.visible) {
       return;
@@ -187,6 +223,13 @@ export function App() {
 
   const handleApplyAutoOutline = useCallback(() => {
     if (!activeLayer.visible) {
+      return;
+    }
+    if (activeLayer.alphaLock) {
+      persistence.showNotice(
+        'error',
+        'Disable Alpha Lock on this layer before applying Auto Outline.',
+      );
       return;
     }
 
@@ -222,6 +265,8 @@ export function App() {
     selection,
     outlineColor,
     outlineConnectivity,
+    activeLayer.alphaLock,
+    persistence,
     workspace,
   ]);
 
@@ -325,9 +370,16 @@ export function App() {
   }, [workspace]);
 
   const handleClearLayer = useCallback(() => {
+    if (activeLayer.alphaLock) {
+      persistence.showNotice(
+        'error',
+        'Disable Alpha Lock on this layer before clearing.',
+      );
+      return;
+    }
     setSelection(null);
     workspace.clearLayer();
-  }, [workspace]);
+  }, [activeLayer.alphaLock, persistence, workspace]);
 
   const handleChangeDimensions = useCallback(
     (dimensions: GridDimensions, anchor: ResizeAnchor) => {
@@ -399,6 +451,9 @@ export function App() {
     onApplyAutoOutline: handleApplyAutoOutline,
     onTransform: handleTransform,
     onCycleSymmetryMode: handleCycleSymmetryMode,
+    onDecreaseBrushSize: handleDecreaseBrushSize,
+    onIncreaseBrushSize: handleIncreaseBrushSize,
+    onTogglePixelPerfect: handleTogglePixelPerfect,
     onSaveProject: persistence.saveProjectFile,
     onSelectFavorite: handleSelectFavorite,
     onSaveFavorite: handleSaveFavorite,
@@ -457,6 +512,8 @@ export function App() {
 
       <ToolOptionsBar
         activeTool={activeTool}
+        brushSize={brushSize}
+        pixelPerfect={pixelPerfect}
         shapeFillMode={shapeFillMode}
         selectionShape={selectionShape}
         symmetryMode={symmetryMode}
@@ -466,6 +523,8 @@ export function App() {
         canTransform={activeLayer.visible}
         hasSelection={selection !== null}
         onSelectTool={handleSelectTool}
+        onChangeBrushSize={handleChangeBrushSize}
+        onTogglePixelPerfect={handleTogglePixelPerfect}
         onChangeShapeFillMode={setShapeFillMode}
         onChangeSelectionShape={setSelectionShape}
         onCycleSymmetryMode={handleCycleSymmetryMode}
@@ -515,7 +574,10 @@ export function App() {
             dimensions={{ width: activeStack.width, height: activeStack.height }}
             activeLayerName={activeLayer.name}
             isActiveLayerVisible={activeLayer.visible}
+            isActiveLayerAlphaLocked={activeLayer.alphaLock}
             activeTool={activeTool}
+            brushSize={brushSize}
+            pixelPerfect={pixelPerfect}
             selectionShape={selectionShape}
             shapeFillMode={shapeFillMode}
             symmetryMode={symmetryMode}
@@ -562,6 +624,7 @@ export function App() {
             }}
             onRenameLayer={workspace.renameLayerById}
             onToggleVisibility={workspace.toggleLayerVisibility}
+            onToggleAlphaLock={workspace.toggleLayerAlphaLock}
             onPreviewOpacity={workspace.previewLayerOpacity}
             onCommitOpacity={workspace.commitLayerOpacity}
             onMoveLayer={(id, dir) => {

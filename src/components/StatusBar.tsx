@@ -14,7 +14,10 @@ export interface StatusBarProps {
   dimensions: GridDimensions;
   activeLayerName: string;
   isActiveLayerVisible: boolean;
+  isActiveLayerAlphaLocked: boolean;
   activeTool: DrawingTool;
+  brushSize: number;
+  pixelPerfect: boolean;
   selectionShape: SelectionShape;
   shapeFillMode: ShapeFillMode;
   symmetryMode: SymmetryMode;
@@ -39,7 +42,10 @@ export function StatusBar({
   dimensions,
   activeLayerName,
   isActiveLayerVisible,
+  isActiveLayerAlphaLocked,
   activeTool,
+  brushSize,
+  pixelPerfect,
   selectionShape,
   shapeFillMode,
   symmetryMode,
@@ -63,11 +69,22 @@ export function StatusBar({
           <span className="status-mono">
             {activeLayerName}
             {!isActiveLayerVisible ? ' (Hidden)' : ''}
+            {isActiveLayerAlphaLocked ? ' (Alpha Lock)' : ''}
           </span>
         </span>
         <span className="status-item">
           Tool: <span className="status-mono">{TOOL_LABELS[activeTool]}</span>
         </span>
+        {(activeTool === 'pencil' || activeTool === 'eraser') && (
+          <span className="status-item">
+            Size: <span className="status-mono">{brushSize}px</span>
+          </span>
+        )}
+        {activeTool === 'pencil' && pixelPerfect && brushSize === 1 && (
+          <span className="status-item">
+            <span className="status-mono status-accent">Pixel-Perfect</span>
+          </span>
+        )}
         {activeTool === 'select' && (
           <span className="status-item">
             Mask:{' '}

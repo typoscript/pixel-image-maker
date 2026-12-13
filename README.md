@@ -9,8 +9,8 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 - **Customizable Grid Sizes (`8x8` to `100x100`):** Switch instantly between `8x8`, `16x16`, `32x32`, `64x64`, and `100x100` presets or enter custom width and height dimensions with `Top-Left` or `Center` resize anchoring while preserving existing pixels.
 - **High-Performance Canvas Rendering:** Renders the entire grid on a single HTML5 `<canvas>` with crisp integer scaling (`imageSmoothingEnabled = false`), transparency checkerboard background, optional grid lines, and smooth zoom controls (`25%` to `400%`).
 - **Complete Drawing Toolkit:**
-  - **Pen (`B`):** Continuous stroke drawing using Bresenham's line algorithm so fast mouse or touch drags leave no gaps.
-  - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation.
+  - **Pen (`B`) & Brush Size (`, / .`) + Pixel-Perfect (`P`):** Continuous stroke drawing using Bresenham's line algorithm with adjustable square brush sizes (`1px`–`8px`), live brush-sized hover outline, and optional **Pixel-Perfect** mode that removes L-shaped corner doubles on `1px` diagonal strokes.
+  - **Eraser (`E`):** Erase pixels back to full transparency with gap-free pointer interpolation and configurable brush size (`1px`–`8px`).
   - **Flood Fill (`G`):** Iterative stack-based 4-connected fill engineered to run safely up to `100x100` without call-stack overflow.
   - **Eyedropper (`I`):** Sample any color directly from the composited canvas into the active palette.
   - **Select, Copy/Paste, Transform & Move (`M`):** Select regions using `Rect`, `Ellipse` (`Shift` locks square/circle), `Wand` (click a contiguous color region or `Shift+Click` an entire connected multi-color shape), or `Ctrl/Cmd+A` (full layer). Copy (`Ctrl/Cmd+C`), Cut (`Ctrl/Cmd+X`), and Paste (`Ctrl/Cmd+V`) pixels seamlessly across layers and canvas tabs (plus system clipboard PNG sync and external image pasting as floating pixels), flip (`Shift+H` / `Shift+V`) or rotate 90° (`Shift+L` / `Shift+R`) either the active selection or the whole active layer, drag or nudge with Arrow keys (`1px`, `Shift+Arrow` `5px`), duplicate with `Alt+Drag`, clear with `Delete`, apply with `Enter`, or cancel with `Esc`.
@@ -20,7 +20,7 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 - **Auto-Save & Project Files (`.pim.json`):** Workspaces (all tabs, layers, visibility/opacity, zoom, and split layouts) automatically save locally via IndexedDB (with `localStorage` fallback) and restore on page reload. Save (`Ctrl/Cmd+S`) or open portable `.pim.json` project files anytime to back up or share multi-layer work.
 - **Color Palette & Favorite Slots (`1`–`9`):** 9 persistent favorite color slots (`localStorage`) with instant `1`–`9` selection, direct inline color pickers on every slot (click the edit icon, double-click a slot, or click an already-selected slot), plus `Shift+1`–`9` / right-click save, curated 32-color pixel-art swatch grid, `#RRGGBB` hex input, and custom swatch saving.
 - **Multi-Canvas Tabs & Drag-to-Split View (Up to 8 Unique Panes):** Work on multiple independent pixel artworks via the document tab bar (drag tabs to reorder, double-click to rename, `[` / `]` to switch). Drag any non-duplicate tab onto the top, bottom, left, or right edge of any canvas pane to preview and snap into multi-pane layouts up to 8 panes (`1:1`, `1:1:1`, `2x2`, `4x2`, or custom horizontal/vertical combinations), and drag any split pane's header bar onto another pane's edge to freely rearrange the split layout.
-- **Photoshop-Style Layers:** Stack multiple layers per canvas with live mini thumbnails, visibility toggles, opacity slider (`0%`–`100%`), inline renaming, reordering (`Up`/`Down`), duplication, merge-down, deletion, and automatic Porter-Duff compositing on PNG/SVG export.
+- **Photoshop-Style Layers & Alpha Lock:** Stack multiple layers per canvas with live mini thumbnails, visibility toggles, per-layer **Alpha Lock** (protects transparent pixels so you can shade existing artwork cleanly), opacity slider (`0%`–`100%`), inline renaming, reordering (`Up`/`Down`), duplication, merge-down, deletion, and automatic Porter-Duff compositing on PNG/SVG export.
 - **Undo / Redo History:** Per-tab immutable `LayerStack` snapshot stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Y`, or `Ctrl/Cmd+Shift+Z`) covering strokes, shapes, layer edits, and resizes with automatic memory capping.
 - **Image Import & Pixel-Art Downsampling:** Upload or drag-and-drop any external image (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`, `ICO`, `AVIF`) into a **New Layer**, **Replace Layer**, or **New Tab**, downsampled to `8x8`–`100x100` with `Contain` / `Cover` / `Stretch` fit modes, `Smooth` / `Nearest` filtering, transparency thresholding, and optional median-cut color quantization (`8`, `16`, or `32` colors).
 - **Multi-Format Export (`PNG`, `SVG`, `WebP`, `JPG`, `ICO`):**
@@ -43,6 +43,8 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `C` | Select **Ellipse** tool (`Shift` locks circle) |
 | `O` | Apply **1px Auto Outline** (`4-Way` / `8-Way`) around selection or active layer |
 | `X` | Cycle **Mirror Symmetry** (`Off` → `Horizontal` → `Vertical` → `4-Way`) |
+| `,` / `.` | Decrease / Increase **Brush Size** (`1px`–`8px`) |
+| `P` | Toggle **Pixel-Perfect** `1px` Pen mode |
 | `Ctrl+S` / `Cmd+S` | **Save Project** file (`.pim.json`) with all tabs, layers, and split layout |
 | `Ctrl+A` / `Cmd+A` | **Select All** pixels on the active layer |
 | `Ctrl+C` / `Cmd+C` | **Copy** active selection (or opaque active layer) to clipboard |

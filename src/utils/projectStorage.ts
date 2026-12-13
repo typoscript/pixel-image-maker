@@ -33,6 +33,7 @@ export interface SerializedLayer {
   id: string;
   name: string;
   visible: boolean;
+  alphaLock?: boolean;
   opacity: number;
   pixels: PixelColor[];
 }
@@ -228,6 +229,7 @@ export function serializeWorkspaceToProject(
         id: layer.id,
         name: layer.name,
         visible: layer.visible,
+        alphaLock: layer.alphaLock,
         opacity: layer.opacity,
         pixels: [...layer.buffer.pixels],
       })),
@@ -353,6 +355,7 @@ export function parseProjectData(raw: unknown): ParseProjectResult {
         id: layerId,
         name: layerName,
         visible: typeof rawLayer.visible === 'boolean' ? rawLayer.visible : true,
+        alphaLock: typeof rawLayer.alphaLock === 'boolean' ? rawLayer.alphaLock : false,
         opacity: clampOpacity(rawLayer.opacity),
         buffer: {
           width,
