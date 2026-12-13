@@ -4,18 +4,23 @@ import {
   renderPixelBufferToCanvas,
   renderTiledPixelBufferToCanvas,
 } from '../engine/canvasRenderer';
-import type { HexColor, PixelBuffer } from '../types';
+import { useCanvasWheelZoom } from '../hooks/useCanvasWheelZoom';
+import { LIVE_PREVIEW_SCALES } from '../hooks/useEditorPreferences';
+import type { HexColor, LivePreviewScale, PixelBuffer } from '../types';
 
 export interface LivePreviewPanelProps {
   buffer: PixelBuffer;
+  scale: LivePreviewScale;
+  isTiled: boolean;
   canWrapLayer?: boolean;
+  onChangeScale: (scale: LivePreviewScale) => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onToggleTiled: () => void;
   onWrapOffset?: (deltaX: number, deltaY: number) => void;
 }
 
-type PreviewScale = 1 | 2 | 4;
 type PreviewBackground = 'checker' | 'dark' | 'light';
-
-const PREVIEW_SCALES: readonly PreviewScale[] = [1, 2, 4];
 
 const BACKGROUND_OPTIONS: readonly {
   id: PreviewBackground;
@@ -30,18 +35,26 @@ const BACKGROUND_OPTIONS: readonly {
 /**
  * Compact sidebar Live Preview panel rendering the composited canvas at crisp
  * integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds,
- * with a `3x3` seamless tilemap preview toggle and cyclic wrap-offset tools.
+ * supporting keyboard zoom (`Alt + +/-/0`), Ctrl/Cmd+Wheel zoom, `3x3` seamless
+ * tilemap preview (`Alt+T`), and cyclic wrap-offset tools.
  */
 export function LivePreviewPanel({
   buffer,
+  scale,
+  isTiled,
   canWrapLayer = true,
+  onChangeScale,
+  onZoomIn,
+  onZoomOut,
+  onToggleTiled,
   onWrapOffset,
 }: LivePreviewPanelProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [scale, setScale] = useState<PreviewScale>(2);
-  const [isTiled, setIsTiled] = useState<boolean>(false);
   const [background, setBackground] = useState<PreviewBackground>('checker');
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+
+  useCanvasWheelZoom(stageRef, onZoomIn, onZoomOut);
 
   const selectedBg =
     BACKGROUND_OPTIONS.find((item) => item.id === background) ??
@@ -77,23 +90,15 @@ export function LivePreviewPanel({
   const renderedWidth = buffer.width * tileMultiplier * scale;
   const renderedHeight = buffer.height * tileMultiplier * scale;
 
-  const handleToggleTiled = (): void => {
-    setIsTiled((prev) => {
-      const next = !prev;
-      if (next && Math.max(buffer.width, buffer.height) * 3 * scale > 216) {
-        setScale(1);
-      }
-      return next;
-    });
-  };
-
   return (
     <section className="panel-card" aria-label="Live Preview">
       <div className="panel-header">
         <h2 className="panel-title">Live Preview</h2>
         <div className="preview-header-actions">
           <span className="panel-badge">
-            {isTiled ? `3x3 · ${renderedWidth}x${renderedHeight}` : `${renderedWidth}x${renderedHeight}`}
+            {isTiled
+              ? `3x3 · ${renderedWidth}x${renderedHeight}`
+              : `${renderedWidth}x${renderedHeight}`}
           </span>
           <button
             type="button"
@@ -110,7 +115,9 @@ export function LivePreviewPanel({
       {!isCollapsed && (
         <>
           <div
+            ref={stageRef}
             className={`live-preview-stage is-bg-${background}`}
+            title="Ctrl/Cmd+Wheel or Alt++/- to zoom Live Preview"
             aria-label={
               isTiled
                 ? `3x3 seamless tile preview at ${scale}x scale`
@@ -128,15 +135,19 @@ export function LivePreviewPanel({
           </div>
 
           <div className="preview-controls-row">
-            <div className="preview-pill-group" role="group" aria-label="Preview Scale and Tile Mode">
-              {PREVIEW_SCALES.map((option) => (
+            <div
+              className="preview-pill-group"
+              role="group"
+              aria-label="Preview Scale and Tile Mode"
+            >
+              {LIVE_PREVIEW_SCALES.map((option) => (
                 <button
                   key={option}
                   type="button"
                   className={`preview-pill-btn ${scale === option ? 'is-active' : ''}`}
                   aria-pressed={scale === option}
-                  title={`Display live preview at ${option}x (${buffer.width * tileMultiplier * option}x${buffer.height * tileMultiplier * option} px)`}
-                  onClick={() => setScale(option)}
+                  title={`Display live preview at ${option}x (Alt++ / Alt+- / Alt+0)`}
+                  onClick={() => onChangeScale(option)}
                 >
                   {option}x
                 </button>
@@ -145,14 +156,18 @@ export function LivePreviewPanel({
                 type="button"
                 className={`preview-pill-btn ${isTiled ? 'is-active' : ''}`}
                 aria-pressed={isTiled}
-                title="Toggle 3x3 Seamless Tilemap Preview to inspect repeating edges"
-                onClick={handleToggleTiled}
+                title="Toggle 3x3 Seamless Tilemap Preview (Alt+T)"
+                onClick={onToggleTiled}
               >
                 3x3
               </button>
             </div>
 
-            <div className="preview-pill-group" role="group" aria-label="Preview Background">
+            <div
+              className="preview-pill-group"
+              role="group"
+              aria-label="Preview Background"
+            >
               {BACKGROUND_OPTIONS.map((option) => (
                 <button
                   key={option.id}
@@ -169,7 +184,11 @@ export function LivePreviewPanel({
           </div>
 
           {isTiled && onWrapOffset && (
-            <div className="tile-wrap-bar" role="group" aria-label="Seamless Tile Wrap Offset">
+            <div
+              className="tile-wrap-bar"
+              role="group"
+              aria-label="Seamless Tile Wrap Offset"
+            >
               <button
                 type="button"
                 className="tile-wrap-half-btn"

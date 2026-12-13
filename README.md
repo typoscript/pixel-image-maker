@@ -68,6 +68,8 @@ A zero-backend, browser-based pixel art and icon editor supporting customizable 
 | `Ctrl++` / `Cmd++` (or `Ctrl/Cmd` + Wheel Up / Pinch Out) | **Zoom In** (canvas only) |
 | `Ctrl+-` / `Cmd+-` (or `Ctrl/Cmd` + Wheel Down / Pinch In) | **Zoom Out** (canvas only) |
 | `Ctrl+0` / `Cmd+0` | **Reset Zoom** to `100%` |
+| `Alt++` / `Alt+-` / `Alt+0` (or `Ctrl/Cmd+Wheel` over Preview) | **Zoom Live Preview** in / out / reset to `1x` |
+| `Alt+T` | Toggle **Live Preview `3x3` Seamless Tile** mode |
 | `Space + Drag` (Middle-Click or 2-Finger Drag) | **Pan** zoomed canvas viewport |
 | `2-Finger Pinch` | **Zoom** canvas in / out on touchscreens |
 | `'` | Cycle **Major Tile Grid Guide** (`Off` → `4px` → `8px` → `16px`) |

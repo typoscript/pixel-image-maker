@@ -9,6 +9,10 @@ export interface UseEditorShortcutsOptions {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomReset: () => void;
+  onPreviewZoomIn: () => void;
+  onPreviewZoomOut: () => void;
+  onPreviewZoomReset: () => void;
+  onTogglePreviewTiled: () => void;
   onSelectTool: (tool: DrawingTool) => void;
   onSelectAll: () => void;
   onCopy: () => void;
@@ -93,6 +97,10 @@ export function useEditorShortcuts({
   onZoomIn,
   onZoomOut,
   onZoomReset,
+  onPreviewZoomIn,
+  onPreviewZoomOut,
+  onPreviewZoomReset,
+  onTogglePreviewTiled,
   onSelectTool,
   onSelectAll,
   onCopy,
@@ -205,6 +213,40 @@ export function useEditorShortcuts({
         if (!event.shiftKey && (key === 'n' || event.code === 'KeyN')) {
           event.preventDefault();
           onNewDocument();
+          return;
+        }
+        if (!event.shiftKey && (key === 't' || event.code === 'KeyT')) {
+          event.preventDefault();
+          onTogglePreviewTiled();
+          return;
+        }
+        if (
+          event.key === '+' ||
+          event.key === '=' ||
+          event.code === 'Equal' ||
+          event.code === 'NumpadAdd'
+        ) {
+          event.preventDefault();
+          onPreviewZoomIn();
+          return;
+        }
+        if (
+          event.key === '-' ||
+          event.key === '_' ||
+          event.code === 'Minus' ||
+          event.code === 'NumpadSubtract'
+        ) {
+          event.preventDefault();
+          onPreviewZoomOut();
+          return;
+        }
+        if (
+          event.key === '0' ||
+          event.code === 'Digit0' ||
+          event.code === 'Numpad0'
+        ) {
+          event.preventDefault();
+          onPreviewZoomReset();
         }
         return;
       }
@@ -365,6 +407,10 @@ export function useEditorShortcuts({
     onZoomIn,
     onZoomOut,
     onZoomReset,
+    onPreviewZoomIn,
+    onPreviewZoomOut,
+    onPreviewZoomReset,
+    onTogglePreviewTiled,
     onSelectTool,
     onSelectAll,
     onCopy,

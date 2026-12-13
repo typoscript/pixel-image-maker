@@ -235,6 +235,10 @@ export function App() {
     onNotify: persistence.showNotice,
   });
 
+  const handleTogglePreviewTiled = useCallback(() => {
+    preferences.togglePreviewTiled(Math.max(activeStack.width, activeStack.height));
+  }, [preferences, activeStack.width, activeStack.height]);
+
   useEditorShortcuts({
     disabled: isAnyModalOpen,
     hasSelection: selection !== null,
@@ -243,6 +247,10 @@ export function App() {
     onZoomIn: workspace.zoomIn,
     onZoomOut: workspace.zoomOut,
     onZoomReset: workspace.zoomReset,
+    onPreviewZoomIn: preferences.previewZoomIn,
+    onPreviewZoomOut: preferences.previewZoomOut,
+    onPreviewZoomReset: preferences.previewZoomReset,
+    onTogglePreviewTiled: handleTogglePreviewTiled,
     onSelectTool: handleSelectTool,
     onSelectAll: edits.selectAll,
     onCopy: pixelClipboard.copySelection,
@@ -428,7 +436,13 @@ export function App() {
           <div className="app-sidebar">
             <LivePreviewPanel
               buffer={compositedBuffer}
+              scale={preferences.previewScale}
+              isTiled={preferences.isPreviewTiled}
               canWrapLayer={activeLayer.visible}
+              onChangeScale={preferences.setPreviewScale}
+              onZoomIn={preferences.previewZoomIn}
+              onZoomOut={preferences.previewZoomOut}
+              onToggleTiled={handleTogglePreviewTiled}
               onWrapOffset={edits.wrapOffsetAction}
             />
             <SizeSelector

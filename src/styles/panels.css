@@ -703,7 +703,7 @@
   display: grid;
   place-items: center;
   min-height: 112px;
-  max-height: 148px;
+  max-height: 180px;
   padding: 10px;
   overflow: auto;
   border-radius: var(--radius-md);

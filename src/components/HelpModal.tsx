@@ -103,6 +103,8 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl/Cmd', '+', '+ / -'], action: 'Zoom canvas in / out' },
       { keys: ['Ctrl/Cmd', '+', '0'], action: 'Reset canvas zoom to 100%' },
       { keys: ['Ctrl/Cmd', '+', 'Wheel'], action: 'Zoom canvas (or 2-finger pinch)' },
+      { keys: ['Alt', '+', '+ / - / 0'], action: 'Zoom Live Preview in / out / 1x' },
+      { keys: ['Alt', '+', 'T'], action: 'Toggle Live Preview 3x3 Tile mode' },
       { keys: ['Space', '+', 'Drag'], action: 'Pan canvas (Middle-Click or 2-finger drag)' },
       { keys: ["'"], action: 'Cycle Major Tile Grid guide (Off / 4 / 8 / 16px)' },
     ],
