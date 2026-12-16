@@ -21,11 +21,16 @@ pixel-image-maker/
 │   └── architecture.md            # Directory structure, boundaries, and module responsibilities
 ├── src/
 │   ├── components/
+│   │   ├── export/                # ExportModal sub-components (format options, sprite sheet, meta, preview)
+│   │   ├── import/                # ImportModal sub-components (file dropzone & pixelated preview panel)
+│   │   ├── palette/               # PalettePanel sub-components (favorites, FG/BG, HSL, swatches, replace)
+│   │   ├── toolbar/               # ToolOptionsBar sub-components (contextual tool options & transforms)
 │   │   ├── AdjustColorModal.tsx   # Modal for live Hue/Saturation/Lightness batch adjustment
 │   │   ├── CanvasSplitStage.tsx   # Single & multi-pane (up to 8) drag-to-split canvas stage
 │   │   ├── DocumentTabBar.tsx     # Horizontal multi-canvas document tabs above the canvas
-│   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG export configuration and download
+│   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG/WebP/JPG/ICO & Sprite Sheet export
 │   │   ├── HelpModal.tsx          # Interactive Quick Guide and Keyboard Shortcuts reference modal
+│   │   ├── icons.tsx              # Reusable inline SVG icon components shared across bars & panels
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
 │   │   ├── InlineEditableText.tsx # Reusable double-click inline rename text input component
 │   │   ├── LayersPanel.tsx        # Photoshop-style Layers inspector panel below Color Palette
@@ -82,6 +87,7 @@ pixel-image-maker/
 │   │   ├── useProjectPersistence.ts # IndexedDB auto-save hydration, `.pim.json` I/O & status notices
 │   │   ├── useSelectionAndEditActions.ts # Selection commit/nudge/delete & Auto Outline/Transform/Replace actions
 │   │   ├── useSplitView.ts        # Multi-pane split view state & workspace tab synchronization
+│   │   ├── useTransientCopy.ts    # Clipboard copy helper with auto-resetting transient status
 │   │   └── useWorkspaceDocuments.ts # Atomic multi-canvas documents, layers, history & opacity commits
 │   ├── styles/
 │   │   ├── canvas.css             # Document tab bar, canvas viewport, hover outline, and status bar
@@ -187,13 +193,15 @@ React components own presentation, user input events, and view state, delegating
 - **`src/hooks/useProjectPersistence.ts`**: Encapsulates IndexedDB/localStorage auto-save hydration, debounced persistence, portable `.pim.json` file open/save (flushing active floating selections synchronously before serialization), and transient status-bar notices.
 - **`src/hooks/useSelectionAndEditActions.ts`**: Encapsulates selection commit/nudge/delete/select-all lifecycle, synchronous pre-save flush, and scoped pixel edit actions (Auto Outline, Flip/Rotate Transform, Color Replace).
 - **`src/hooks/useSplitView.ts`**: Encapsulates multi-pane Split View state (up to 8 unique panes), duplicate-tab prevention, pane drag rearrangement, and active-pane synchronization across tab selection, creation, import, and closing.
+- **`src/hooks/useTransientCopy.ts`**: Encapsulates clipboard text copying with auto-resetting `'idle' | 'copied' | 'failed'` UI feedback and timer cleanup.
 - **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing, per-document layer stacks, undo/redo history, zoom levels, and single-snapshot opacity slider commits by delegating pure state transitions to `src/utils/workspaceState.ts`.
+- **`src/components/icons.tsx`**: Centralizes reusable inline SVG icons shared across `Toolbar`, `ToolOptionsBar`, `PalettePanel`, and `ImportModal`.
 - **`src/components/InlineEditableText.tsx`**: Reusable double-click inline renaming component shared by `DocumentTabBar.tsx` and `LayersPanel.tsx`.
 - **`src/components/Modal.tsx`**: Reusable accessible modal dialog shell handling `Escape`-key dismissal, backdrop clicks, header, and footer slots.
 - **`src/components/Toolbar.tsx`**: Primary workspace header bar containing history (`Undo`/`Redo`), clipboard (`Cut`/`Copy`/`Paste`), viewport controls (`Grid`/zoom), project file `Open`/`Save`, `Clear`, `Import`, `Export`, and Help (`?`).
-- **`src/components/ToolOptionsBar.tsx`**: Secondary pixel-editing bar below the header containing drawing/shape tools (`Pen`, `Eraser`, `Shade`, `Fill`, `Eyedropper`, `Select`, `Line`, `Rect`, `Ellipse`), contextual tool options (Brush Size `1..8px`, `Pixel-Perfect`, `2x2 Dither`, `Darken`/`Lighten` + `Hue Shift` for Shade, `Rect`/`Ellipse`/`Wand` selection masks, or `Outline`/`Filled` shape modes), Mirror Symmetry, Flip/Rotate transforms, HSL color adjustment, and Auto Outline controls.
+- **`src/components/ToolOptionsBar.tsx`** (`src/components/toolbar/`): Secondary pixel-editing bar below the header coordinating drawing/shape tools with `ContextualToolOptions` (Brush Size `1..8px`, `Pixel-Perfect`, `2x2 Dither`, `Darken`/`Lighten` + `Hue Shift`, `Rect`/`Ellipse`/`Wand` selection masks, `Outline`/`Filled` shape modes) and `CanvasTransformControls` (Mirror Symmetry, Flip/Rotate transforms, HSL color adjustment, Auto Outline).
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
-- **`src/components/PalettePanel.tsx`**: Provides 9 numbered favorite color slots (`1`-`9`) with active highlight, click-to-select, right-click/`+`/Shift+key overwrite, overlapping Foreground/Background dual color slots (`X` swap, Black/White reset, right-click any swatch for Background), `#RRGGBB` hex input, live gradient `H/S/L` sliders, persistent Recent Colors strip, switchable classic palette presets (`Default 32`, `PICO-8`, `Sweetie 16`, `Endesga 32`, `NES Classic`, `Game Boy`), live `Canvas Colors` extraction, custom saved swatches, and a collapsible scoped **Color Replace** utility.
+- **`src/components/PalettePanel.tsx`** (`src/components/palette/`): Coordinates `FavoriteColorsSection` (9 slots `1`-`9`), `DualColorSection` (FG/BG overlapping slots, `X` swap, Black/White reset, `#RRGGBB` input), `HslSlidersSection`, reusable `SwatchGrid` instances (Recent, Curated Presets / Live Canvas Colors, Custom Swatches), and `ColorReplaceSection`.
 - **`src/components/AdjustColorModal.tsx`**: Live-preview Hue / Saturation / Lightness batch adjustment dialog (`Ctrl/Cmd+U` or `HSL` button) scoped to the active selection or active layer.
 - **`src/components/ReferenceOverlayModal.tsx`**: Modal for loading and configuring non-destructive tracing reference image overlays (`Behind Pixels` or `Above Pixels`, opacity, fit mode, and visibility toggle — always excluded from exports).
 - **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, displays custom tool cursors and hover pixel indicator, and delegates pointer interactions to `useCanvasInteraction`.
@@ -205,9 +213,9 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, drag-and-drop reordering, visibility toggles, `Alt+Click` Solo visibility, per-layer Alpha Lock toggles, inline renaming, opacity slider, duplicate, merge-down, flatten-visible, and delete controls.
 - **`src/components/LivePreviewPanel.tsx`**: Renders a collapsible real-time preview of the composited canvas at crisp integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds, with a `3x3` seamless tilemap toggle and cyclic `Wrap 50%` / `1px` edge-wrap controls in the right inspector sidebar.
-- **`src/components/ImportModal.tsx`**: Provides drag-and-drop or file-picker upload for external images, destination selection (`New Layer`, `Replace Layer`, or `New Tab`), target grid sizing (`8x8`–`100x100`) with aspect-ratio matching, fit/sampling/alpha/color-limit controls, and live pixel-art preview.
+- **`src/components/ImportModal.tsx`** (`src/components/import/`): Coordinates drag-and-drop/file-picker upload (`ImportDropzone`), configuration controls (`ImportControlsPanel`: destination, target grid sizing `8x8`–`100x100` with aspect-ratio matching, fit/sampling/alpha/color-limit), and live pixel-art preview (`ImportPreviewPanel`).
 - **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).
-- **`src/components/ExportModal.tsx`**: Provides live previews and file downloads for PNG, WebP, JPG (`1x`–`16x` scale + quality slider), multi-size ICO (`16/32/48/64px` favicon), and optimized SVG, plus transparent-border trimming, uniform padding (`0–8px`), and multi-tab Sprite Sheet packing (Strip/Grid layout, cell spacing, and copyable/downloadable JSON metadata).
+- **`src/components/ExportModal.tsx`** (`src/components/export/`): Coordinates PNG, WebP, JPG, multi-size ICO, and optimized SVG exports with transparent-border trimming, uniform padding (`0–8px`), and multi-tab Sprite Sheet packing via `SpriteSheetOptionsSection`, `ExportFormatOptions`, `ExportMetaBox`, `ExportPreviewPanel`, and `exportModalUtils`.
 
 ## Data Flow
 

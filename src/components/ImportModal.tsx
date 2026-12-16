@@ -16,8 +16,11 @@ import type {
   ImportDestination,
   PixelBuffer,
 } from '../types';
-import { MAX_GRID_SIZE, MIN_GRID_SIZE } from '../types';
+import { MAX_GRID_SIZE } from '../types';
 import { Modal } from './Modal';
+import { ImportControlsPanel } from './import/ImportControlsPanel';
+import { ImportDropzone } from './import/ImportDropzone';
+import { ImportPreviewPanel } from './import/ImportPreviewPanel';
 
 export interface ImportModalProps {
   isOpen: boolean;
@@ -36,32 +39,6 @@ interface LoadedSourceImage {
   width: number;
   height: number;
 }
-
-const IMPORT_SIZE_PRESETS: readonly number[] = [16, 32, 64, 100];
-
-const COLOR_LIMIT_OPTIONS: readonly { value: ColorLimitOption; label: string }[] = [
-  { value: 0, label: 'Original' },
-  { value: 32, label: '32' },
-  { value: 16, label: '16' },
-  { value: 8, label: '8' },
-];
-
-const FIT_MODE_OPTIONS: readonly { value: ImageFitMode; label: string }[] = [
-  { value: 'contain', label: 'Contain' },
-  { value: 'cover', label: 'Cover' },
-  { value: 'stretch', label: 'Stretch' },
-];
-
-const SAMPLING_MODE_OPTIONS: readonly { value: ImageSamplingMode; label: string }[] = [
-  { value: 'smooth', label: 'Smooth' },
-  { value: 'nearest', label: 'Nearest' },
-];
-
-const DESTINATION_OPTIONS: readonly { value: ImportDestination; label: string }[] = [
-  { value: 'new-layer', label: 'New Layer' },
-  { value: 'replace-layer', label: 'Replace Layer' },
-  { value: 'new-tab', label: 'New Tab' },
-];
 
 /**
  * Modal dialog for uploading an external image (PNG, JPG, WebP, GIF, SVG, BMP),
@@ -193,6 +170,15 @@ export function ImportModal({
     }
   };
 
+  const handleDragOver = (event: DragEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    setIsDraggingOver(true);
+  };
+
+  const handleDragLeave = (): void => {
+    setIsDraggingOver(false);
+  };
+
   const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
     event.preventDefault();
     setIsDraggingOver(false);
@@ -264,258 +250,49 @@ export function ImportModal({
       />
 
       {!sourceImage ? (
-        <div
-          className={`import-dropzone ${isDraggingOver ? 'is-dragging' : ''}`}
-          role="button"
-          tabIndex={0}
-          aria-label="Upload or drop an image file"
-          onClick={() => fileInputRef.current?.click()}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setIsDraggingOver(true);
-          }}
-          onDragLeave={() => setIsDraggingOver(false)}
+        <ImportDropzone
+          isDraggingOver={isDraggingOver}
+          isLoadingFile={isLoadingFile}
+          onBrowseFiles={() => fileInputRef.current?.click()}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-        >
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          <p className="import-dropzone-title">
-            {isLoadingFile
-              ? 'Loading image...'
-              : 'Click to choose an image or drag and drop here'}
-          </p>
-          <p className="import-dropzone-hint">
-            Supports PNG, JPG, WebP, GIF, SVG, BMP, ICO, and AVIF from any source
-          </p>
-        </div>
+        />
       ) : (
         <div className="modal-grid">
-          <div className="modal-controls">
-            <div className="import-source-bar">
-              <div className="import-source-info">
-                <span className="import-source-name" title={sourceImage.filename}>
-                  {sourceImage.filename}
-                </span>
-                <span className="field-label">
-                  Source: {sourceImage.width}x{sourceImage.height} px
-                </span>
-              </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Change File
-              </button>
-            </div>
+          <ImportControlsPanel
+            sourceFilename={sourceImage.filename}
+            sourceWidth={sourceImage.width}
+            sourceHeight={sourceImage.height}
+            destination={destination}
+            widthInput={widthInput}
+            heightInput={heightInput}
+            parsedDimensions={parsedDimensions}
+            fitMode={fitMode}
+            samplingMode={samplingMode}
+            maxColors={maxColors}
+            alphaThreshold={alphaThreshold}
+            onChangeFile={() => fileInputRef.current?.click()}
+            onChangeDestination={setDestination}
+            onApplyPreset={handleApplyPreset}
+            onMatchSourceRatio={handleMatchSourceRatio}
+            onChangeWidthInput={setWidthInput}
+            onChangeHeightInput={setHeightInput}
+            onChangeFitMode={setFitMode}
+            onChangeSamplingMode={setSamplingMode}
+            onChangeMaxColors={setMaxColors}
+            onChangeAlphaThreshold={setAlphaThreshold}
+          />
 
-            <div className="field-group">
-              <span className="field-label">Import Destination</span>
-              <div className="segmented-control" role="group" aria-label="Import Destination">
-                {DESTINATION_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`segmented-btn ${destination === option.value ? 'is-active' : ''}`}
-                    aria-pressed={destination === option.value}
-                    onClick={() => setDestination(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field-group">
-              <div className="panel-header">
-                <span className="field-label">Target Grid Size (8-100)</span>
-                <button
-                  type="button"
-                  className="link-action-btn"
-                  title="Adjust target dimensions to match the source image aspect ratio"
-                  onClick={handleMatchSourceRatio}
-                >
-                  Match Ratio
-                </button>
-              </div>
-              <div className="scale-grid" role="group" aria-label="Target Grid Presets">
-                {IMPORT_SIZE_PRESETS.map((preset) => {
-                  const isActive =
-                    parsedDimensions?.width === preset &&
-                    parsedDimensions?.height === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={`preset-btn ${isActive ? 'is-active' : ''}`}
-                      aria-pressed={isActive}
-                      onClick={() => handleApplyPreset(preset)}
-                    >
-                      {preset}x{preset}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="size-inputs-row">
-                <label className="field-group">
-                  <span className="field-label">Width</span>
-                  <input
-                    type="number"
-                    className="field-input"
-                    min={MIN_GRID_SIZE}
-                    max={MAX_GRID_SIZE}
-                    step={1}
-                    value={widthInput}
-                    aria-label="Import Target Width"
-                    onChange={(event) => setWidthInput(event.target.value)}
-                  />
-                </label>
-                <span className="size-times" aria-hidden="true">
-                  x
-                </span>
-                <label className="field-group">
-                  <span className="field-label">Height</span>
-                  <input
-                    type="number"
-                    className="field-input"
-                    min={MIN_GRID_SIZE}
-                    max={MAX_GRID_SIZE}
-                    step={1}
-                    value={heightInput}
-                    aria-label="Import Target Height"
-                    onChange={(event) => setHeightInput(event.target.value)}
-                  />
-                </label>
-              </div>
-              {!parsedDimensions && (
-                <p className="validation-error" role="alert">
-                  Width and height must be whole numbers between {MIN_GRID_SIZE} and{' '}
-                  {MAX_GRID_SIZE}.
-                </p>
-              )}
-            </div>
-
-            <div className="field-group">
-              <span className="field-label">Fit Mode</span>
-              <div className="segmented-control" role="group" aria-label="Image Fit Mode">
-                {FIT_MODE_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`segmented-btn ${fitMode === option.value ? 'is-active' : ''}`}
-                    aria-pressed={fitMode === option.value}
-                    onClick={() => setFitMode(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field-group">
-              <span className="field-label">Downsampling Filter</span>
-              <div className="segmented-control" role="group" aria-label="Sampling Mode">
-                {SAMPLING_MODE_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`segmented-btn ${samplingMode === option.value ? 'is-active' : ''}`}
-                    aria-pressed={samplingMode === option.value}
-                    onClick={() => setSamplingMode(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field-group">
-              <span className="field-label">Max Colors (Palette Quantization)</span>
-              <div className="scale-grid" role="group" aria-label="Max Colors">
-                {COLOR_LIMIT_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`preset-btn ${maxColors === option.value ? 'is-active' : ''}`}
-                    aria-pressed={maxColors === option.value}
-                    onClick={() => setMaxColors(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="field-group">
-              <div className="panel-header">
-                <span className="field-label">Transparency Threshold</span>
-                <span className="panel-badge">{alphaThreshold}</span>
-              </div>
-              <input
-                type="range"
-                className="range-slider"
-                min={1}
-                max={255}
-                step={1}
-                value={alphaThreshold}
-                aria-label="Transparency Alpha Threshold"
-                onChange={(event) => setAlphaThreshold(Number(event.target.value))}
-              />
-            </label>
-          </div>
-
-          <div className="modal-preview-panel">
-            <span className="field-label">Pixel Art Preview</span>
-            <div
-              className="export-preview-stage"
-              onDragOver={(event) => {
-                event.preventDefault();
-                setIsDraggingOver(true);
-              }}
-              onDragLeave={() => setIsDraggingOver(false)}
-              onDrop={handleDrop}
-            >
-              {previewUrl ? (
-                <img
-                  src={previewUrl}
-                  alt="Pixelated import preview"
-                  className="export-preview-img"
-                />
-              ) : (
-                <span className="field-label">Enter valid grid dimensions to preview</span>
-              )}
-            </div>
-
-            <div className="export-meta-box">
-              <div className="export-meta-row">
-                <span>Result Grid</span>
-                <span className="status-mono">
-                  {previewBuffer ? `${previewBuffer.width}x${previewBuffer.height}` : '--'}
-                </span>
-              </div>
-              <div className="export-meta-row">
-                <span>Unique Colors</span>
-                <span className="status-mono">{uniqueColorCount}</span>
-              </div>
-              <div className="export-meta-row">
-                <span>Opaque Pixels</span>
-                <span className="status-mono">
-                  {previewBuffer
-                    ? `${opaquePixelCount} / ${previewBuffer.width * previewBuffer.height}`
-                    : '--'}
-                </span>
-              </div>
-            </div>
-          </div>
+          <ImportPreviewPanel
+            previewUrl={previewUrl}
+            previewBuffer={previewBuffer}
+            uniqueColorCount={uniqueColorCount}
+            opaquePixelCount={opaquePixelCount}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          />
         </div>
       )}
 

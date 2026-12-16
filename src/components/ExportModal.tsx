@@ -19,8 +19,20 @@ import {
 import type { SpriteSheetLayout } from '../engine/exportTransforms';
 import { compositeLayers } from '../engine/layers';
 import { countOpaquePixels } from '../engine/pixelBuffer';
+import { useTransientCopy } from '../hooks/useTransientCopy';
 import type { CanvasDocument, ExportFormat, HexColor, PixelBuffer } from '../types';
 import { Modal } from './Modal';
+import { ExportFormatOptions } from './export/ExportFormatOptions';
+import { ExportMetaBox } from './export/ExportMetaBox';
+import { ExportPreviewPanel } from './export/ExportPreviewPanel';
+import { SpriteSheetOptionsSection } from './export/SpriteSheetOptionsSection';
+import {
+  EXPORT_FORMAT_OPTIONS,
+  FORMAT_LABELS,
+  PADDING_CHOICES,
+  buildDefaultFilename,
+} from './export/exportModalUtils';
+import type { ExportSourceMode } from './export/exportModalUtils';
 
 export interface ExportModalProps {
   isOpen: boolean;
@@ -28,52 +40,6 @@ export interface ExportModalProps {
   documentName?: string;
   documents?: readonly CanvasDocument[];
   onClose: () => void;
-}
-
-type ExportSourceMode = 'active' | 'spritesheet';
-
-const EXPORT_FORMAT_OPTIONS: readonly { value: ExportFormat; label: string }[] = [
-  { value: 'png', label: 'PNG' },
-  { value: 'svg', label: 'SVG' },
-  { value: 'webp', label: 'WebP' },
-  { value: 'jpeg', label: 'JPG' },
-  { value: 'ico', label: 'ICO' },
-];
-
-const EXPORT_SCALES: readonly number[] = [1, 4, 8, 16];
-const PADDING_CHOICES: readonly number[] = [0, 1, 2, 4, 8];
-const SPACING_CHOICES: readonly number[] = [0, 1, 2, 4];
-const ICO_SIZE_CHOICES: readonly number[] = [16, 32, 48, 64];
-
-const FORMAT_LABELS: Record<ExportFormat, string> = {
-  png: 'PNG',
-  svg: 'SVG',
-  webp: 'WebP',
-  jpeg: 'JPG',
-  ico: 'ICO',
-};
-
-function sanitizeFilenameBase(name: string | undefined, fallback: string): string {
-  const sanitized = (name ?? fallback)
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-_]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return sanitized || fallback;
-}
-
-function buildDefaultFilename(
-  sourceMode: ExportSourceMode,
-  documentName: string | undefined,
-  width: number,
-  height: number,
-  frameCount: number,
-): string {
-  if (sourceMode === 'spritesheet') {
-    return `sprite-sheet-${frameCount}frames-${width}x${height}`;
-  }
-  const base = sanitizeFilenameBase(documentName, 'pixel-art');
-  return `${base}-${width}x${height}`;
 }
 
 /**
@@ -88,9 +54,9 @@ export function ExportModal({
   documents = [],
   onClose,
 }: ExportModalProps) {
-  const copyTimerRef = useRef<number | null>(null);
-  const jsonCopyTimerRef = useRef<number | null>(null);
   const hasEditedFilenameRef = useRef<boolean>(false);
+  const svgCopy = useTransientCopy();
+  const jsonCopy = useTransientCopy();
 
   const canExportSpriteSheet = documents.length > 1;
 
@@ -110,42 +76,32 @@ export function ExportModal({
     buildDefaultFilename('active', documentName, buffer.width, buffer.height, 1),
   );
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const [jsonCopyStatus, setJsonCopyStatus] = useState<'idle' | 'copied' | 'failed'>(
-    'idle',
-  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const clearTimers = (): void => {
-    if (copyTimerRef.current !== null) {
-      window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = null;
-    }
-    if (jsonCopyTimerRef.current !== null) {
-      window.clearTimeout(jsonCopyTimerRef.current);
-      jsonCopyTimerRef.current = null;
-    }
-  };
+  const resetSvgCopy = svgCopy.reset;
+  const resetJsonCopy = jsonCopy.reset;
 
   useEffect(() => {
     if (isOpen) {
       hasEditedFilenameRef.current = false;
-      setCopyStatus('idle');
-      setJsonCopyStatus('idle');
+      resetSvgCopy();
+      resetJsonCopy();
       setErrorMessage(null);
       if (!canExportSpriteSheet) {
         setSourceMode('active');
       } else {
         setSheetColumns((prev) =>
-          Math.max(1, Math.min(documents.length, prev || Math.ceil(Math.sqrt(documents.length)))),
+          Math.max(
+            1,
+            Math.min(documents.length, prev || Math.ceil(Math.sqrt(documents.length))),
+          ),
         );
       }
     } else {
-      clearTimers();
+      resetSvgCopy();
+      resetJsonCopy();
     }
-  }, [isOpen, canExportSpriteSheet, documents.length]);
-
-  useEffect(() => clearTimers, []);
+  }, [isOpen, canExportSpriteSheet, documents.length, resetSvgCopy, resetJsonCopy]);
 
   const effectiveSourceMode: ExportSourceMode =
     sourceMode === 'spritesheet' && canExportSpriteSheet ? 'spritesheet' : 'active';
@@ -236,7 +192,10 @@ export function ExportModal({
 
   // Compute merged SVG rectangles once and reuse across count badge, markup, and preview URL.
   const optimizedRects = useMemo(
-    () => (isOpen && effectiveFormat === 'svg' ? computeOptimizedSvgRects(exportBuffer) : []),
+    () =>
+      isOpen && effectiveFormat === 'svg'
+        ? computeOptimizedSvgRects(exportBuffer)
+        : [],
     [isOpen, effectiveFormat, exportBuffer],
   );
 
@@ -354,46 +313,16 @@ export function ExportModal({
     }
   };
 
-  const handleCopySvg = async (): Promise<void> => {
-    if (copyTimerRef.current !== null) {
-      window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = null;
-    }
-    try {
-      await navigator.clipboard.writeText(svgMarkup);
-      setCopyStatus('copied');
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopyStatus('idle');
-        copyTimerRef.current = null;
-      }, 2000);
-    } catch {
-      setCopyStatus('failed');
-    }
-  };
-
-  const handleCopySpriteSheetJson = async (): Promise<void> => {
-    if (jsonCopyTimerRef.current !== null) {
-      window.clearTimeout(jsonCopyTimerRef.current);
-      jsonCopyTimerRef.current = null;
-    }
-    try {
-      await navigator.clipboard.writeText(spriteSheetJson);
-      setJsonCopyStatus('copied');
-      jsonCopyTimerRef.current = window.setTimeout(() => {
-        setJsonCopyStatus('idle');
-        jsonCopyTimerRef.current = null;
-      }, 2000);
-    } catch {
-      setJsonCopyStatus('failed');
-    }
-  };
-
   const handleDownloadSpriteSheetJson = (): void => {
     if (!spriteSheetJson) {
       return;
     }
-    const base = filename.trim().replace(/\.(png|svg|webp|jpe?g|ico|json)$/i, '') || 'sprite-sheet';
-    const blob = new Blob([spriteSheetJson], { type: 'application/json;charset=utf-8' });
+    const base =
+      filename.trim().replace(/\.(png|svg|webp|jpe?g|ico|json)$/i, '') ||
+      'sprite-sheet';
+    const blob = new Blob([spriteSheetJson], {
+      type: 'application/json;charset=utf-8',
+    });
     triggerBlobDownload(blob, `${base}.json`);
   };
 
@@ -520,184 +449,32 @@ export function ExportModal({
           </div>
 
           {isSpriteSheet && (
-            <div className="export-sheet-box" aria-label="Sprite Sheet Layout">
-              <div className="field-group">
-                <span className="field-label">Sheet Layout</span>
-                <div className="export-sheet-row">
-                  <div className="segmented-control" role="group" aria-label="Sheet Layout Mode">
-                    <button
-                      type="button"
-                      className={`segmented-btn ${sheetLayout === 'strip' ? 'is-active' : ''}`}
-                      aria-pressed={sheetLayout === 'strip'}
-                      onClick={() => setSheetLayout('strip')}
-                    >
-                      Strip
-                    </button>
-                    <button
-                      type="button"
-                      className={`segmented-btn ${sheetLayout === 'grid' ? 'is-active' : ''}`}
-                      aria-pressed={sheetLayout === 'grid'}
-                      onClick={() => setSheetLayout('grid')}
-                    >
-                      Grid
-                    </button>
-                  </div>
-
-                  {sheetLayout === 'grid' && (
-                    <label className="export-cols-control">
-                      <span className="field-label">Cols</span>
-                      <input
-                        type="number"
-                        className="field-input export-cols-input"
-                        min={1}
-                        max={Math.max(1, documents.length)}
-                        value={sheetColumns}
-                        aria-label="Sprite Sheet Columns"
-                        onChange={(event) => {
-                          const parsed = Number.parseInt(event.target.value, 10);
-                          if (Number.isFinite(parsed)) {
-                            setSheetColumns(
-                              Math.max(1, Math.min(documents.length, parsed)),
-                            );
-                          }
-                        }}
-                      />
-                    </label>
-                  )}
-                </div>
-              </div>
-
-              <div className="field-group">
-                <span className="field-label">Cell Spacing</span>
-                <div className="scale-grid" role="group" aria-label="Sprite Sheet Spacing">
-                  {SPACING_CHOICES.map((gap) => (
-                    <button
-                      key={gap}
-                      type="button"
-                      className={`preset-btn ${sheetSpacing === gap ? 'is-active' : ''}`}
-                      aria-pressed={sheetSpacing === gap}
-                      onClick={() => setSheetSpacing(gap)}
-                    >
-                      {gap}px
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <SpriteSheetOptionsSection
+              sheetLayout={sheetLayout}
+              sheetColumns={sheetColumns}
+              sheetSpacing={sheetSpacing}
+              maxColumns={documents.length}
+              onChangeLayout={setSheetLayout}
+              onChangeColumns={setSheetColumns}
+              onChangeSpacing={setSheetSpacing}
+            />
           )}
 
-          {isIco ? (
-            <div className="field-group">
-              <span className="field-label">Embedded ICO Sizes (Multi-Size Favicon)</span>
-              <div className="scale-grid" role="group" aria-label="ICO Sizes">
-                {ICO_SIZE_CHOICES.map((size) => {
-                  const isChecked = icoSizes.includes(size);
-                  return (
-                    <button
-                      key={size}
-                      type="button"
-                      className={`preset-btn ${isChecked ? 'is-active' : ''}`}
-                      aria-pressed={isChecked}
-                      onClick={() => handleToggleIcoSize(size)}
-                    >
-                      {size}px
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="field-group">
-              <span className="field-label">Scale Multiplier</span>
-              <div className="scale-grid" role="group" aria-label="Export Scale">
-                {EXPORT_SCALES.map((optionScale) => (
-                  <button
-                    key={optionScale}
-                    type="button"
-                    className={`preset-btn ${scale === optionScale ? 'is-active' : ''}`}
-                    aria-pressed={scale === optionScale}
-                    onClick={() => setScale(optionScale)}
-                  >
-                    {optionScale}x
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {supportsQuality && (
-            <label className="field-group">
-              <div className="panel-header">
-                <span className="field-label">Compression Quality</span>
-                <span className="panel-badge">{qualityPercent}%</span>
-              </div>
-              <input
-                type="range"
-                className="range-slider"
-                min={50}
-                max={100}
-                step={2}
-                value={qualityPercent}
-                aria-label="Export Compression Quality"
-                onChange={(event) => setQualityPercent(Number(event.target.value))}
-              />
-            </label>
-          )}
-
-          <div className="field-group">
-            <span className="field-label">Background</span>
-            {isJpeg ? (
-              <div className="bg-toggle-row">
-                <input
-                  type="color"
-                  value={backgroundColor}
-                  aria-label="JPEG Background Color"
-                  onChange={(event) =>
-                    setBackgroundColor(event.target.value.toLowerCase() as HexColor)
-                  }
-                />
-                <span className="field-label">
-                  Solid ({backgroundColor.toUpperCase()}) · JPEG has no transparency
-                </span>
-              </div>
-            ) : (
-              <div className="bg-toggle-row">
-                <div
-                  className="segmented-control"
-                  role="group"
-                  aria-label="Background Mode"
-                >
-                  <button
-                    type="button"
-                    className={`segmented-btn ${!useBackground ? 'is-active' : ''}`}
-                    aria-pressed={!useBackground}
-                    onClick={() => setUseBackground(false)}
-                  >
-                    Transparent
-                  </button>
-                  <button
-                    type="button"
-                    className={`segmented-btn ${useBackground ? 'is-active' : ''}`}
-                    aria-pressed={useBackground}
-                    onClick={() => setUseBackground(true)}
-                  >
-                    Solid Color
-                  </button>
-                </div>
-
-                {useBackground && (
-                  <input
-                    type="color"
-                    value={backgroundColor}
-                    aria-label="Export Background Color"
-                    onChange={(event) =>
-                      setBackgroundColor(event.target.value.toLowerCase() as HexColor)
-                    }
-                  />
-                )}
-              </div>
-            )}
-          </div>
+          <ExportFormatOptions
+            isIco={isIco}
+            isJpeg={isJpeg}
+            supportsQuality={supportsQuality}
+            scale={scale}
+            qualityPercent={qualityPercent}
+            icoSizes={icoSizes}
+            useBackground={useBackground}
+            backgroundColor={backgroundColor}
+            onChangeScale={setScale}
+            onToggleIcoSize={handleToggleIcoSize}
+            onChangeQualityPercent={setQualityPercent}
+            onChangeUseBackground={setUseBackground}
+            onChangeBackgroundColor={setBackgroundColor}
+          />
 
           <label className="field-group">
             <span className="field-label">Filename</span>
@@ -713,111 +490,41 @@ export function ExportModal({
             />
           </label>
 
-          <div className="export-meta-box">
-            <div className="export-meta-row">
-              <span>{isSpriteSheet ? 'Sheet Grid' : 'Grid Size'}</span>
-              <span className="status-mono">
-                {exportBuffer.width}x{exportBuffer.height}
-                {wasTrimmedOrPadded ? ` (from ${buffer.width}x${buffer.height})` : ''}
-              </span>
-            </div>
-            {isSpriteSheet && spriteSheetResult && (
-              <div className="export-meta-row">
-                <span>Cells</span>
-                <span className="status-mono">
-                  {spriteSheetResult.frames.length} frames · {spriteSheetResult.columns}x
-                  {spriteSheetResult.rows} ({spriteSheetResult.cellWidth}x
-                  {spriteSheetResult.cellHeight})
-                </span>
-              </div>
-            )}
-            <div className="export-meta-row">
-              <span>{isIco ? 'ICO Frames' : 'Output Resolution'}</span>
-              <span className="status-mono">
-                {isIco
-                  ? icoSizes.map((size) => `${size}px`).join(', ')
-                  : `${outputWidth}x${outputHeight} px`}
-              </span>
-            </div>
-            {effectiveFormat === 'svg' && (
-              <div className="export-meta-row">
-                <span>Merged SVG Rects</span>
-                <span className="status-mono">
-                  {optimizedRects.length} / {opaquePixelCount} px
-                </span>
-              </div>
-            )}
-          </div>
+          <ExportMetaBox
+            isSpriteSheet={isSpriteSheet}
+            isIco={isIco}
+            effectiveFormat={effectiveFormat}
+            sourceDimensions={{ width: buffer.width, height: buffer.height }}
+            exportDimensions={{
+              width: exportBuffer.width,
+              height: exportBuffer.height,
+            }}
+            outputWidth={outputWidth}
+            outputHeight={outputHeight}
+            wasTrimmedOrPadded={wasTrimmedOrPadded}
+            spriteSheetResult={spriteSheetResult}
+            icoSizes={icoSizes}
+            optimizedRectCount={optimizedRects.length}
+            opaquePixelCount={opaquePixelCount}
+          />
         </div>
 
-        <div className="modal-preview-panel">
-          <span className="field-label">
-            {isSpriteSheet
-              ? `Sprite Sheet ${FORMAT_LABELS[effectiveFormat]} Preview`
-              : effectiveFormat === 'svg'
-                ? 'Optimized SVG Preview'
-                : effectiveFormat === 'ico'
-                  ? 'Favicon Square Preview'
-                  : `${FORMAT_LABELS[effectiveFormat]} Preview`}
-          </span>
-          <div className="export-preview-stage">
-            <img
-              src={previewUrl}
-              alt={`${FORMAT_LABELS[effectiveFormat]} export preview`}
-              className="export-preview-img"
-            />
-          </div>
-
-          {isSpriteSheet && spriteSheetJson && (
-            <div className="export-json-bar">
-              <span className="field-label">Frame Metadata (JSON)</span>
-              <div className="export-json-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => {
-                    void handleCopySpriteSheetJson();
-                  }}
-                >
-                  {jsonCopyStatus === 'copied'
-                    ? 'Copied!'
-                    : jsonCopyStatus === 'failed'
-                      ? 'Failed'
-                      : 'Copy JSON'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={handleDownloadSpriteSheetJson}
-                >
-                  Download JSON
-                </button>
-              </div>
-            </div>
-          )}
-
-          {effectiveFormat === 'svg' && (
-            <>
-              <div className="panel-header">
-                <span className="field-label">SVG Markup</span>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => {
-                    void handleCopySvg();
-                  }}
-                >
-                  {copyStatus === 'copied'
-                    ? 'Copied!'
-                    : copyStatus === 'failed'
-                      ? 'Copy Failed'
-                      : 'Copy SVG'}
-                </button>
-              </div>
-              <pre className="svg-code-preview">{svgMarkup}</pre>
-            </>
-          )}
-        </div>
+        <ExportPreviewPanel
+          isSpriteSheet={isSpriteSheet}
+          effectiveFormat={effectiveFormat}
+          previewUrl={previewUrl}
+          spriteSheetJson={spriteSheetJson}
+          svgMarkup={svgMarkup}
+          svgCopyStatus={svgCopy.status}
+          jsonCopyStatus={jsonCopy.status}
+          onCopySvg={() => {
+            void svgCopy.copyText(svgMarkup);
+          }}
+          onCopyJson={() => {
+            void jsonCopy.copyText(spriteSheetJson);
+          }}
+          onDownloadJson={handleDownloadSpriteSheetJson}
+        />
       </div>
 
       {errorMessage && (
