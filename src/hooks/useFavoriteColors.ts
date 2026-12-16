@@ -5,6 +5,10 @@ import {
 } from '../constants/editor';
 import { isValidHexColor } from '../engine/colorUtils';
 import type { HexColor } from '../types';
+import {
+  readLocalStorageJson,
+  writeLocalStorageJson,
+} from '../utils/localStorage';
 
 const LEGACY_DEFAULT_FAVORITE_COLORS: readonly HexColor[] = [
   '#000000',
@@ -18,7 +22,10 @@ const LEGACY_DEFAULT_FAVORITE_COLORS: readonly HexColor[] = [
   '#ec4899',
 ];
 
-function areColorListsEqual(a: readonly HexColor[], b: readonly HexColor[]): boolean {
+function areColorListsEqual(
+  a: readonly HexColor[],
+  b: readonly HexColor[],
+): boolean {
   if (a.length !== b.length) {
     return false;
   }
@@ -32,49 +39,27 @@ function areColorListsEqual(a: readonly HexColor[], b: readonly HexColor[]): boo
 
 function loadFavoriteColors(): HexColor[] {
   const fallback = [...DEFAULT_FAVORITE_COLORS];
-  if (typeof window === 'undefined') {
-    return fallback;
-  }
-
-  try {
-    const raw = window.localStorage.getItem(FAVORITE_COLORS_STORAGE_KEY);
-    if (!raw) {
-      return fallback;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return fallback;
-    }
-
-    const loaded = DEFAULT_FAVORITE_COLORS.map((defaultColor, index) => {
-      const candidate: unknown = parsed[index];
-      if (typeof candidate === 'string' && isValidHexColor(candidate)) {
-        return candidate.trim().toLowerCase() as HexColor;
+  return readLocalStorageJson<HexColor[]>(
+    FAVORITE_COLORS_STORAGE_KEY,
+    fallback,
+    (parsed) => {
+      if (!Array.isArray(parsed)) {
+        return null;
       }
-      return defaultColor;
-    });
-
-    // Migrate untouched legacy defaults to the Rainbow + Black/White palette.
-    if (areColorListsEqual(loaded, LEGACY_DEFAULT_FAVORITE_COLORS)) {
-      return fallback;
-    }
-
-    return loaded;
-  } catch {
-    return fallback;
-  }
-}
-
-function persistFavoriteColors(colors: readonly HexColor[]): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  try {
-    window.localStorage.setItem(FAVORITE_COLORS_STORAGE_KEY, JSON.stringify(colors));
-  } catch {
-    // Ignore storage quota or private-mode restrictions.
-  }
+      const loaded = DEFAULT_FAVORITE_COLORS.map((defaultColor, index) => {
+        const candidate: unknown = parsed[index];
+        if (typeof candidate === 'string' && isValidHexColor(candidate)) {
+          return candidate.trim().toLowerCase() as HexColor;
+        }
+        return defaultColor;
+      });
+      // Migrate untouched legacy defaults to the Rainbow + Black/White palette.
+      if (areColorListsEqual(loaded, LEGACY_DEFAULT_FAVORITE_COLORS)) {
+        return fallback;
+      }
+      return loaded;
+    },
+  );
 }
 
 export interface UseFavoriteColorsResult {
@@ -94,12 +79,13 @@ export function useFavoriteColors(
   activeColor: HexColor,
   onSelectColor: (color: HexColor) => void,
 ): UseFavoriteColorsResult {
-  const [favoriteColors, setFavoriteColors] = useState<HexColor[]>(loadFavoriteColors);
+  const [favoriteColors, setFavoriteColors] =
+    useState<HexColor[]>(loadFavoriteColors);
   const [lastSavedSlot, setLastSavedSlot] = useState<number | null>(null);
   const savedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    persistFavoriteColors(favoriteColors);
+    writeLocalStorageJson(FAVORITE_COLORS_STORAGE_KEY, favoriteColors);
   }, [favoriteColors]);
 
   useEffect(() => {

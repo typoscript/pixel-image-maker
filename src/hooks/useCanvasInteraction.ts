@@ -8,13 +8,9 @@ import {
 import { applyDrawingTool, isShapeTool } from '../engine/drawingTools';
 import { getActiveLayer } from '../engine/layers';
 import {
-  commitSelectionToBuffer,
-  createSelectionFromBounds,
-  createWandSelection,
   getSelectionMaskPoints,
   getTranslatedSelectionPoints,
   isPointInSelection,
-  liftSelectionPixels,
 } from '../engine/selection';
 import type {
   CanvasPreviewOverlay,
@@ -28,10 +24,16 @@ import type {
 } from '../types';
 import {
   IDLE_SESSION,
+  advanceDragBoundsSession,
+  advanceMoveSelectionSession,
   advanceShadeSession,
   advanceStrokeSession,
   buildShapePreviewOverlay,
+  commitMarqueeSession,
   commitShapeSessionBuffer,
+  resolveWandSelection,
+  startMarqueeSession,
+  startMoveSelectionSession,
   startShadeSession,
   startStrokeSession,
 } from './canvasInteractionSessions';
@@ -298,13 +300,7 @@ export function useCanvasInteraction({
             onChangeSelection(null);
             return;
           }
-          const nextSelection = createSelectionFromBounds(
-            session.shape,
-            session.start,
-            session.end,
-            layerStack,
-            session.shiftPressed,
-          );
+          const nextSelection = commitMarqueeSession(session, layerStack);
           renderSelectionState(nextSelection);
           onChangeSelection(nextSelection);
           return;
@@ -388,15 +384,14 @@ export function useCanvasInteraction({
 
     if (activeTool === 'select') {
       if (selection && isPointInSelection(selection, point)) {
-        const lifted = liftSelectionPixels(activeLayerBuffer, selection, event.altKey);
-        sessionRef.current = {
-          kind: 'move-selection',
-          selection: lifted,
-          dragOrigin: point,
-          startOffsetX: lifted.offsetX,
-          startOffsetY: lifted.offsetY,
-        };
-        renderSelectionState(lifted);
+        const moveSession = startMoveSelectionSession(
+          activeLayerBuffer,
+          selection,
+          point,
+          event.altKey,
+        );
+        sessionRef.current = moveSession;
+        renderSelectionState(moveSession.selection);
         return;
       }
 
@@ -405,23 +400,22 @@ export function useCanvasInteraction({
       }
 
       if (selectionShape === 'wand') {
-        const wandSourceBuffer =
-          selection && selection.floatingPixels !== null
-            ? commitSelectionToBuffer(activeLayerBuffer, selection).buffer
-            : activeLayerBuffer;
-        const wandSelection = createWandSelection(wandSourceBuffer, point, event.shiftKey);
+        const wandSelection = resolveWandSelection(
+          activeLayerBuffer,
+          selection,
+          point,
+          event.shiftKey,
+        );
         renderSelectionState(wandSelection);
         onChangeSelection(wandSelection);
         return;
       }
 
-      const marqueeSession: MarqueeSession = {
-        kind: 'marquee',
-        shape: selectionShape,
-        start: point,
-        end: point,
-        shiftPressed: event.shiftKey,
-      };
+      const marqueeSession = startMarqueeSession(
+        selectionShape,
+        point,
+        event.shiftKey,
+      );
       sessionRef.current = marqueeSession;
       renderMarqueeSession(marqueeSession);
       return;
@@ -508,12 +502,7 @@ export function useCanvasInteraction({
         return;
       }
 
-      const pointChanged =
-        session.end.x !== clampedPoint.x || session.end.y !== clampedPoint.y;
-      const shiftChanged = session.shiftPressed !== event.shiftKey;
-      if (pointChanged || shiftChanged) {
-        session.end = clampedPoint;
-        session.shiftPressed = event.shiftKey;
+      if (advanceDragBoundsSession(session, clampedPoint, event.shiftKey)) {
         if (session.kind === 'shape') {
           renderShapeSession(session);
         } else {
@@ -534,25 +523,11 @@ export function useCanvasInteraction({
         return;
       }
 
-      const clampedHover = clientPointToGridPoint(
-        canvas,
-        layerStack,
-        event.clientX,
-        event.clientY,
+      updateHover(
+        clientPointToGridPoint(canvas, layerStack, event.clientX, event.clientY),
       );
-      updateHover(clampedHover);
 
-      const nextOffsetX = session.startOffsetX + (rawPoint.x - session.dragOrigin.x);
-      const nextOffsetY = session.startOffsetY + (rawPoint.y - session.dragOrigin.y);
-      if (
-        nextOffsetX !== session.selection.offsetX ||
-        nextOffsetY !== session.selection.offsetY
-      ) {
-        session.selection = {
-          ...session.selection,
-          offsetX: nextOffsetX,
-          offsetY: nextOffsetY,
-        };
+      if (advanceMoveSelectionSession(session, rawPoint)) {
         renderSelectionState(session.selection);
       }
       return;

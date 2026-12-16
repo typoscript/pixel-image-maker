@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { createPixelBuffer, getPixel, setPixel } from '../../engine/pixelBuffer';
+import type { CanvasToolOptions } from '../../types';
+import {
+  advanceDragBoundsSession,
+  advanceMoveSelectionSession,
+  advanceShadeSession,
+  advanceStrokeSession,
+  commitMarqueeSession,
+  resolveWandSelection,
+  startMarqueeSession,
+  startMoveSelectionSession,
+  startShadeSession,
+  startStrokeSession,
+} from '../canvasInteractionSessions';
+
+const BASE_TOOL_OPTIONS: CanvasToolOptions = {
+  activeTool: 'pencil',
+  brushSize: 1,
+  pixelPerfect: false,
+  ditherMode: false,
+  shadeMode: 'darken',
+  shadeHueShift: true,
+  shapeFillMode: 'outline',
+  selectionShape: 'rectangle',
+  symmetryMode: 'none',
+  activeColor: '#ff0000',
+  showGrid: true,
+  majorGridInterval: 0,
+};
+
+describe('canvasInteractionSessions', () => {
+  it('tracks marquee drag bounds and commits a selection', () => {
+    const marquee = startMarqueeSession('rectangle', { x: 1, y: 1 }, false);
+    expect(advanceDragBoundsSession(marquee, { x: 1, y: 1 }, false)).toBe(false);
+    expect(advanceDragBoundsSession(marquee, { x: 4, y: 2 }, false)).toBe(true);
+    expect(marquee.end).toEqual({ x: 4, y: 2 });
+
+    // Enabling Shift snaps to square bounds on commit.
+    expect(advanceDragBoundsSession(marquee, { x: 4, y: 2 }, true)).toBe(true);
+    const selection = commitMarqueeSession(marquee, { width: 8, height: 8 });
+    expect(selection).not.toBeNull();
+    expect(selection?.basePoints.length).toBe(16); // 4x4 square
+  });
+
+  it('lifts and translates floating selection pixels during move-selection', () => {
+    let buffer = createPixelBuffer(8, 8);
+    buffer = setPixel(buffer, 2, 2, '#00ff00');
+    const marquee = startMarqueeSession('rectangle', { x: 2, y: 2 }, false);
+    const selection = commitMarqueeSession(marquee, { width: 8, height: 8 })!;
+
+    const moveSession = startMoveSelectionSession(
+      buffer,
+      selection,
+      { x: 2, y: 2 },
+      false,
+    );
+    expect(moveSession.selection.floatingPixels).toEqual(['#00ff00']);
+    expect(getPixel(moveSession.selection.baseLayerBuffer!, 2, 2)).toBeNull();
+
+    expect(advanceMoveSelectionSession(moveSession, { x: 2, y: 2 })).toBe(false);
+    expect(advanceMoveSelectionSession(moveSession, { x: 5, y: 4 })).toBe(true);
+    expect(moveSession.selection.offsetX).toBe(3);
+    expect(moveSession.selection.offsetY).toBe(2);
+  });
+
+  it('resolves wand selection against committed floating pixels when needed', () => {
+    let buffer = createPixelBuffer(8, 8);
+    buffer = setPixel(buffer, 1, 1, '#112233');
+    const marquee = startMarqueeSession('rectangle', { x: 1, y: 1 }, false);
+    const selection = commitMarqueeSession(marquee, { width: 8, height: 8 })!;
+    const moveSession = startMoveSelectionSession(
+      buffer,
+      selection,
+      { x: 1, y: 1 },
+      false,
+    );
+    advanceMoveSelectionSession(moveSession, { x: 4, y: 4 });
+
+    // Clicking the newly translated floating pixel position selects it after implicit commit.
+    const wand = resolveWandSelection(
+      buffer,
+      moveSession.selection,
+      { x: 4, y: 4 },
+      false,
+    );
+    expect(wand).not.toBeNull();
+    expect(wand?.basePoints).toEqual([{ x: 4, y: 4 }]);
+  });
+
+  it('applies Pixel-Perfect filtering during pencil strokes and single-pass shading during shade strokes', () => {
+    const empty = createPixelBuffer(8, 8);
+    const ppOptions: CanvasToolOptions = {
+      ...BASE_TOOL_OPTIONS,
+      pixelPerfect: true,
+    };
+    const stroke = startStrokeSession(empty, false, 'pencil', { x: 1, y: 1 }, ppOptions);
+    advanceStrokeSession(stroke, { x: 2, y: 1 }, false, ppOptions);
+    advanceStrokeSession(stroke, { x: 2, y: 2 }, false, ppOptions);
+
+    // L-corner pixel (2, 1) is removed by Pixel-Perfect mode.
+    expect(getPixel(stroke.draftBuffer, 1, 1)).toBe('#ff0000');
+    expect(getPixel(stroke.draftBuffer, 2, 1)).toBeNull();
+    expect(getPixel(stroke.draftBuffer, 2, 2)).toBe('#ff0000');
+
+    let shadeBuffer = createPixelBuffer(8, 8);
+    shadeBuffer = setPixel(shadeBuffer, 3, 3, '#808080');
+    const shade = startShadeSession(
+      shadeBuffer,
+      { x: 3, y: 3 },
+      false,
+      BASE_TOOL_OPTIONS,
+    );
+    const afterFirstPass = getPixel(shade.draftBuffer, 3, 3);
+    expect(afterFirstPass).not.toBe('#808080');
+
+    // Re-visiting the same pixel within one stroke does not double-shade it.
+    expect(advanceShadeSession(shade, { x: 3, y: 3 }, BASE_TOOL_OPTIONS)).toBe(false);
+    expect(getPixel(shade.draftBuffer, 3, 3)).toBe(afterFirstPass);
+  });
+});

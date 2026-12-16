@@ -7,6 +7,10 @@ import {
 } from '../engine/colorUtils';
 import { clampBrushSize } from '../engine/drawingTools';
 import { getNextSymmetryMode } from '../engine/symmetry';
+import {
+  readLocalStorageJson,
+  writeLocalStorageJson,
+} from '../utils/localStorage';
 import type {
   CanvasReferenceOverlay,
   CanvasToolOptions,
@@ -68,26 +72,24 @@ const DEFAULT_FOREGROUND_COLOR: HexColor = '#6366f1';
 const DEFAULT_BACKGROUND_COLOR: HexColor = '#ffffff';
 
 function loadSavedRecentColors(): HexColor[] {
-  if (typeof window === 'undefined') {
-    return [DEFAULT_FOREGROUND_COLOR];
-  }
-  try {
-    const raw = window.localStorage.getItem(RECENT_COLORS_STORAGE_KEY);
-    if (!raw) {
-      return [DEFAULT_FOREGROUND_COLOR];
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [DEFAULT_FOREGROUND_COLOR];
-    }
-    const valid = parsed
-      .filter((entry): entry is string => typeof entry === 'string' && isValidHexColor(entry))
-      .map((entry) => entry.toLowerCase() as HexColor)
-      .slice(0, MAX_RECENT_COLORS);
-    return valid.length > 0 ? valid : [DEFAULT_FOREGROUND_COLOR];
-  } catch {
-    return [DEFAULT_FOREGROUND_COLOR];
-  }
+  const fallback: HexColor[] = [DEFAULT_FOREGROUND_COLOR];
+  return readLocalStorageJson<HexColor[]>(
+    RECENT_COLORS_STORAGE_KEY,
+    fallback,
+    (parsed) => {
+      if (!Array.isArray(parsed)) {
+        return null;
+      }
+      const valid = parsed
+        .filter(
+          (entry): entry is string =>
+            typeof entry === 'string' && isValidHexColor(entry),
+        )
+        .map((entry) => entry.toLowerCase() as HexColor)
+        .slice(0, MAX_RECENT_COLORS);
+      return valid.length > 0 ? valid : null;
+    },
+  );
 }
 
 /**
@@ -120,17 +122,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     useState<CanvasReferenceOverlay | null>(null);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    try {
-      window.localStorage.setItem(
-        RECENT_COLORS_STORAGE_KEY,
-        JSON.stringify(recentColors),
-      );
-    } catch {
-      // Ignore storage quota or private-mode restrictions.
-    }
+    writeLocalStorageJson(RECENT_COLORS_STORAGE_KEY, recentColors);
   }, [recentColors]);
 
   const toolOptions = useMemo<CanvasToolOptions>(

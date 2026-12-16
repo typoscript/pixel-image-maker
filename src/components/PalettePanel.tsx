@@ -6,6 +6,10 @@ import {
 } from '../constants/palettes';
 import type { ExtractedColorEntry } from '../engine/paletteTools';
 import type { HexColor } from '../types';
+import {
+  readLocalStorageItem,
+  writeLocalStorageItem,
+} from '../utils/localStorage';
 import { ColorReplaceSection } from './palette/ColorReplaceSection';
 import { DualColorSection } from './palette/DualColorSection';
 import { FavoriteColorsSection } from './palette/FavoriteColorsSection';
@@ -38,22 +42,15 @@ export interface PalettePanelProps {
 
 function loadSavedPresetId(): string {
   const defaultId = PALETTE_PRESETS[0]?.id ?? 'default-32';
-  if (typeof window === 'undefined') {
-    return defaultId;
+  const saved = readLocalStorageItem(PALETTE_PRESET_STORAGE_KEY);
+  if (
+    saved &&
+    (saved === CANVAS_COLORS_PRESET_ID ||
+      PALETTE_PRESETS.some((preset) => preset.id === saved))
+  ) {
+    return saved;
   }
-  try {
-    const saved = window.localStorage.getItem(PALETTE_PRESET_STORAGE_KEY);
-    if (
-      saved &&
-      (saved === CANVAS_COLORS_PRESET_ID ||
-        PALETTE_PRESETS.some((preset) => preset.id === saved))
-    ) {
-      return saved;
-    }
-    return defaultId;
-  } catch {
-    return defaultId;
-  }
+  return defaultId;
 }
 
 /**
@@ -91,14 +88,7 @@ export function PalettePanel({
   const [replaceTo, setReplaceTo] = useState<HexColor>(activeColor);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    try {
-      window.localStorage.setItem(PALETTE_PRESET_STORAGE_KEY, selectedPresetId);
-    } catch {
-      // Ignore storage quota or private-mode restrictions.
-    }
+    writeLocalStorageItem(PALETTE_PRESET_STORAGE_KEY, selectedPresetId);
   }, [selectedPresetId]);
 
   const activePresetSwatches = useMemo<readonly HexColor[]>(() => {

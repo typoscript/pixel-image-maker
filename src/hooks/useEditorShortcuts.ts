@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { DrawingTool, TransformAction } from '../types';
 
 export interface UseEditorShortcutsOptions {
@@ -41,6 +41,18 @@ export interface UseEditorShortcutsOptions {
   onOpenHelp: () => void;
 }
 
+const TOOL_SHORTCUT_MAP: Readonly<Record<string, DrawingTool>> = {
+  b: 'pencil',
+  e: 'eraser',
+  s: 'shade',
+  g: 'fill',
+  i: 'eyedropper',
+  m: 'select',
+  l: 'line',
+  r: 'rectangle',
+  c: 'ellipse',
+};
+
 function isEditableElement(element: EventTarget | null): boolean {
   if (!(element instanceof HTMLElement)) {
     return false;
@@ -72,228 +84,287 @@ function getFavoriteSlotIndexFromEvent(event: KeyboardEvent): number | null {
   return null;
 }
 
-const TOOL_SHORTCUT_MAP: Readonly<Record<string, DrawingTool>> = {
-  b: 'pencil',
-  e: 'eraser',
-  s: 'shade',
-  g: 'fill',
-  i: 'eyedropper',
-  m: 'select',
-  l: 'line',
-  r: 'rectangle',
-  c: 'ellipse',
-};
+function classifyZoomKey(event: KeyboardEvent): 'in' | 'out' | 'reset' | null {
+  if (
+    event.key === '+' ||
+    event.key === '=' ||
+    event.code === 'Equal' ||
+    event.code === 'NumpadAdd'
+  ) {
+    return 'in';
+  }
+  if (
+    event.key === '-' ||
+    event.key === '_' ||
+    event.code === 'Minus' ||
+    event.code === 'NumpadSubtract'
+  ) {
+    return 'out';
+  }
+  if (
+    event.key === '0' ||
+    event.code === 'Digit0' ||
+    event.code === 'Numpad0'
+  ) {
+    return 'reset';
+  }
+  return null;
+}
+
+function handlePrimaryModifierShortcut(
+  event: KeyboardEvent,
+  key: string,
+  options: UseEditorShortcutsOptions,
+): void {
+  if (key === 's') {
+    event.preventDefault();
+    options.onSaveProject();
+    return;
+  }
+  if ((key === 'u' || event.code === 'KeyU') && !event.shiftKey) {
+    event.preventDefault();
+    options.onOpenAdjustColor();
+    return;
+  }
+  if ((key === 'b' || event.code === 'KeyB') && !event.shiftKey) {
+    event.preventDefault();
+    options.onToggleSidebar();
+    return;
+  }
+  if (key === 'a') {
+    event.preventDefault();
+    options.onSelectAll();
+    return;
+  }
+  if ((key === 'c' || event.code === 'KeyC') && !event.shiftKey) {
+    event.preventDefault();
+    options.onCopy();
+    return;
+  }
+  if ((key === 'x' || event.code === 'KeyX') && !event.shiftKey) {
+    event.preventDefault();
+    options.onCut();
+    return;
+  }
+  if (key === 'z' && !event.shiftKey) {
+    event.preventDefault();
+    options.onUndo();
+    return;
+  }
+  if (key === 'y' || (key === 'z' && event.shiftKey)) {
+    event.preventDefault();
+    options.onRedo();
+    return;
+  }
+
+  const zoomAction = classifyZoomKey(event);
+  if (zoomAction === 'in') {
+    event.preventDefault();
+    options.onZoomIn();
+  } else if (zoomAction === 'out') {
+    event.preventDefault();
+    options.onZoomOut();
+  } else if (zoomAction === 'reset') {
+    event.preventDefault();
+    options.onZoomReset();
+  }
+}
+
+function handleAltModifierShortcut(
+  event: KeyboardEvent,
+  key: string,
+  options: UseEditorShortcutsOptions,
+): void {
+  if (!event.shiftKey && (key === 'n' || event.code === 'KeyN')) {
+    event.preventDefault();
+    options.onNewDocument();
+    return;
+  }
+  if (!event.shiftKey && (key === 't' || event.code === 'KeyT')) {
+    event.preventDefault();
+    options.onTogglePreviewTiled();
+    return;
+  }
+
+  const zoomAction = classifyZoomKey(event);
+  if (zoomAction === 'in') {
+    event.preventDefault();
+    options.onPreviewZoomIn();
+  } else if (zoomAction === 'out') {
+    event.preventDefault();
+    options.onPreviewZoomOut();
+  } else if (zoomAction === 'reset') {
+    event.preventDefault();
+    options.onPreviewZoomReset();
+  }
+}
+
+function handleSelectionShortcut(
+  event: KeyboardEvent,
+  options: UseEditorShortcutsOptions,
+): boolean {
+  const step = event.shiftKey ? 5 : 1;
+  switch (event.key) {
+    case 'ArrowUp':
+      event.preventDefault();
+      options.onNudgeSelection(0, -step);
+      return true;
+    case 'ArrowDown':
+      event.preventDefault();
+      options.onNudgeSelection(0, step);
+      return true;
+    case 'ArrowLeft':
+      event.preventDefault();
+      options.onNudgeSelection(-step, 0);
+      return true;
+    case 'ArrowRight':
+      event.preventDefault();
+      options.onNudgeSelection(step, 0);
+      return true;
+    case 'Enter':
+      event.preventDefault();
+      options.onCommitSelection();
+      return true;
+    case 'Escape':
+      event.preventDefault();
+      options.onCancelSelection();
+      return true;
+    case 'Delete':
+    case 'Backspace':
+      event.preventDefault();
+      options.onDeleteSelection();
+      return true;
+    default:
+      return false;
+  }
+}
+
+function handleShiftShortcut(
+  event: KeyboardEvent,
+  key: string,
+  options: UseEditorShortcutsOptions,
+): void {
+  if (key === 'h' || event.code === 'KeyH') {
+    event.preventDefault();
+    options.onTransform('flip-h');
+  } else if (key === 'v' || event.code === 'KeyV') {
+    event.preventDefault();
+    options.onTransform('flip-v');
+  } else if (key === 'r' || event.code === 'KeyR') {
+    event.preventDefault();
+    options.onTransform('rotate-cw');
+  } else if (key === 'l' || event.code === 'KeyL') {
+    event.preventDefault();
+    options.onTransform('rotate-ccw');
+  }
+}
+
+function handleUnmodifiedShortcut(
+  event: KeyboardEvent,
+  key: string,
+  options: UseEditorShortcutsOptions,
+): void {
+  if (event.key === '[' || event.code === 'BracketLeft') {
+    event.preventDefault();
+    options.onPrevDocument();
+    return;
+  }
+  if (event.key === ']' || event.code === 'BracketRight') {
+    event.preventDefault();
+    options.onNextDocument();
+    return;
+  }
+  if (event.key === '\\' || event.code === 'Backslash') {
+    event.preventDefault();
+    options.onToggleSidebar();
+    return;
+  }
+  if (event.key === "'" || event.code === 'Quote') {
+    event.preventDefault();
+    options.onCycleMajorGrid();
+    return;
+  }
+  if (key === 'o') {
+    event.preventDefault();
+    options.onApplyAutoOutline();
+    return;
+  }
+  if (key === 'x' || event.code === 'KeyX') {
+    event.preventDefault();
+    options.onSwapColors();
+    return;
+  }
+  if (key === 'y' || event.code === 'KeyY') {
+    event.preventDefault();
+    options.onCycleSymmetryMode();
+    return;
+  }
+  if (event.key === ',' || event.code === 'Comma') {
+    event.preventDefault();
+    options.onDecreaseBrushSize();
+    return;
+  }
+  if (event.key === '.' || event.code === 'Period') {
+    event.preventDefault();
+    options.onIncreaseBrushSize();
+    return;
+  }
+  if (key === 'p' || event.code === 'KeyP') {
+    event.preventDefault();
+    options.onTogglePixelPerfect();
+    return;
+  }
+  if (key === 'd' || event.code === 'KeyD') {
+    event.preventDefault();
+    options.onToggleDitherMode();
+    return;
+  }
+
+  const nextTool = TOOL_SHORTCUT_MAP[key];
+  if (nextTool) {
+    event.preventDefault();
+    options.onSelectTool(nextTool);
+  }
+}
 
 /**
- * Registers global keyboard shortcuts for undo/redo, canvas-only zoom, selection editing
- * (`Ctrl/Cmd+A`, Arrow nudge, `Enter`/`Esc`/`Delete`), favorite colors (`1`-`9`),
- * tab navigation (`[`, `]`, `Alt+N`), drawing tools (`B/E/G/I/M/L/R/C`), and help (`?`),
- * automatically skipping events when dialogs are open or form fields are focused.
+ * Registers global keyboard shortcuts once on mount and dispatches against the latest
+ * callbacks via a ref so re-renders never churn `window` keydown listeners.
+ * Automatically skips events when dialogs are open or form fields are focused.
  */
-export function useEditorShortcuts({
-  disabled,
-  hasSelection,
-  onUndo,
-  onRedo,
-  onZoomIn,
-  onZoomOut,
-  onZoomReset,
-  onPreviewZoomIn,
-  onPreviewZoomOut,
-  onPreviewZoomReset,
-  onTogglePreviewTiled,
-  onSelectTool,
-  onSelectAll,
-  onCopy,
-  onCut,
-  onNudgeSelection,
-  onCommitSelection,
-  onCancelSelection,
-  onDeleteSelection,
-  onApplyAutoOutline,
-  onTransform,
-  onSwapColors,
-  onCycleSymmetryMode,
-  onDecreaseBrushSize,
-  onIncreaseBrushSize,
-  onTogglePixelPerfect,
-  onToggleDitherMode,
-  onSaveProject,
-  onOpenAdjustColor,
-  onSelectFavorite,
-  onSaveFavorite,
-  onPrevDocument,
-  onNextDocument,
-  onNewDocument,
-  onCycleMajorGrid,
-  onToggleSidebar,
-  onOpenHelp,
-}: UseEditorShortcutsOptions): void {
+export function useEditorShortcuts(options: UseEditorShortcutsOptions): void {
+  const optionsRef = useRef<UseEditorShortcutsOptions>(options);
+
+  useEffect(() => {
+    optionsRef.current = options;
+  });
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (disabled || isEditableTarget(event.target)) {
+      const current = optionsRef.current;
+      if (current.disabled || isEditableTarget(event.target)) {
         return;
       }
 
       const key = event.key.toLowerCase();
-      const hasPrimaryModifier = event.ctrlKey || event.metaKey;
 
-      if (hasPrimaryModifier) {
-        if (key === 's') {
-          event.preventDefault();
-          onSaveProject();
-          return;
-        }
-        if ((key === 'u' || event.code === 'KeyU') && !event.shiftKey) {
-          event.preventDefault();
-          onOpenAdjustColor();
-          return;
-        }
-        if ((key === 'b' || event.code === 'KeyB') && !event.shiftKey) {
-          event.preventDefault();
-          onToggleSidebar();
-          return;
-        }
-        if (key === 'a') {
-          event.preventDefault();
-          onSelectAll();
-          return;
-        }
-        if ((key === 'c' || event.code === 'KeyC') && !event.shiftKey) {
-          event.preventDefault();
-          onCopy();
-          return;
-        }
-        if ((key === 'x' || event.code === 'KeyX') && !event.shiftKey) {
-          event.preventDefault();
-          onCut();
-          return;
-        }
-        if (key === 'z' && !event.shiftKey) {
-          event.preventDefault();
-          onUndo();
-          return;
-        }
-        if (key === 'y' || (key === 'z' && event.shiftKey)) {
-          event.preventDefault();
-          onRedo();
-          return;
-        }
-        if (
-          event.key === '+' ||
-          event.key === '=' ||
-          event.code === 'Equal' ||
-          event.code === 'NumpadAdd'
-        ) {
-          event.preventDefault();
-          onZoomIn();
-          return;
-        }
-        if (
-          event.key === '-' ||
-          event.key === '_' ||
-          event.code === 'Minus' ||
-          event.code === 'NumpadSubtract'
-        ) {
-          event.preventDefault();
-          onZoomOut();
-          return;
-        }
-        if (
-          event.key === '0' ||
-          event.code === 'Digit0' ||
-          event.code === 'Numpad0'
-        ) {
-          event.preventDefault();
-          onZoomReset();
-          return;
-        }
+      if (event.ctrlKey || event.metaKey) {
+        handlePrimaryModifierShortcut(event, key, current);
         return;
       }
 
       if (event.altKey) {
-        if (!event.shiftKey && (key === 'n' || event.code === 'KeyN')) {
-          event.preventDefault();
-          onNewDocument();
-          return;
-        }
-        if (!event.shiftKey && (key === 't' || event.code === 'KeyT')) {
-          event.preventDefault();
-          onTogglePreviewTiled();
-          return;
-        }
-        if (
-          event.key === '+' ||
-          event.key === '=' ||
-          event.code === 'Equal' ||
-          event.code === 'NumpadAdd'
-        ) {
-          event.preventDefault();
-          onPreviewZoomIn();
-          return;
-        }
-        if (
-          event.key === '-' ||
-          event.key === '_' ||
-          event.code === 'Minus' ||
-          event.code === 'NumpadSubtract'
-        ) {
-          event.preventDefault();
-          onPreviewZoomOut();
-          return;
-        }
-        if (
-          event.key === '0' ||
-          event.code === 'Digit0' ||
-          event.code === 'Numpad0'
-        ) {
-          event.preventDefault();
-          onPreviewZoomReset();
-        }
+        handleAltModifierShortcut(event, key, current);
         return;
       }
 
-      // Active selection keyboard actions: Arrow nudge (Shift = 5px), Enter, Escape, Delete/Backspace.
-      if (hasSelection) {
-        const step = event.shiftKey ? 5 : 1;
-        switch (event.key) {
-          case 'ArrowUp':
-            event.preventDefault();
-            onNudgeSelection(0, -step);
-            return;
-          case 'ArrowDown':
-            event.preventDefault();
-            onNudgeSelection(0, step);
-            return;
-          case 'ArrowLeft':
-            event.preventDefault();
-            onNudgeSelection(-step, 0);
-            return;
-          case 'ArrowRight':
-            event.preventDefault();
-            onNudgeSelection(step, 0);
-            return;
-          case 'Enter':
-            event.preventDefault();
-            onCommitSelection();
-            return;
-          case 'Escape':
-            event.preventDefault();
-            onCancelSelection();
-            return;
-          case 'Delete':
-          case 'Backspace':
-            event.preventDefault();
-            onDeleteSelection();
-            return;
-          default:
-            break;
-        }
+      if (current.hasSelection && handleSelectionShortcut(event, current)) {
+        return;
       }
 
       if (event.key === '?' || (event.shiftKey && event.code === 'Slash')) {
         event.preventDefault();
-        onOpenHelp();
+        current.onOpenHelp();
         return;
       }
 
@@ -301,149 +372,22 @@ export function useEditorShortcuts({
       if (favoriteSlotIndex !== null) {
         event.preventDefault();
         if (event.shiftKey) {
-          onSaveFavorite(favoriteSlotIndex);
+          current.onSaveFavorite(favoriteSlotIndex);
         } else {
-          onSelectFavorite(favoriteSlotIndex);
+          current.onSelectFavorite(favoriteSlotIndex);
         }
         return;
       }
 
       if (event.shiftKey) {
-        if (key === 'h' || event.code === 'KeyH') {
-          event.preventDefault();
-          onTransform('flip-h');
-          return;
-        }
-        if (key === 'v' || event.code === 'KeyV') {
-          event.preventDefault();
-          onTransform('flip-v');
-          return;
-        }
-        if (key === 'r' || event.code === 'KeyR') {
-          event.preventDefault();
-          onTransform('rotate-cw');
-          return;
-        }
-        if (key === 'l' || event.code === 'KeyL') {
-          event.preventDefault();
-          onTransform('rotate-ccw');
-          return;
-        }
+        handleShiftShortcut(event, key, current);
         return;
       }
 
-      if (event.key === '[' || event.code === 'BracketLeft') {
-        event.preventDefault();
-        onPrevDocument();
-        return;
-      }
-
-      if (event.key === ']' || event.code === 'BracketRight') {
-        event.preventDefault();
-        onNextDocument();
-        return;
-      }
-
-      if (event.key === '\\' || event.code === 'Backslash') {
-        event.preventDefault();
-        onToggleSidebar();
-        return;
-      }
-
-      if (event.key === "'" || event.code === 'Quote') {
-        event.preventDefault();
-        onCycleMajorGrid();
-        return;
-      }
-
-      if (key === 'o') {
-        event.preventDefault();
-        onApplyAutoOutline();
-        return;
-      }
-
-      if (key === 'x' || event.code === 'KeyX') {
-        event.preventDefault();
-        onSwapColors();
-        return;
-      }
-
-      if (key === 'y' || event.code === 'KeyY') {
-        event.preventDefault();
-        onCycleSymmetryMode();
-        return;
-      }
-
-      if (event.key === ',' || event.code === 'Comma') {
-        event.preventDefault();
-        onDecreaseBrushSize();
-        return;
-      }
-
-      if (event.key === '.' || event.code === 'Period') {
-        event.preventDefault();
-        onIncreaseBrushSize();
-        return;
-      }
-
-      if (key === 'p' || event.code === 'KeyP') {
-        event.preventDefault();
-        onTogglePixelPerfect();
-        return;
-      }
-
-      if (key === 'd' || event.code === 'KeyD') {
-        event.preventDefault();
-        onToggleDitherMode();
-        return;
-      }
-
-      const nextTool = TOOL_SHORTCUT_MAP[key];
-      if (nextTool) {
-        event.preventDefault();
-        onSelectTool(nextTool);
-      }
+      handleUnmodifiedShortcut(event, key, current);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    disabled,
-    hasSelection,
-    onUndo,
-    onRedo,
-    onZoomIn,
-    onZoomOut,
-    onZoomReset,
-    onPreviewZoomIn,
-    onPreviewZoomOut,
-    onPreviewZoomReset,
-    onTogglePreviewTiled,
-    onSelectTool,
-    onSelectAll,
-    onCopy,
-    onCut,
-    onNudgeSelection,
-    onCommitSelection,
-    onCancelSelection,
-    onDeleteSelection,
-    onApplyAutoOutline,
-    onTransform,
-    onSwapColors,
-    onCycleSymmetryMode,
-    onDecreaseBrushSize,
-    onIncreaseBrushSize,
-    onTogglePixelPerfect,
-    onToggleDitherMode,
-    onSaveProject,
-    onOpenAdjustColor,
-    onSelectFavorite,
-    onSaveFavorite,
-    onPrevDocument,
-    onNextDocument,
-    onNewDocument,
-    onCycleMajorGrid,
-    onToggleSidebar,
-    onOpenHelp,
-  ]);
+  }, []);
 }

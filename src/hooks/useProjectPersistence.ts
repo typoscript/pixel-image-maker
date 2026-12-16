@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, RefObject } from 'react';
+import type { CanvasDocument, SplitLayout } from '../types';
 import {
   downloadProjectFile,
   loadAutoSaveProject,
@@ -7,20 +8,17 @@ import {
   saveAutoSaveProject,
   serializeWorkspaceToProject,
 } from '../utils/projectStorage';
-import type { CanvasDocument, SplitLayout } from '../types';
+import type { StatusNotice } from './useStatusNotice';
 
 export type AutoSaveState = 'idle' | 'saving' | 'saved' | 'restored';
-
-export interface ProjectNotice {
-  kind: 'info' | 'error';
-  text: string;
-}
 
 export interface UseProjectPersistenceOptions {
   documents: readonly CanvasDocument[];
   activeDocumentId: string;
   activeDocumentName: string;
   splitLayout: SplitLayout | null;
+  notice: StatusNotice | null;
+  showNotice: (kind: 'info' | 'error', text: string) => void;
   restoreWorkspace: (
     documents: CanvasDocument[],
     activeDocumentId: string,
@@ -38,25 +36,24 @@ export interface UseProjectPersistenceResult {
   fileInputRef: RefObject<HTMLInputElement | null>;
   saveStatusText: string | null;
   saveStatusIsError: boolean;
-  showNotice: (kind: 'info' | 'error', text: string) => void;
   openProjectFilePicker: () => void;
   saveProjectFile: () => void;
   handleProjectFileSelected: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
 }
 
 const AUTOSAVE_DEBOUNCE_MS = 600;
-const INFO_NOTICE_DURATION_MS = 3000;
-const ERROR_NOTICE_DURATION_MS = 5000;
 
 /**
  * Manages IndexedDB/localStorage auto-save hydration, debounced persistence,
- * portable `.pim.json` open/save workflows, and transient status-bar notices.
+ * and portable `.pim.json` open/save workflows.
  */
 export function useProjectPersistence({
   documents,
   activeDocumentId,
   activeDocumentName,
   splitLayout,
+  notice,
+  showNotice,
   restoreWorkspace,
   restoreSplitLayout,
   onBeforeProjectLoad,
@@ -64,33 +61,9 @@ export function useProjectPersistence({
 }: UseProjectPersistenceOptions): UseProjectPersistenceResult {
   const [hasHydratedAutoSave, setHasHydratedAutoSave] = useState<boolean>(false);
   const [autoSaveState, setAutoSaveState] = useState<AutoSaveState>('idle');
-  const [projectNotice, setProjectNotice] = useState<ProjectNotice | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const skipInitialAutoSaveRef = useRef<boolean>(true);
-  const noticeTimerRef = useRef<number | null>(null);
-
-  const showNotice = useCallback((kind: 'info' | 'error', text: string) => {
-    setProjectNotice({ kind, text });
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-    }
-    noticeTimerRef.current = window.setTimeout(
-      () => {
-        setProjectNotice(null);
-        noticeTimerRef.current = null;
-      },
-      kind === 'error' ? ERROR_NOTICE_DURATION_MS : INFO_NOTICE_DURATION_MS,
-    );
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-    };
-  }, []);
 
   // Restore auto-saved workspace from IndexedDB / localStorage on startup.
   useEffect(() => {
@@ -193,8 +166,8 @@ export function useProjectPersistence({
     [onBeforeProjectLoad, restoreWorkspace, restoreSplitLayout, showNotice],
   );
 
-  const saveStatusText = projectNotice
-    ? projectNotice.text
+  const saveStatusText = notice
+    ? notice.text
     : autoSaveState === 'saving'
       ? 'Saving...'
       : autoSaveState === 'saved'
@@ -206,8 +179,7 @@ export function useProjectPersistence({
   return {
     fileInputRef,
     saveStatusText,
-    saveStatusIsError: projectNotice?.kind === 'error',
-    showNotice,
+    saveStatusIsError: notice?.kind === 'error',
     openProjectFilePicker,
     saveProjectFile,
     handleProjectFileSelected,

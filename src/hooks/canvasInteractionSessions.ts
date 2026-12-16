@@ -11,11 +11,18 @@ import {
   getShapePixels,
 } from '../engine/drawingTools';
 import { getPixel } from '../engine/pixelBuffer';
+import {
+  commitSelectionToBuffer,
+  createSelectionFromBounds,
+  createWandSelection,
+  liftSelectionPixels,
+} from '../engine/selection';
 import { shadeStrokeSegment } from '../engine/shading';
 import { expandPointsWithSymmetry } from '../engine/symmetry';
 import type {
   CanvasPreviewOverlay,
   CanvasToolOptions,
+  GridDimensions,
   GridPoint,
   LayerStack,
   PixelBuffer,
@@ -133,6 +140,98 @@ export function commitShapeSessionBuffer(
     toolOptions.symmetryMode,
     activeLayerAlphaLock,
   );
+}
+
+export function startMarqueeSession(
+  shape: SelectionShape,
+  point: GridPoint,
+  shiftPressed: boolean,
+): MarqueeSession {
+  return {
+    kind: 'marquee',
+    shape,
+    start: point,
+    end: point,
+    shiftPressed,
+  };
+}
+
+export function advanceDragBoundsSession(
+  session: ShapeSession | MarqueeSession,
+  clampedPoint: GridPoint,
+  shiftPressed: boolean,
+): boolean {
+  const pointChanged =
+    session.end.x !== clampedPoint.x || session.end.y !== clampedPoint.y;
+  const shiftChanged = session.shiftPressed !== shiftPressed;
+  if (!pointChanged && !shiftChanged) {
+    return false;
+  }
+  session.end = clampedPoint;
+  session.shiftPressed = shiftPressed;
+  return true;
+}
+
+export function commitMarqueeSession(
+  session: MarqueeSession,
+  bounds: GridDimensions,
+): PixelSelection | null {
+  return createSelectionFromBounds(
+    session.shape,
+    session.start,
+    session.end,
+    bounds,
+    session.shiftPressed,
+  );
+}
+
+export function resolveWandSelection(
+  activeLayerBuffer: PixelBuffer,
+  existingSelection: PixelSelection | null,
+  point: GridPoint,
+  wholeShape: boolean,
+): PixelSelection | null {
+  const sourceBuffer =
+    existingSelection && existingSelection.floatingPixels !== null
+      ? commitSelectionToBuffer(activeLayerBuffer, existingSelection).buffer
+      : activeLayerBuffer;
+  return createWandSelection(sourceBuffer, point, wholeShape);
+}
+
+export function startMoveSelectionSession(
+  activeLayerBuffer: PixelBuffer,
+  selection: PixelSelection,
+  dragOrigin: GridPoint,
+  duplicate: boolean,
+): MoveSelectionSession {
+  const lifted = liftSelectionPixels(activeLayerBuffer, selection, duplicate);
+  return {
+    kind: 'move-selection',
+    selection: lifted,
+    dragOrigin,
+    startOffsetX: lifted.offsetX,
+    startOffsetY: lifted.offsetY,
+  };
+}
+
+export function advanceMoveSelectionSession(
+  session: MoveSelectionSession,
+  rawPoint: GridPoint,
+): boolean {
+  const nextOffsetX = session.startOffsetX + (rawPoint.x - session.dragOrigin.x);
+  const nextOffsetY = session.startOffsetY + (rawPoint.y - session.dragOrigin.y);
+  if (
+    nextOffsetX === session.selection.offsetX &&
+    nextOffsetY === session.selection.offsetY
+  ) {
+    return false;
+  }
+  session.selection = {
+    ...session.selection,
+    offsetX: nextOffsetX,
+    offsetY: nextOffsetY,
+  };
+  return true;
 }
 
 export function startShadeSession(

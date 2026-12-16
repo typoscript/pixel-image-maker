@@ -4,30 +4,20 @@ import {
   SIDEBAR_COLLAPSED_STORAGE_KEY,
 } from '../constants/editor';
 import type { EditorTheme, LivePreviewScale } from '../types';
+import {
+  readLocalStorageItem,
+  writeLocalStorageItem,
+} from '../utils/localStorage';
 
 export const LIVE_PREVIEW_SCALES: readonly LivePreviewScale[] = [1, 2, 4];
 
 function loadSavedTheme(): EditorTheme {
-  if (typeof window === 'undefined') {
-    return 'dark';
-  }
-  try {
-    const saved = window.localStorage.getItem(EDITOR_THEME_STORAGE_KEY);
-    return saved === 'light' || saved === 'dark' ? saved : 'dark';
-  } catch {
-    return 'dark';
-  }
+  const saved = readLocalStorageItem(EDITOR_THEME_STORAGE_KEY);
+  return saved === 'light' || saved === 'dark' ? saved : 'dark';
 }
 
 function loadSavedSidebarCollapsed(): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-  try {
-    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
+  return readLocalStorageItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
 }
 
 export interface UseEditorPreferencesResult {
@@ -60,26 +50,14 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.theme = theme;
     }
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(EDITOR_THEME_STORAGE_KEY, theme);
-      } catch {
-        // Ignore storage quota or private-mode restrictions.
-      }
-    }
+    writeLocalStorageItem(EDITOR_THEME_STORAGE_KEY, theme);
   }, [theme]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(
-          SIDEBAR_COLLAPSED_STORAGE_KEY,
-          String(isSidebarCollapsed),
-        );
-      } catch {
-        // Ignore storage quota or private-mode restrictions.
-      }
-    }
+    writeLocalStorageItem(
+      SIDEBAR_COLLAPSED_STORAGE_KEY,
+      String(isSidebarCollapsed),
+    );
   }, [isSidebarCollapsed]);
 
   const toggleTheme = useCallback(() => {
@@ -93,7 +71,10 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
   const previewZoomIn = useCallback(() => {
     setPreviewScale((prev) => {
       const idx = LIVE_PREVIEW_SCALES.indexOf(prev);
-      return LIVE_PREVIEW_SCALES[Math.min(LIVE_PREVIEW_SCALES.length - 1, idx + 1)] ?? 4;
+      return (
+        LIVE_PREVIEW_SCALES[Math.min(LIVE_PREVIEW_SCALES.length - 1, idx + 1)] ??
+        4
+      );
     });
   }, []);
 
@@ -112,7 +93,11 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
     (canvasMaxSide?: number) => {
       setIsPreviewTiled((prev) => {
         const next = !prev;
-        if (next && canvasMaxSide !== undefined && canvasMaxSide * 3 * previewScale > 216) {
+        if (
+          next &&
+          canvasMaxSide !== undefined &&
+          canvasMaxSide * 3 * previewScale > 216
+        ) {
           setPreviewScale(1);
         }
         return next;

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AdjustColorModal } from './components/AdjustColorModal';
 import { CanvasSplitStage } from './components/CanvasSplitStage';
 import { DocumentTabBar } from './components/DocumentTabBar';
@@ -27,6 +27,7 @@ import { usePixelClipboard } from './hooks/usePixelClipboard';
 import { useProjectPersistence } from './hooks/useProjectPersistence';
 import { useSelectionAndEditActions } from './hooks/useSelectionAndEditActions';
 import { useSplitView } from './hooks/useSplitView';
+import { useStatusNotice } from './hooks/useStatusNotice';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
 import type {
   DrawingTool,
@@ -59,6 +60,15 @@ export function App() {
   const tools = useEditorToolState();
   const preferences = useEditorPreferences();
   const { customSwatches, addCustomSwatch } = useCustomSwatches();
+  const { notice, showNotice } = useStatusNotice();
+
+  const {
+    activeTool,
+    activeColor,
+    setActiveTool,
+    setActiveColor,
+    recordRecentColor,
+  } = tools;
 
   const clearTransientOverlay = useCallback(() => {
     setHoverPoint(null);
@@ -66,15 +76,36 @@ export function App() {
   }, []);
 
   const workspace = useWorkspaceDocuments(clearTransientOverlay);
-  const { activeDocument, activeStack, activeLayer, compositedBuffer } = workspace;
+  const {
+    activeDocument,
+    activeStack,
+    activeLayer,
+    compositedBuffer,
+    commitActiveLayerBuffer,
+    commitLayerBufferForDocument,
+    createDocument,
+    undo,
+    redo,
+    clearLayer,
+    changeDimensions,
+    importBuffer,
+    selectActiveLayer,
+    addNewLayer,
+    duplicateLayerById,
+    deleteLayerById,
+    moveLayerById,
+    reorderLayerById,
+    mergeLayerDownById,
+    flattenLayers,
+  } = workspace;
   const zoom = ZOOM_STEPS[activeDocument.zoomIndex] ?? 1;
 
   const handleSelectDiscreteColor = useCallback(
     (color: HexColor) => {
-      tools.setActiveColor(color);
-      tools.recordRecentColor(color);
+      setActiveColor(color);
+      recordRecentColor(color);
     },
-    [tools],
+    [setActiveColor, recordRecentColor],
   );
 
   const {
@@ -84,28 +115,21 @@ export function App() {
     selectFavorite: handleSelectFavorite,
     saveFavorite: handleSaveFavorite,
     resetFavorites: handleResetFavorites,
-  } = useFavoriteColors(tools.activeColor, handleSelectDiscreteColor);
+  } = useFavoriteColors(activeColor, handleSelectDiscreteColor);
 
   const handleCommitLayerBuffer = useCallback(
     (documentId: string, nextBuffer: PixelBuffer) => {
-      workspace.commitLayerBufferForDocument(documentId, nextBuffer);
-      if (COLOR_PAINTING_TOOLS.has(tools.activeTool)) {
-        tools.recordRecentColor(tools.activeColor);
+      commitLayerBufferForDocument(documentId, nextBuffer);
+      if (COLOR_PAINTING_TOOLS.has(activeTool)) {
+        recordRecentColor(activeColor);
       }
     },
-    [workspace, tools],
+    [commitLayerBufferForDocument, activeTool, activeColor, recordRecentColor],
   );
-
-  const showNoticeRef = useRef<(kind: 'info' | 'error', text: string) => void>(
-    () => undefined,
-  );
-  const showNoticeProxy = useCallback((kind: 'info' | 'error', text: string) => {
-    showNoticeRef.current(kind, text);
-  }, []);
 
   const activateSelectTool = useCallback(() => {
-    tools.setActiveTool('select');
-  }, [tools]);
+    setActiveTool('select');
+  }, [setActiveTool]);
 
   const edits = useSelectionAndEditActions({
     documents: workspace.documents,
@@ -116,78 +140,81 @@ export function App() {
     outlineColor: tools.outlineColor,
     outlineConnectivity: tools.outlineConnectivity,
     setSelection,
-    commitActiveLayerBuffer: workspace.commitActiveLayerBuffer,
+    commitActiveLayerBuffer,
     activateSelectTool,
-    showNotice: showNoticeProxy,
+    showNotice,
   });
+  const { commitActiveSelection, flushSelectionIfPresent } = edits;
 
   const splitView = useSplitView({
     activeDocumentId: activeDocument.id,
-    onBeforeFocusChange: edits.flushSelectionIfPresent,
+    onBeforeFocusChange: flushSelectionIfPresent,
     onSelectWorkspaceDocument: workspace.selectDocument,
     onCloseWorkspaceDocument: workspace.closeDocument,
     onPrevWorkspaceDocument: workspace.prevDocument,
     onNextWorkspaceDocument: workspace.nextDocument,
   });
+  const { syncCreatedDocument } = splitView;
 
   const persistence = useProjectPersistence({
     documents: workspace.documents,
     activeDocumentId: activeDocument.id,
     activeDocumentName: activeDocument.name,
     splitLayout: splitView.splitLayout,
+    notice,
+    showNotice,
     restoreWorkspace: workspace.restoreWorkspace,
     restoreSplitLayout: splitView.restoreSplitLayout,
     onBeforeProjectLoad: edits.clearSelection,
     prepareDocumentsForSave: edits.prepareDocumentsForSave,
   });
-  showNoticeRef.current = persistence.showNotice;
 
   // --- Tool & Workspace Transitions ---
 
   const handleSelectTool = useCallback(
     (nextTool: DrawingTool) => {
       if (nextTool !== 'select' && selection) {
-        edits.commitActiveSelection(selection);
+        commitActiveSelection(selection);
       }
-      tools.setActiveTool(nextTool);
+      setActiveTool(nextTool);
     },
-    [selection, edits, tools],
+    [selection, commitActiveSelection, setActiveTool],
   );
 
   const handleCreateDocument = useCallback(() => {
-    edits.flushSelectionIfPresent();
-    const createdId = workspace.createDocument();
-    splitView.syncCreatedDocument(createdId);
-  }, [edits, workspace, splitView]);
+    flushSelectionIfPresent();
+    const createdId = createDocument();
+    syncCreatedDocument(createdId);
+  }, [flushSelectionIfPresent, createDocument, syncCreatedDocument]);
 
   const handleUndo = useCallback(() => {
     setSelection(null);
-    workspace.undo();
-  }, [workspace]);
+    undo();
+  }, [undo]);
 
   const handleRedo = useCallback(() => {
     setSelection(null);
-    workspace.redo();
-  }, [workspace]);
+    redo();
+  }, [redo]);
 
   const handleClearLayer = useCallback(() => {
     if (activeLayer.alphaLock) {
-      persistence.showNotice(
+      showNotice(
         'error',
         'Disable Alpha Lock on this layer before clearing.',
       );
       return;
     }
     setSelection(null);
-    workspace.clearLayer();
-  }, [activeLayer.alphaLock, persistence, workspace]);
+    clearLayer();
+  }, [activeLayer.alphaLock, showNotice, clearLayer]);
 
   const handleChangeDimensions = useCallback(
     (dimensions: GridDimensions, anchor: ResizeAnchor) => {
-      edits.flushSelectionIfPresent();
-      workspace.changeDimensions(dimensions, anchor);
+      flushSelectionIfPresent();
+      changeDimensions(dimensions, anchor);
     },
-    [edits, workspace],
+    [flushSelectionIfPresent, changeDimensions],
   );
 
   const handleImportBuffer = useCallback(
@@ -197,52 +224,103 @@ export function App() {
       sourceFilename: string,
     ) => {
       setSelection(null);
-      const createdId = workspace.importBuffer(
+      const createdId = importBuffer(
         importedBuffer,
         destination,
         sourceFilename,
       );
       if (createdId) {
-        splitView.syncCreatedDocument(createdId);
+        syncCreatedDocument(createdId);
       }
     },
-    [workspace, splitView],
+    [importBuffer, syncCreatedDocument],
   );
 
   const handleOpenExport = useCallback(() => {
-    edits.flushSelectionIfPresent();
+    flushSelectionIfPresent();
     setIsExportOpen(true);
-  }, [edits]);
+  }, [flushSelectionIfPresent]);
 
   const handleOpenAdjustColor = useCallback(() => {
     if (!activeLayer.visible) {
-      persistence.showNotice('error', 'Unhide the active layer before adjusting colors.');
+      showNotice('error', 'Unhide the active layer before adjusting colors.');
       return;
     }
     if (selection && selection.floatingPixels !== null) {
-      edits.commitActiveSelection(selection);
+      commitActiveSelection(selection);
     }
     setIsAdjustColorOpen(true);
-  }, [activeLayer.visible, selection, edits, persistence]);
+  }, [activeLayer.visible, selection, commitActiveSelection, showNotice]);
 
   const handleApplyHslAdjustment = useCallback(
     (adjustedBuffer: PixelBuffer, adjustedCount: number) => {
-      workspace.commitActiveLayerBuffer(adjustedBuffer);
-      persistence.showNotice(
+      commitActiveLayerBuffer(adjustedBuffer);
+      showNotice(
         'info',
         `Adjusted HSL for ${adjustedCount} px (${selection ? 'selection' : 'layer'})`,
       );
     },
-    [workspace, persistence, selection],
+    [commitActiveLayerBuffer, showNotice, selection],
   );
 
   const handleSelectLayer = useCallback(
     (layerId: string) => {
-      edits.flushSelectionIfPresent();
-      workspace.selectActiveLayer(layerId);
+      flushSelectionIfPresent();
+      selectActiveLayer(layerId);
     },
-    [edits, workspace],
+    [flushSelectionIfPresent, selectActiveLayer],
   );
+
+  const handleAddLayer = useCallback(() => {
+    flushSelectionIfPresent();
+    addNewLayer();
+  }, [flushSelectionIfPresent, addNewLayer]);
+
+  const handleDuplicateLayer = useCallback(
+    (layerId: string) => {
+      flushSelectionIfPresent();
+      duplicateLayerById(layerId);
+    },
+    [flushSelectionIfPresent, duplicateLayerById],
+  );
+
+  const handleDeleteLayer = useCallback(
+    (layerId: string) => {
+      setSelection(null);
+      deleteLayerById(layerId);
+    },
+    [deleteLayerById],
+  );
+
+  const handleMoveLayer = useCallback(
+    (layerId: string, dir: 'up' | 'down') => {
+      flushSelectionIfPresent();
+      moveLayerById(layerId, dir);
+    },
+    [flushSelectionIfPresent, moveLayerById],
+  );
+
+  const handleReorderLayer = useCallback(
+    (src: string, target: string, pos: 'above' | 'below') => {
+      flushSelectionIfPresent();
+      reorderLayerById(src, target, pos);
+    },
+    [flushSelectionIfPresent, reorderLayerById],
+  );
+
+  const handleMergeLayerDown = useCallback(
+    (layerId: string) => {
+      flushSelectionIfPresent();
+      mergeLayerDownById(layerId);
+    },
+    [flushSelectionIfPresent, mergeLayerDownById],
+  );
+
+  const handleFlattenLayers = useCallback(() => {
+    flushSelectionIfPresent();
+    flattenLayers();
+    showNotice('info', 'Flattened visible layers');
+  }, [flushSelectionIfPresent, flattenLayers, showNotice]);
 
   const isAnyModalOpen =
     isImportOpen ||
@@ -256,15 +334,16 @@ export function App() {
     activeLayerBuffer: activeLayer.buffer,
     isActiveLayerVisible: activeLayer.visible,
     selection,
-    onCommitActiveLayerBuffer: workspace.commitActiveLayerBuffer,
+    onCommitActiveLayerBuffer: commitActiveLayerBuffer,
     onChangeSelection: setSelection,
     onActivateSelectTool: activateSelectTool,
-    onNotify: persistence.showNotice,
+    onNotify: showNotice,
   });
 
+  const { togglePreviewTiled } = preferences;
   const handleTogglePreviewTiled = useCallback(() => {
-    preferences.togglePreviewTiled(Math.max(activeStack.width, activeStack.height));
-  }, [preferences, activeStack.width, activeStack.height]);
+    togglePreviewTiled(Math.max(activeStack.width, activeStack.height));
+  }, [togglePreviewTiled, activeStack.width, activeStack.height]);
 
   useEditorShortcuts({
     disabled: isAnyModalOpen,
@@ -283,7 +362,7 @@ export function App() {
     onCopy: pixelClipboard.copySelection,
     onCut: pixelClipboard.cutSelection,
     onNudgeSelection: edits.nudgeSelection,
-    onCommitSelection: () => edits.commitActiveSelection(selection),
+    onCommitSelection: () => commitActiveSelection(selection),
     onCancelSelection: edits.clearSelection,
     onDeleteSelection: edits.deleteSelection,
     onApplyAutoOutline: edits.applyAutoOutlineAction,
@@ -369,7 +448,7 @@ export function App() {
       </header>
 
       <ToolOptionsBar
-        activeTool={tools.activeTool}
+        activeTool={activeTool}
         brushSize={tools.brushSize}
         pixelPerfect={tools.pixelPerfect}
         ditherMode={tools.ditherMode}
@@ -431,8 +510,8 @@ export function App() {
             onMoveSplitPane={splitView.moveSplitPane}
             onCommitLayerBuffer={handleCommitLayerBuffer}
             onChangeSelection={setSelection}
-            onCommitSelection={edits.commitActiveSelection}
-            onPickColor={tools.setActiveColor}
+            onCommitSelection={commitActiveSelection}
+            onPickColor={setActiveColor}
             onHoverPoint={setHoverPoint}
             onZoomDocumentIn={workspace.zoomDocumentIn}
             onZoomDocumentOut={workspace.zoomDocumentOut}
@@ -443,7 +522,7 @@ export function App() {
             activeLayerName={activeLayer.name}
             isActiveLayerVisible={activeLayer.visible}
             isActiveLayerAlphaLocked={activeLayer.alphaLock}
-            activeTool={tools.activeTool}
+            activeTool={activeTool}
             brushSize={tools.brushSize}
             pixelPerfect={tools.pixelPerfect}
             ditherMode={tools.ditherMode}
@@ -478,7 +557,7 @@ export function App() {
               onChangeDimensions={handleChangeDimensions}
             />
             <PalettePanel
-              activeColor={tools.activeColor}
+              activeColor={activeColor}
               secondaryColor={tools.secondaryColor}
               recentColors={tools.recentColors}
               favoriteColors={favoriteColors}
@@ -489,11 +568,11 @@ export function App() {
               customSwatches={customSwatches}
               hasSelection={selection !== null}
               canReplaceColor={activeLayer.visible}
-              onSelectColor={tools.setActiveColor}
+              onSelectColor={setActiveColor}
               onSelectSecondaryColor={tools.setSecondaryColor}
               onSwapColors={tools.swapColors}
               onResetDefaultColors={tools.resetDefaultColors}
-              onCommitRecentColor={tools.recordRecentColor}
+              onCommitRecentColor={recordRecentColor}
               onSelectFavorite={handleSelectFavorite}
               onSaveFavorite={handleSaveFavorite}
               onResetFavorites={handleResetFavorites}
@@ -503,41 +582,19 @@ export function App() {
             <LayersPanel
               stack={activeStack}
               onSelectLayer={handleSelectLayer}
-              onAddLayer={() => {
-                edits.flushSelectionIfPresent();
-                workspace.addNewLayer();
-              }}
-              onDuplicateLayer={(id) => {
-                edits.flushSelectionIfPresent();
-                workspace.duplicateLayerById(id);
-              }}
-              onDeleteLayer={(id) => {
-                setSelection(null);
-                workspace.deleteLayerById(id);
-              }}
+              onAddLayer={handleAddLayer}
+              onDuplicateLayer={handleDuplicateLayer}
+              onDeleteLayer={handleDeleteLayer}
               onRenameLayer={workspace.renameLayerById}
               onToggleVisibility={workspace.toggleLayerVisibility}
               onSoloLayer={workspace.soloLayerById}
               onToggleAlphaLock={workspace.toggleLayerAlphaLock}
               onPreviewOpacity={workspace.previewLayerOpacity}
               onCommitOpacity={workspace.commitLayerOpacity}
-              onMoveLayer={(id, dir) => {
-                edits.flushSelectionIfPresent();
-                workspace.moveLayerById(id, dir);
-              }}
-              onReorderLayer={(src, target, pos) => {
-                edits.flushSelectionIfPresent();
-                workspace.reorderLayerById(src, target, pos);
-              }}
-              onMergeLayerDown={(id) => {
-                edits.flushSelectionIfPresent();
-                workspace.mergeLayerDownById(id);
-              }}
-              onFlattenLayers={() => {
-                edits.flushSelectionIfPresent();
-                workspace.flattenLayers();
-                persistence.showNotice('info', 'Flattened visible layers');
-              }}
+              onMoveLayer={handleMoveLayer}
+              onReorderLayer={handleReorderLayer}
+              onMergeLayerDown={handleMergeLayerDown}
+              onFlattenLayers={handleFlattenLayers}
             />
           </div>
         )}
