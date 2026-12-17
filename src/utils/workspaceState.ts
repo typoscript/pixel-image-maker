@@ -8,6 +8,7 @@ import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS } from '../constants/editor';
 import { createLayerHistoryState } from '../engine/history';
 import {
   addLayer,
+  cloneLayerStack,
   createLayerStack,
   resizeLayerStack,
   updateActiveLayerBuffer,
@@ -117,6 +118,91 @@ export function stepActiveDocumentInWorkspace(
   return {
     ...state,
     activeDocumentId: nextDoc.id,
+  };
+}
+
+export function buildDuplicateDocumentName(
+  sourceName: string,
+  existingNames: ReadonlySet<string>,
+): string {
+  const trimmed = sourceName.trim() || 'Canvas';
+
+  // If the tab ends with a trailing number (e.g. "Canvas 1", "Frame 2"), increment it.
+  const numberMatch = /^(.*?\s)(\d+)$/.exec(trimmed);
+  if (numberMatch?.[1] && numberMatch[2]) {
+    const prefix = numberMatch[1];
+    let num = Number(numberMatch[2]) + 1;
+    while (existingNames.has(`${prefix}${num}`)) {
+      num += 1;
+    }
+    return `${prefix}${num}`;
+  }
+
+  // Otherwise append "Copy" (or "Copy 2", "Copy 3", ...).
+  const baseCopy = trimmed.replace(/\s+Copy(?:\s+\d+)?$/i, '');
+  let candidate = `${baseCopy} Copy`;
+  let suffix = 2;
+  while (existingNames.has(candidate)) {
+    candidate = `${baseCopy} Copy ${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+/**
+ * Deep-clones an existing canvas document (all layers, dimensions, opacity, alphaLock,
+ * and zoom level), inserting the duplicate immediately after the source tab and activating it.
+ */
+export function duplicateDocumentInWorkspace(
+  state: WorkspaceState,
+  sourceDocumentId: string,
+  newDocumentId: string,
+  nextDocNumber: number,
+  committedSourceActiveBuffer?: PixelBuffer,
+): { state: WorkspaceState; createdDocumentId: string | null } {
+  const sourceIndex = state.documents.findIndex(
+    (doc) => doc.id === sourceDocumentId,
+  );
+  if (sourceIndex < 0) {
+    return { state, createdDocumentId: null };
+  }
+
+  const sourceDoc = state.documents[sourceIndex];
+  if (!sourceDoc) {
+    return { state, createdDocumentId: null };
+  }
+
+  const baseStack = committedSourceActiveBuffer
+    ? updateActiveLayerBuffer(
+        sourceDoc.history.present,
+        committedSourceActiveBuffer,
+      )
+    : sourceDoc.history.present;
+  const clonedStack = cloneLayerStack(baseStack);
+
+  const existingNames = new Set(state.documents.map((doc) => doc.name));
+  const duplicateName = buildDuplicateDocumentName(sourceDoc.name, existingNames);
+
+  const duplicatedDoc: CanvasDocument = {
+    id: newDocumentId,
+    name: duplicateName,
+    history: createLayerHistoryState(clonedStack),
+    zoomIndex: sourceDoc.zoomIndex,
+  };
+
+  const nextDocuments = [
+    ...state.documents.slice(0, sourceIndex + 1),
+    duplicatedDoc,
+    ...state.documents.slice(sourceIndex + 1),
+  ];
+
+  return {
+    state: {
+      documents: nextDocuments,
+      activeDocumentId: duplicatedDoc.id,
+      nextDocNumber,
+    },
+    createdDocumentId: duplicatedDoc.id,
   };
 }
 

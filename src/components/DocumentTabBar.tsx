@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { DragEvent } from 'react';
 import type { CanvasDocument } from '../types';
 import { InlineEditableText } from './InlineEditableText';
+import { CopyIcon } from './icons';
 
 export const TAB_DRAG_MIME = 'application/x-pixel-image-maker-tab';
 
@@ -10,6 +11,7 @@ export interface DocumentTabBarProps {
   activeDocumentId: string;
   onSelectDocument: (documentId: string) => void;
   onCreateDocument: () => void;
+  onDuplicateDocument: (documentId: string) => void;
   onCloseDocument: (documentId: string) => void;
   onRenameDocument: (documentId: string, nextName: string) => void;
   onReorderDocuments: (
@@ -36,6 +38,7 @@ export function DocumentTabBar({
   activeDocumentId,
   onSelectDocument,
   onCreateDocument,
+  onDuplicateDocument,
   onCloseDocument,
   onRenameDocument,
   onReorderDocuments,
@@ -174,20 +177,35 @@ export function DocumentTabBar({
                 {width}x{height}
               </span>
 
-              {canCloseTabs && (
+              <div className="document-tab-actions">
                 <button
                   type="button"
-                  className="document-tab-close"
-                  aria-label={`Close ${doc.name}`}
-                  title={`Close ${doc.name}`}
+                  className="document-tab-duplicate"
+                  aria-label={`Duplicate ${doc.name}`}
+                  title={`Duplicate ${doc.name} (${isActive ? 'Alt+D · ' : ''}clones all layers into a new tab)`}
                   onClick={(event) => {
                     event.stopPropagation();
-                    onCloseDocument(doc.id);
+                    onDuplicateDocument(doc.id);
                   }}
                 >
-                  x
+                  <CopyIcon size={11} />
                 </button>
-              )}
+
+                {canCloseTabs && (
+                  <button
+                    type="button"
+                    className="document-tab-close"
+                    aria-label={`Close ${doc.name}`}
+                    title={`Close ${doc.name}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onCloseDocument(doc.id);
+                    }}
+                  >
+                    x
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

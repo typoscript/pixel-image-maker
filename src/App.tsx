@@ -18,7 +18,10 @@ import { canRedo, canUndo } from './engine/history';
 import { compositeLayers } from './engine/layers';
 import { extractPaletteFromBuffer } from './engine/paletteTools';
 import { getPixel } from './engine/pixelBuffer';
-import { getTranslatedSelectionPoints } from './engine/selection';
+import {
+  commitSelectionToBuffer,
+  getTranslatedSelectionPoints,
+} from './engine/selection';
 import { useCustomSwatches } from './hooks/useCustomSwatches';
 import { useEditorPreferences } from './hooks/useEditorPreferences';
 import { useEditorShortcuts } from './hooks/useEditorShortcuts';
@@ -86,6 +89,7 @@ export function App() {
     commitActiveLayerBuffer,
     commitLayerBufferForDocument,
     createDocument,
+    duplicateDocument,
     undo,
     redo,
     clearLayer,
@@ -190,6 +194,42 @@ export function App() {
     const createdId = createDocument();
     syncCreatedDocument(createdId);
   }, [flushSelectionIfPresent, createDocument, syncCreatedDocument]);
+
+  const handleDuplicateDocument = useCallback(
+    (sourceDocumentId: string) => {
+      let committedActiveBuffer: PixelBuffer | undefined;
+      if (selection && sourceDocumentId === activeDocument.id) {
+        const committed = commitSelectionToBuffer(activeLayer.buffer, selection);
+        if (committed.changed) {
+          committedActiveBuffer = committed.buffer;
+        }
+      }
+      flushSelectionIfPresent();
+      const createdId = duplicateDocument(sourceDocumentId, committedActiveBuffer);
+      syncCreatedDocument(createdId);
+      const sourceDoc = workspace.documents.find(
+        (doc) => doc.id === sourceDocumentId,
+      );
+      showNotice(
+        'info',
+        sourceDoc ? `Duplicated "${sourceDoc.name}"` : 'Duplicated canvas tab',
+      );
+    },
+    [
+      selection,
+      activeDocument.id,
+      activeLayer.buffer,
+      flushSelectionIfPresent,
+      duplicateDocument,
+      syncCreatedDocument,
+      workspace.documents,
+      showNotice,
+    ],
+  );
+
+  const handleDuplicateActiveDocument = useCallback(() => {
+    handleDuplicateDocument(activeDocument.id);
+  }, [handleDuplicateDocument, activeDocument.id]);
 
   const handleUndo = useCallback(() => {
     setSelection(null);
@@ -424,6 +464,7 @@ export function App() {
     onPrevDocument: splitView.prevDocumentOrPane,
     onNextDocument: splitView.nextDocumentOrPane,
     onNewDocument: handleCreateDocument,
+    onDuplicateDocument: handleDuplicateActiveDocument,
     onCycleMajorGrid: tools.cycleMajorGridInterval,
     onToggleSidebar: preferences.toggleSidebar,
     onOpenHelp: () => setIsHelpOpen(true),
@@ -536,6 +577,7 @@ export function App() {
             activeDocumentId={activeDocument.id}
             onSelectDocument={splitView.selectDocument}
             onCreateDocument={handleCreateDocument}
+            onDuplicateDocument={handleDuplicateDocument}
             onCloseDocument={splitView.closeDocument}
             onRenameDocument={workspace.renameDocument}
             onReorderDocuments={workspace.reorderDocuments}

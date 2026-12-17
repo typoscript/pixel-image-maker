@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createPixelBuffer, getPixel, setPixel } from '../../engine/pixelBuffer';
 import {
   applyImportedBufferToStack,
+  buildDuplicateDocumentName,
   closeDocumentInWorkspace,
   createCanvasDocument,
   createInitialWorkspaceState,
+  duplicateDocumentInWorkspace,
   renameDocumentInWorkspace,
   reorderDocumentsInWorkspace,
   restoreWorkspaceState,
@@ -69,5 +71,37 @@ describe('workspaceState', () => {
     expect(added.width).toBe(24);
     expect(added.layers).toHaveLength(2);
     expect(getPixel(added.layers[1]!.buffer, 2, 3)).toBe('#ff004d');
+  });
+
+  it('duplicates a document right after the source tab with deep-cloned layers and smart naming', () => {
+    const baseBuffer = setPixel(createPixelBuffer(16, 16), 3, 4, '#22c55e');
+    const doc1 = createCanvasDocument('doc-1', 'Frame 1', 16, 16, baseBuffer, 'Body');
+    const doc2 = createCanvasDocument('doc-2', 'Hero', 16, 16);
+
+    const initial = {
+      documents: [doc1, doc2],
+      activeDocumentId: 'doc-1',
+      nextDocNumber: 3,
+    };
+
+    const dup1 = duplicateDocumentInWorkspace(initial, 'doc-1', 'doc-3', 4);
+    expect(dup1.createdDocumentId).toBe('doc-3');
+    expect(dup1.state.activeDocumentId).toBe('doc-3');
+    expect(dup1.state.documents.map((d) => d.id)).toEqual(['doc-1', 'doc-3', 'doc-2']);
+    expect(dup1.state.documents[1]?.name).toBe('Frame 2');
+    expect(getPixel(dup1.state.documents[1]!.history.present.layers[0]!.buffer, 3, 4)).toBe(
+      '#22c55e',
+    );
+
+    // Mutating duplicated pixels must not affect the source document.
+    dup1.state.documents[1]!.history.present.layers[0]!.buffer.pixels[0] = '#ff0000';
+    expect(getPixel(doc1.history.present.layers[0]!.buffer, 0, 0)).toBeNull();
+
+    // Non-numbered tab names get "Copy" and increment cleanly.
+    const dupHero = duplicateDocumentInWorkspace(dup1.state, 'doc-2', 'doc-4', 5);
+    expect(dupHero.state.documents[3]?.name).toBe('Hero Copy');
+    expect(
+      buildDuplicateDocumentName('Hero', new Set(['Hero', 'Hero Copy'])),
+    ).toBe('Hero Copy 2');
   });
 });

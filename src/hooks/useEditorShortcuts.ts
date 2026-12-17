@@ -39,6 +39,7 @@ export interface UseEditorShortcutsOptions {
   onPrevDocument: () => void;
   onNextDocument: () => void;
   onNewDocument: () => void;
+  onDuplicateDocument: () => void;
   onCycleMajorGrid: () => void;
   onToggleSidebar: () => void;
   onOpenHelp: () => void;
@@ -181,6 +182,11 @@ function handleAltModifierShortcut(
   if (!event.shiftKey && (key === 'n' || event.code === 'KeyN')) {
     event.preventDefault();
     options.onNewDocument();
+    return;
+  }
+  if (!event.shiftKey && (key === 'd' || event.code === 'KeyD')) {
+    event.preventDefault();
+    options.onDuplicateDocument();
     return;
   }
   if (!event.shiftKey && (key === 't' || event.code === 'KeyT')) {

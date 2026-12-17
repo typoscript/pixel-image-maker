@@ -43,6 +43,7 @@ import {
   closeDocumentInWorkspace,
   createCanvasDocument,
   createInitialWorkspaceState,
+  duplicateDocumentInWorkspace,
   renameDocumentInWorkspace,
   reorderDocumentsInWorkspace,
   restoreWorkspaceState,
@@ -67,6 +68,10 @@ export interface UseWorkspaceDocumentsResult {
   prevDocument: () => void;
   nextDocument: () => void;
   createDocument: () => string;
+  duplicateDocument: (
+    documentId: string,
+    committedActiveBuffer?: PixelBuffer,
+  ) => string;
   closeDocument: (documentId: string) => void;
   renameDocument: (documentId: string, nextName: string) => void;
   reorderDocuments: (
@@ -239,6 +244,28 @@ export function useWorkspaceDocuments(
     onDocumentContextChange?.();
     return newId;
   }, [onDocumentContextChange]);
+
+  const duplicateDocument = useCallback(
+    (documentId: string, committedActiveBuffer?: PixelBuffer): string => {
+      opacityBaseRef.current = null;
+      const nextNum = nextDocNumberRef.current;
+      nextDocNumberRef.current = nextNum + 1;
+      const newId = `doc-${nextNum}`;
+
+      setWorkspace((prev) =>
+        duplicateDocumentInWorkspace(
+          prev,
+          documentId,
+          newId,
+          nextNum + 1,
+          committedActiveBuffer,
+        ).state,
+      );
+      onDocumentContextChange?.();
+      return newId;
+    },
+    [onDocumentContextChange],
+  );
 
   const closeDocument = useCallback(
     (documentId: string) => {
@@ -551,6 +578,7 @@ export function useWorkspaceDocuments(
     prevDocument,
     nextDocument,
     createDocument,
+    duplicateDocument,
     closeDocument,
     renameDocument,
     reorderDocuments,

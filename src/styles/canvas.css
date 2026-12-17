@@ -26,8 +26,8 @@
   align-items: center;
   gap: 7px;
   height: 31px;
-  max-width: 210px;
-  padding: 0 10px;
+  max-width: 230px;
+  padding: 0 8px 0 10px;
   border: 1px solid var(--border-subtle);
   border-bottom: none;
   border-radius: 7px 7px 0 0;
@@ -90,6 +90,14 @@
   flex-shrink: 0;
 }
 
+.document-tab-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.document-tab-duplicate,
 .document-tab-close {
   display: inline-flex;
   align-items: center;
@@ -104,6 +112,12 @@
   line-height: 1;
   padding: 0;
   flex-shrink: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.document-tab-duplicate:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .document-tab-close:hover {
