@@ -52,7 +52,8 @@ pixel-image-maker/
 │   ├── engine/
 │   │   ├── __tests__/             # Vitest unit tests for pure graphics engine modules
 │   │   ├── canvasCoordinates.ts   # Integer pixel scaling & DOM/grid coordinate conversion helpers
-│   │   ├── canvasOverlays.ts      # Non-destructive grid, major guides, symmetry, selection & trace overlays
+│   │   ├── canvasHoverOverlay.ts  # Real-time brush footprint & mirror-symmetry ghost hover overlay renderer
+│   │   ├── canvasOverlays.ts      # Non-destructive grid, major guides, symmetry, selection, onion skin & trace overlays
 │   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> single-buffer, tiled & multi-layer renderer facade
 │   │   ├── clipboard.ts           # Pixel Copy/Cut/Paste, PNG clipboard sync & image paste decoder
 │   │   ├── colorAdjust.ts         # Batch Hue / Saturation / Lightness buffer adjustment engine
@@ -65,7 +66,8 @@ pixel-image-maker/
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
 │   │   ├── icoExporter.ts         # Multi-size favicon `.ico` binary packer & square frame renderer
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
-│   │   ├── layers.ts              # Multi-layer stack management & Porter-Duff compositing
+│   │   ├── layerCompositor.ts     # Bottom-to-top Porter-Duff layer alpha compositing engine
+│   │   ├── layers.ts              # Multi-layer stack CRUD, ordering, resizing, merging & flattening
 │   │   ├── outline.ts             # Automatic 1px 4-way / 8-way outer border generator
 │   │   ├── paletteTools.ts        # Canvas palette color extraction & scoped Color Replace engine
 │   │   ├── pixelBuffer.ts         # Flat pixel buffer creation, cloning, access, validation & resizing
@@ -80,12 +82,14 @@ pixel-image-maker/
 │   │   ├── canvasInteractionSessions.ts # Pure pointer session types & stroke/shade/shape/selection transition helpers
 │   │   ├── useCanvasInteraction.ts # Canvas pointer state machine (stroke/shade/shape/marquee/move)
 │   │   ├── useCanvasPan.ts        # Space+Drag & middle-mouse scroll panning hook for viewports
+│   │   ├── useCanvasSurfaceRenderer.ts # Reactive `<canvas>` layer stack, overlay & hover footprint rendering sync
 │   │   ├── useCanvasTouchGestures.ts # Multi-touch two-finger pinch zoom & two-finger pan hook
 │   │   ├── useCanvasWheelZoom.ts  # Non-passive Ctrl/Cmd + wheel / trackpad pinch zoom hook
 │   │   ├── useCustomSwatches.ts   # Persistent user-saved custom color swatches (`localStorage`)
 │   │   ├── useEditorPreferences.ts # Persistent Dark/Light theme and collapsible sidebar preferences
 │   │   ├── useEditorShortcuts.ts  # Global keyboard shortcuts (single stable listener via options ref)
 │   │   ├── useEditorToolState.ts  # Active tool, brush/dither/shade/symmetry/outline/overlay state
+│   │   ├── useExportModalState.ts # ExportModal options, derived frames, debounced GIF preview & downloads
 │   │   ├── useFavoriteColors.ts   # Persistent 9-slot favorite color state (`localStorage`)
 │   │   ├── usePixelClipboard.ts   # Workspace Copy/Cut/Paste & OS clipboard image interop hook
 │   │   ├── useProjectPersistence.ts # IndexedDB auto-save hydration & portable `.pim.json` file I/O
@@ -93,7 +97,8 @@ pixel-image-maker/
 │   │   ├── useSplitView.ts        # Multi-pane split view state & workspace tab synchronization
 │   │   ├── useStatusNotice.ts     # Transient status-bar info/error notices with auto-dismiss timer
 │   │   ├── useTransientCopy.ts    # Clipboard copy helper with auto-resetting transient status
-│   │   └── useWorkspaceDocuments.ts # Atomic multi-canvas documents, layers, history & opacity commits
+│   │   ├── useWorkspaceDocuments.ts # Atomic multi-canvas documents, history, zoom & layer coordination
+│   │   └── useWorkspaceLayerActions.ts # Per-document layer CRUD & single-snapshot opacity slider commits
 │   ├── styles/
 │   │   ├── canvas.css             # Document tab bar, canvas viewport, hover outline, and status bar
 │   │   ├── layers.css             # Layers inspector panel, thumbnails, drag indicators & action bar
@@ -161,14 +166,16 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`) with configurable square brush sizes (`1..8px`, `clampBrushSize`, `getBrushFootprint`, `expandPointsWithBrush`), Pixel-Perfect corner-double filtering (`filterPixelPerfectPoints`), 2x2 Bayer checkerboard dithering (`isDitherCell`), layer `alphaLock` enforcement, iterative flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`), while re-exporting shape helpers from `shapeTools.ts`.
 - **`src/engine/shading.ts`**
   - Performs single-pass-per-stroke pixel darkening and lightening (`shadeHexColor`, `shadeStrokeSegment`) with optional pixel-art Hue Shifting (warmer highlights toward yellow, cooler shadows toward indigo), supporting brush sizes (`1..8px`), mirror symmetry, and 2x2 dithering while preserving transparent pixels.
+- **`src/engine/layerCompositor.ts`**
+  - Composites visible layers bottom-to-top using Porter-Duff `source-over` alpha blending (`compositeLayerList`, `compositeLayers`) for PNG/SVG/GIF export, live preview, and composite eyedropper sampling.
 - **`src/engine/layers.ts`**
-  - Manages ordered bottom-to-top `LayerStack` operations (`addLayer`, `duplicateLayer`, `deleteLayer`, `renameLayer`, `setLayerVisibility`, `soloLayerVisibility`, `setLayerAlphaLock`, `setLayerOpacity`, `moveLayer`, `reorderLayer`, `mergeLayerDown`, `flattenVisibleLayers`, `resizeLayerStack`, `cropLayerStack`, `clearActiveLayer`, `updateActiveLayerBuffer`).
-  - Composites visible layers using Porter-Duff `source-over` alpha blending (`compositeLayers`, `compositeLayerList`) for PNG/SVG export and composite eyedropper sampling.
+  - Manages ordered bottom-to-top `LayerStack` operations (`addLayer`, `duplicateLayer`, `deleteLayer`, `renameLayer`, `setLayerVisibility`, `soloLayerVisibility`, `setLayerAlphaLock`, `setLayerOpacity`, `moveLayer`, `reorderLayer`, `mergeLayerDown`, `flattenVisibleLayers`, `resizeLayerStack`, `cropLayerStack`, `clearActiveLayer`, `updateActiveLayerBuffer`) and re-exports compositors from `layerCompositor.ts`.
 - **`src/engine/history.ts`**
   - Manages immutable undo/redo snapshots for both `PixelBuffer` and multi-layer `LayerStack` states (`HistoryStack<T>`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
 - **`src/engine/canvasCoordinates.ts`**: Computes crisp integer pixel scale and backing-store canvas dimensions (`getEffectivePixelScale`, `getCanvasDimensions`) and converts between DOM client coordinates and integer grid cells (`clientPointToGridPoint`, `clientPointToUnclampedGridPoint`, `gridPointToCanvasRect`).
-- **`src/engine/canvasOverlays.ts`**: Renders non-destructive overlays onto a 2D canvas context: shape previews, lifted floating selection pixels, dual-stroke dashed marquee outlines, 1px pixel grids, major tile subdivision guide lines (`4px` / `8px` / `16px`, `getMajorGridLinePositions`, `getNextMajorGridInterval`), mirror symmetry axis guides, real-time brush footprint & mirror-symmetry ghost hover previews (`buildHoverFootprintOverlay`, `drawHoverOverlay`), red/blue-tinted adjacent-frame Onion Skinning overlays (`drawOnionSkinOverlay`, `blendHexWithTint`), and tracing reference images.
-- **`src/engine/canvasRenderer.ts`**: Core surface renderer drawing the transparency checkerboard, run-length-batched pixel buffers, `3x3` seamless tiled previews (`renderTiledPixelBufferToCanvas`), and multi-layer stacks (`renderLayerStackToCanvas`) with `imageSmoothingEnabled = false`, while re-exporting public helpers from `canvasCoordinates.ts` and `canvasOverlays.ts`.
+- **`src/engine/canvasHoverOverlay.ts`**: Computes and renders real-time brush footprint and mirror-symmetry ghost hover previews (`buildHoverFootprintOverlay`, `drawHoverOverlay`) respecting brush size, 2x2 Dither lattice, Alpha Lock, and Mirror Symmetry.
+- **`src/engine/canvasOverlays.ts`**: Renders non-destructive overlays onto a 2D canvas context: shape previews, lifted floating selection pixels, dual-stroke dashed marquee outlines, 1px pixel grids, major tile subdivision guide lines (`4px` / `8px` / `16px`, `getMajorGridLinePositions`, `getNextMajorGridInterval`), mirror symmetry axis guides, red/blue-tinted adjacent-frame Onion Skinning overlays (`drawOnionSkinOverlay`, `blendHexWithTint`), and tracing reference images (while re-exporting `canvasHoverOverlay.ts`).
+- **`src/engine/canvasRenderer.ts`**: Core surface renderer drawing the transparency checkerboard, run-length-batched pixel buffers, `3x3` seamless tiled previews (`renderTiledPixelBufferToCanvas`), and multi-layer stacks (`renderLayerStackToCanvas`) with `imageSmoothingEnabled = false`, while re-exporting public helpers from `canvasCoordinates.ts`, `canvasHoverOverlay.ts`, and `canvasOverlays.ts`.
 - **`src/engine/svgExporter.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels, and serializes clean SVG markup, Blobs, and Data URLs.
 - **`src/engine/icoExporter.ts`**
@@ -191,14 +198,16 @@ React components own presentation, user input events, and view state, delegating
 - **`src/constants/toolCursors.ts`**: Generates high-contrast 24x24 inline SVG cursors with accurate hotspots for each drawing and shape tool (including outline vs. filled badges for Rectangle and Ellipse).
 - **`src/index.css` & `src/styles/*`**: Organizes dark/light theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), Size Selector & Live Preview panels (`panels.css`), Color Palette/Favorites/HSL/Replace (`palette.css`), Layers inspector (`layers.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
 - **`src/hooks/canvasInteractionSessions.ts`**: Pure TypeScript pointer-session union types and stroke/shade/shape/marquee/move-selection/wand transition helpers shared by `useCanvasInteraction.ts`.
-- **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shade` / `shape` / `marquee` / `move-selection`), `Shift+Click` straight-line continuation from the last stroke anchor (Pen/Eraser/Shade), instant Right-Click eyedropper sampling from any tool, Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
+- **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shade` / `shape` / `marquee` / `move-selection`), `Shift+Click` straight-line continuation from the last stroke anchor (Pen/Eraser/Shade), instant Right-Click eyedropper sampling from any tool, and Shift-key aspect-snap listeners, delegating surface rendering to `useCanvasSurfaceRenderer`.
 - **`src/hooks/useCanvasPan.ts`**: Enables smooth scroll-based canvas panning via `Space + Left-Drag` or Middle-Mouse-Button Drag across single and split-view viewports.
+- **`src/hooks/useCanvasSurfaceRenderer.ts`**: Synchronizes non-destructive `<canvas>` rendering with the active `LayerStack`, shape/marquee previews, floating selections, and live brush/mirror hover footprint overlays.
 - **`src/hooks/useCanvasTouchGestures.ts`**: Tracks multi-touch pointers in the capture phase for two-finger pinch-to-zoom and two-finger panning on tablets/mobile, cancelling accidental first-finger strokes automatically when a second finger lands.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.
 - **`src/hooks/useCustomSwatches.ts`**: Persists user-saved custom palette swatches to `localStorage` with hex validation and deduplication.
 - **`src/hooks/useEditorPreferences.ts`**: Persists Dark/Light editor theme (`data-theme` on `<html>`) and right inspector sidebar collapsed state in `localStorage`.
 - **`src/hooks/useEditorShortcuts.ts`**: Registers a single stable global `keydown` listener (dispatching against a latest-options ref) for all editor shortcuts (`Ctrl/Cmd+Z/Y/Shift+Z/A/C/X/S/U/B`, `Ctrl/Cmd+ +/-/0`, `Alt+ +/-/0/T/N`, `B/E/S/G/I/M/L/R/C`, `,/.`, `P`, `D`, `Shift+H/V/L/R`, `O`, `X`, `Y`, `'`, `\`, `1`-`9` & `Shift+1`-`9`, `[`/`]`, `?`) while skipping events when dialogs are open or form fields are focused.
 - **`src/hooks/useEditorToolState.ts`**: Centralizes active drawing tool, Foreground/Background color slots (`X` swap, Black/White reset), persistent Recent Colors MRU list, brush size, Pixel-Perfect, 2x2 Dither, Shading options, shape/selection modes, Mirror Symmetry, Auto Outline color/mode, grid visibility, and tracing reference overlay state.
+- **`src/hooks/useExportModalState.ts`**: Manages `ExportModal` configuration state, derived multi-tab sprite sheet / animation frames, format-specific previews (with debounced Animated GIF preview encoding), clipboard copy feedback, and file downloads.
 - **`src/hooks/useFavoriteColors.ts`**: Manages the 9 favorite color slots with `localStorage` persistence and transient save feedback.
 - **`src/hooks/usePixelClipboard.ts`**: Manages workspace-wide lossless Copy, Cut, and Paste across layers and canvas tabs, syncs copied pixel regions to the system clipboard as `1x` PNGs, and handles native `paste` events (`Ctrl/Cmd+V`) for both in-app pixel data and external clipboard images.
 - **`src/hooks/useProjectPersistence.ts`**: Encapsulates IndexedDB/localStorage auto-save hydration, debounced persistence, and portable `.pim.json` file open/save (flushing active floating selections synchronously before serialization).
@@ -206,7 +215,8 @@ React components own presentation, user input events, and view state, delegating
 - **`src/hooks/useSplitView.ts`**: Encapsulates multi-pane Split View state (up to 8 unique panes), duplicate-tab prevention, pane drag rearrangement, and active-pane synchronization across tab selection, creation, import, and closing.
 - **`src/hooks/useStatusNotice.ts`**: Manages transient status-bar info/error notices with automatic timeout dismissal and unmount cleanup, keeping notice ownership decoupled from project persistence.
 - **`src/hooks/useTransientCopy.ts`**: Encapsulates clipboard text copying with auto-resetting `'idle' | 'copied' | 'failed'` UI feedback and timer cleanup.
-- **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing, per-document layer stacks, undo/redo history, zoom levels, and single-snapshot opacity slider commits by delegating pure state transitions to `src/utils/workspaceState.ts`.
+- **`src/hooks/useWorkspaceDocuments.ts`**: Manages multi-canvas documents, atomic tab switching/closing, undo/redo history, and zoom levels by delegating pure state transitions to `src/utils/workspaceState.ts` and layer actions to `useWorkspaceLayerActions`.
+- **`src/hooks/useWorkspaceLayerActions.ts`**: Encapsulates per-document layer CRUD actions and single-snapshot opacity slider preview/commit behavior for `useWorkspaceDocuments`.
 - **`src/components/icons.tsx`**: Centralizes reusable inline SVG icons shared across `Toolbar`, `ToolOptionsBar`, `PalettePanel`, and `ImportModal`.
 - **`src/components/InlineEditableText.tsx`**: Reusable double-click inline renaming component shared by `DocumentTabBar.tsx` and `LayersPanel.tsx`.
 - **`src/components/Modal.tsx`**: Reusable accessible modal dialog shell handling `Escape`-key dismissal, backdrop clicks, header, and footer slots.

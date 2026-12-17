@@ -6,26 +6,11 @@ import {
   undoLayerHistory,
 } from '../engine/history';
 import {
-  addLayer,
-  areLayerStacksEqual,
   clearActiveLayer,
-  cloneLayerStack,
   compositeLayers,
   cropLayerStack,
-  deleteLayer,
-  duplicateLayer,
-  flattenVisibleLayers,
   getActiveLayer,
-  mergeLayerDown,
-  moveLayer,
-  renameLayer,
-  reorderLayer,
   resizeLayerStack,
-  selectLayer,
-  setLayerAlphaLock,
-  setLayerOpacity,
-  setLayerVisibility,
-  soloLayerVisibility,
   updateActiveLayerBuffer,
 } from '../engine/layers';
 import type { CropRect } from '../engine/pixelBuffer';
@@ -53,8 +38,13 @@ import {
   updateDocumentInWorkspace,
 } from '../utils/workspaceState';
 import type { WorkspaceState } from '../utils/workspaceState';
+import { useWorkspaceLayerActions } from './useWorkspaceLayerActions';
+import type {
+  OpacityPreviewBase,
+  UseWorkspaceLayerActionsResult,
+} from './useWorkspaceLayerActions';
 
-export interface UseWorkspaceDocumentsResult {
+export interface UseWorkspaceDocumentsResult extends UseWorkspaceLayerActionsResult {
   documents: readonly CanvasDocument[];
   activeDocument: CanvasDocument;
   activeStack: LayerStack;
@@ -96,24 +86,6 @@ export interface UseWorkspaceDocumentsResult {
   zoomReset: () => void;
   zoomDocumentIn: (documentId: string) => void;
   zoomDocumentOut: (documentId: string) => void;
-  selectActiveLayer: (layerId: string) => void;
-  addNewLayer: () => void;
-  duplicateLayerById: (layerId: string) => void;
-  deleteLayerById: (layerId: string) => void;
-  renameLayerById: (layerId: string, nextName: string) => void;
-  toggleLayerVisibility: (layerId: string, visible: boolean) => void;
-  soloLayerById: (layerId: string) => void;
-  toggleLayerAlphaLock: (layerId: string, alphaLock: boolean) => void;
-  previewLayerOpacity: (layerId: string, opacity: number) => void;
-  commitLayerOpacity: () => void;
-  moveLayerById: (layerId: string, direction: 'up' | 'down') => void;
-  reorderLayerById: (
-    sourceLayerId: string,
-    targetLayerId: string,
-    position: 'above' | 'below',
-  ) => void;
-  mergeLayerDownById: (layerId: string) => void;
-  flattenLayers: () => void;
 }
 
 /**
@@ -127,7 +99,7 @@ export function useWorkspaceDocuments(
     createInitialWorkspaceState,
   );
   const nextDocNumberRef = useRef<number>(2);
-  const opacityBaseRef = useRef<{ documentId: string; stack: LayerStack } | null>(null);
+  const opacityBaseRef = useRef<OpacityPreviewBase | null>(null);
 
   const activeDocument = useMemo(() => {
     const match = workspace.documents.find(
@@ -421,151 +393,13 @@ export function useWorkspaceDocuments(
 
   // --- Layer Operations ---
 
-  const selectActiveLayer = useCallback(
-    (layerId: string) => {
-      opacityBaseRef.current = null;
-      updateActiveDocument((doc) => ({
-        ...doc,
-        history: {
-          ...doc.history,
-          present: selectLayer(doc.history.present, layerId),
-        },
-      }));
-    },
-    [updateActiveDocument],
-  );
-
-  const addNewLayer = useCallback(() => {
-    pushActiveStackChange((stack) => addLayer(stack));
-  }, [pushActiveStackChange]);
-
-  const duplicateLayerById = useCallback(
-    (layerId: string) => {
-      pushActiveStackChange((stack) => duplicateLayer(stack, layerId));
-    },
-    [pushActiveStackChange],
-  );
-
-  const deleteLayerById = useCallback(
-    (layerId: string) => {
-      pushActiveStackChange((stack) => deleteLayer(stack, layerId));
-    },
-    [pushActiveStackChange],
-  );
-
-  const renameLayerById = useCallback(
-    (layerId: string, nextName: string) => {
-      pushActiveStackChange((stack) => renameLayer(stack, layerId, nextName));
-    },
-    [pushActiveStackChange],
-  );
-
-  const toggleLayerVisibility = useCallback(
-    (layerId: string, visible: boolean) => {
-      pushActiveStackChange((stack) => setLayerVisibility(stack, layerId, visible));
-    },
-    [pushActiveStackChange],
-  );
-
-  const soloLayerById = useCallback(
-    (layerId: string) => {
-      pushActiveStackChange((stack) => soloLayerVisibility(stack, layerId));
-    },
-    [pushActiveStackChange],
-  );
-
-  const toggleLayerAlphaLock = useCallback(
-    (layerId: string, alphaLock: boolean) => {
-      pushActiveStackChange((stack) => setLayerAlphaLock(stack, layerId, alphaLock));
-    },
-    [pushActiveStackChange],
-  );
-
-  // Live opacity preview without spamming undo history during slider drag.
-  const previewLayerOpacity = useCallback((layerId: string, opacity: number) => {
-    setWorkspace((prev) => {
-      const currentDoc = prev.documents.find((doc) => doc.id === prev.activeDocumentId);
-      if (!currentDoc) {
-        return prev;
-      }
-
-      if (
-        !opacityBaseRef.current ||
-        opacityBaseRef.current.documentId !== currentDoc.id
-      ) {
-        opacityBaseRef.current = {
-          documentId: currentDoc.id,
-          stack: cloneLayerStack(currentDoc.history.present),
-        };
-      }
-
-      const nextPresent = setLayerOpacity(currentDoc.history.present, layerId, opacity);
-      if (nextPresent === currentDoc.history.present) {
-        return prev;
-      }
-
-      return updateDocumentInWorkspace(prev, currentDoc.id, (doc) => ({
-        ...doc,
-        history: {
-          ...doc.history,
-          present: nextPresent,
-        },
-      }));
-    });
-  }, []);
-
-  const commitLayerOpacity = useCallback(() => {
-    const baseEntry = opacityBaseRef.current;
-    opacityBaseRef.current = null;
-    if (!baseEntry) {
-      return;
-    }
-
-    updateDocumentById(baseEntry.documentId, (doc) => {
-      if (areLayerStacksEqual(baseEntry.stack, doc.history.present)) {
-        return doc;
-      }
-      const historyWithBase = {
-        ...doc.history,
-        present: baseEntry.stack,
-      };
-      return {
-        ...doc,
-        history: pushLayerHistorySnapshot(historyWithBase, doc.history.present),
-      };
-    });
-  }, [updateDocumentById]);
-
-  const moveLayerById = useCallback(
-    (layerId: string, direction: 'up' | 'down') => {
-      pushActiveStackChange((stack) => moveLayer(stack, layerId, direction));
-    },
-    [pushActiveStackChange],
-  );
-
-  const reorderLayerById = useCallback(
-    (
-      sourceLayerId: string,
-      targetLayerId: string,
-      position: 'above' | 'below',
-    ) => {
-      pushActiveStackChange((stack) =>
-        reorderLayer(stack, sourceLayerId, targetLayerId, position),
-      );
-    },
-    [pushActiveStackChange],
-  );
-
-  const mergeLayerDownById = useCallback(
-    (layerId: string) => {
-      pushActiveStackChange((stack) => mergeLayerDown(stack, layerId));
-    },
-    [pushActiveStackChange],
-  );
-
-  const flattenLayers = useCallback(() => {
-    pushActiveStackChange(flattenVisibleLayers);
-  }, [pushActiveStackChange]);
+  const layerActions = useWorkspaceLayerActions({
+    setWorkspace,
+    opacityBaseRef,
+    updateDocumentById,
+    updateActiveDocument,
+    pushActiveStackChange,
+  });
 
   return {
     documents: workspace.documents,
@@ -595,19 +429,6 @@ export function useWorkspaceDocuments(
     zoomReset,
     zoomDocumentIn,
     zoomDocumentOut,
-    selectActiveLayer,
-    addNewLayer,
-    duplicateLayerById,
-    deleteLayerById,
-    renameLayerById,
-    toggleLayerVisibility,
-    soloLayerById,
-    toggleLayerAlphaLock,
-    previewLayerOpacity,
-    commitLayerOpacity,
-    moveLayerById,
-    reorderLayerById,
-    mergeLayerDownById,
-    flattenLayers,
+    ...layerActions,
   };
 }

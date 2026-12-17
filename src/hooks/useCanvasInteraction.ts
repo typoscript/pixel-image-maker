@@ -1,22 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import {
-  buildHoverFootprintOverlay,
   clientPointToGridPoint,
   clientPointToUnclampedGridPoint,
-  renderLayerStackToCanvas,
 } from '../engine/canvasRenderer';
 import { applyDrawingTool, isShapeTool } from '../engine/drawingTools';
 import { getActiveLayer } from '../engine/layers';
-import {
-  getSelectionMaskPoints,
-  getTranslatedSelectionPoints,
-  isPointInSelection,
-} from '../engine/selection';
+import { isPointInSelection } from '../engine/selection';
 import type {
-  CanvasHoverOverlay,
-  CanvasPreviewOverlay,
-  CanvasSelectionOverlay,
   CanvasToolOptions,
   GridPoint,
   HexColor,
@@ -30,7 +21,6 @@ import {
   advanceMoveSelectionSession,
   advanceShadeSession,
   advanceStrokeSession,
-  buildShapePreviewOverlay,
   commitMarqueeSession,
   commitShapeSessionBuffer,
   resolveWandSelection,
@@ -39,11 +29,8 @@ import {
   startShadeSession,
   startStrokeSession,
 } from './canvasInteractionSessions';
-import type {
-  InteractionSession,
-  MarqueeSession,
-  ShapeSession,
-} from './canvasInteractionSessions';
+import type { InteractionSession, ShapeSession } from './canvasInteractionSessions';
+import { useCanvasSurfaceRenderer } from './useCanvasSurfaceRenderer';
 
 export interface UseCanvasInteractionParams {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -101,10 +88,6 @@ export function useCanvasInteraction({
     selectionShape,
     symmetryMode,
     activeColor,
-    showGrid,
-    majorGridInterval,
-    referenceOverlay,
-    onionSkinOverlay,
   } = toolOptions;
 
   const sessionRef = useRef<InteractionSession>(IDLE_SESSION);
@@ -120,158 +103,34 @@ export function useCanvasInteraction({
   const activeLayerAlphaLock = activeLayer.alphaLock;
   const isActiveLayerEditable = activeLayer.visible;
 
-  const drawStackToCanvas = useCallback(
-    (
-      activeLayerDraft: PixelBuffer | null = null,
-      previewOverlay: CanvasPreviewOverlay | null = null,
-      selectionOverlay: CanvasSelectionOverlay | null = null,
-      hoverOverlay: CanvasHoverOverlay | null = null,
-    ) => {
-      const canvas = canvasRef.current;
-      if (!canvas) {
-        return;
-      }
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        return;
-      }
-      renderLayerStackToCanvas(
-        ctx,
-        layerStack,
-        {
-          pixelScale,
-          zoom,
-          showGrid,
-          majorGridInterval,
-          symmetryMode,
-          referenceOverlay,
-          onionSkinOverlay,
-          previewOverlay,
-          selectionOverlay,
-          hoverOverlay,
-        },
-        activeLayerDraft,
-      );
-    },
-    [
-      canvasRef,
-      layerStack,
-      pixelScale,
-      zoom,
-      showGrid,
-      majorGridInterval,
-      symmetryMode,
-      referenceOverlay,
-      onionSkinOverlay,
-    ],
-  );
-
-  const renderShapeSession = useCallback(
-    (session: ShapeSession) => {
-      const overlay = buildShapePreviewOverlay(
-        session,
-        layerStack,
-        activeLayerBuffer,
-        activeLayerAlphaLock,
-        toolOptions,
-      );
-      drawStackToCanvas(null, overlay);
-    },
-    [layerStack, activeLayerBuffer, activeLayerAlphaLock, toolOptions, drawStackToCanvas],
-  );
-
-  const renderMarqueeSession = useCallback(
-    (session: MarqueeSession) => {
-      const maskPoints = getSelectionMaskPoints(
-        session.shape,
-        session.start,
-        session.end,
-        layerStack,
-        session.shiftPressed,
-      );
-      drawStackToCanvas(null, null, { points: maskPoints });
-    },
-    [layerStack, drawStackToCanvas],
-  );
-
-  const activeHoverOverlay = useMemo<CanvasHoverOverlay | null>(
-    () =>
-      isActiveLayerEditable && !isRightClickSampling && !suppressHoverPreview
-        ? buildHoverFootprintOverlay(
-            hoverPoint,
-            activeLayerBuffer,
-            activeLayerAlphaLock,
-            toolOptions,
-          )
-        : null,
-    [
-      isActiveLayerEditable,
-      isRightClickSampling,
-      suppressHoverPreview,
-      hoverPoint,
-      activeLayerBuffer,
-      activeLayerAlphaLock,
-      toolOptions,
-    ],
-  );
-
-  const renderSelectionState = useCallback(
-    (
-      targetSelection: PixelSelection | null,
-      hoverOverlay: CanvasHoverOverlay | null = null,
-    ) => {
-      if (!targetSelection) {
-        drawStackToCanvas(null, null, null, hoverOverlay);
-        return;
-      }
-      drawStackToCanvas(
-        targetSelection.baseLayerBuffer,
-        null,
-        {
-          points: getTranslatedSelectionPoints(targetSelection),
-          floatingPixels: targetSelection.floatingPixels,
-        },
-        hoverOverlay,
-      );
-    },
-    [drawStackToCanvas],
-  );
-
-  // Cancel any stale session if the active layer or canvas dimensions change externally.
+  // Cancel any stale session before surface rendering if active layer or canvas dimensions change externally.
   useEffect(() => {
     sessionRef.current = IDLE_SESSION;
     lastStrokeAnchorRef.current = null;
     setIsRightClickSampling(false);
   }, [layerStack.activeLayerId, layerStack.width, layerStack.height]);
 
-  // Re-render whenever layer stack, selection, hover footprint, zoom, pixelScale, or grid changes.
-  useEffect(() => {
-    const session = sessionRef.current;
-    if (session.kind === 'shape') {
-      renderShapeSession(session);
-      return;
-    }
-    if (session.kind === 'marquee') {
-      renderMarqueeSession(session);
-      return;
-    }
-    if (session.kind === 'move-selection') {
-      renderSelectionState(session.selection);
-      return;
-    }
-    if (session.kind === 'stroke' || session.kind === 'shade') {
-      drawStackToCanvas(session.draftBuffer, null, null);
-      return;
-    }
-    renderSelectionState(selection, activeHoverOverlay);
-  }, [
-    selection,
-    activeHoverOverlay,
+  const {
+    hasCanvasHoverOverlay,
     drawStackToCanvas,
     renderShapeSession,
     renderMarqueeSession,
     renderSelectionState,
-  ]);
+  } = useCanvasSurfaceRenderer({
+    canvasRef,
+    sessionRef,
+    layerStack,
+    activeLayerBuffer,
+    activeLayerAlphaLock,
+    isActiveLayerEditable,
+    isRightClickSampling,
+    suppressHoverPreview,
+    hoverPoint,
+    toolOptions,
+    selection,
+    pixelScale,
+    zoom,
+  });
 
   // Live Shift toggling snaps/unsnaps aspect ratio during shape and marquee drags.
   useEffect(() => {
@@ -684,7 +543,7 @@ export function useCanvasInteraction({
 
   return {
     hoverPoint,
-    hasCanvasHoverOverlay: activeHoverOverlay !== null,
+    hasCanvasHoverOverlay,
     isActiveLayerEditable,
     isRightClickSampling,
     cancelActiveInteraction,

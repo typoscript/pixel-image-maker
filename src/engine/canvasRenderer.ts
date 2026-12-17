@@ -6,9 +6,9 @@
 
 import type { CanvasRenderOptions, LayerStack, PixelBuffer } from '../types';
 import { getEffectivePixelScale } from './canvasCoordinates';
+import { drawHoverOverlay } from './canvasHoverOverlay';
 import {
   drawGridOverlay,
-  drawHoverOverlay,
   drawOnionSkinOverlay,
   drawPreviewOverlay,
   drawReferenceOverlay,
@@ -25,10 +25,10 @@ export {
   getEffectivePixelScale,
   gridPointToCanvasRect,
 } from './canvasCoordinates';
+export { buildHoverFootprintOverlay } from './canvasHoverOverlay';
 export {
   DEFAULT_GRID_LINE_COLOR,
   DEFAULT_MAJOR_GRID_LINE_COLOR,
-  buildHoverFootprintOverlay,
   getMajorGridLinePositions,
   getNextMajorGridInterval,
 } from './canvasOverlays';
