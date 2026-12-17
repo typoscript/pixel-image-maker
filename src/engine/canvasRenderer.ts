@@ -8,6 +8,7 @@ import type { CanvasRenderOptions, LayerStack, PixelBuffer } from '../types';
 import { getEffectivePixelScale } from './canvasCoordinates';
 import {
   drawGridOverlay,
+  drawHoverOverlay,
   drawOnionSkinOverlay,
   drawPreviewOverlay,
   drawReferenceOverlay,
@@ -27,6 +28,7 @@ export {
 export {
   DEFAULT_GRID_LINE_COLOR,
   DEFAULT_MAJOR_GRID_LINE_COLOR,
+  buildHoverFootprintOverlay,
   getMajorGridLinePositions,
   getNextMajorGridInterval,
 } from './canvasOverlays';
@@ -255,5 +257,9 @@ export function renderLayerStackToCanvas(
 
   if (options.selectionOverlay) {
     drawSelectionOutline(ctx, stack, cellSize, options.selectionOverlay);
+  }
+
+  if (options.hoverOverlay) {
+    drawHoverOverlay(ctx, cellSize, options.hoverOverlay);
   }
 }

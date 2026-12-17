@@ -67,6 +67,7 @@ export function PixelCanvas({
 
   const {
     hoverPoint,
+    hasCanvasHoverOverlay,
     isActiveLayerEditable,
     isRightClickSampling,
     cancelActiveInteraction,
@@ -83,6 +84,7 @@ export function PixelCanvas({
     selection,
     pixelScale,
     zoom,
+    suppressHoverPreview: isSpacePressed || isPanning,
     onCommitActiveLayerBuffer,
     onChangeSelection,
     onCommitSelection,
@@ -226,6 +228,7 @@ export function PixelCanvas({
           onContextMenu={(event) => event.preventDefault()}
         />
         {hoverRect &&
+          !hasCanvasHoverOverlay &&
           !isHoveringSelection &&
           !isSpacePressed &&
           !isPanning &&

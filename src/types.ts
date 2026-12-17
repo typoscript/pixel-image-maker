@@ -324,6 +324,24 @@ export interface CanvasSelectionOverlay {
 }
 
 /**
+ * Real-time hover brush footprint and mirror-symmetry ghost preview rendered on the canvas.
+ */
+export interface CanvasHoverOverlay {
+  /** Pixels under the primary cursor footprint (for perimeter outline). */
+  primaryOutlinePoints: readonly GridPoint[];
+  /** Pixels under the primary cursor that will actually be painted/shaded/erased. */
+  primaryFillPoints: readonly GridPoint[];
+  /** Mirrored symmetry footprint pixels (for dashed ghost perimeter outline). */
+  mirrorOutlinePoints: readonly GridPoint[];
+  /** Mirrored symmetry pixels that will actually be painted/shaded/erased. */
+  mirrorFillPoints: readonly GridPoint[];
+  /** Active paint hex color for paint tools, or `null` for erase/shade tints. */
+  fillColor: HexColor | null;
+  /** Visual rendering style matching the active tool. */
+  mode: 'paint' | 'erase' | 'shade-darken' | 'shade-lighten';
+}
+
+/**
  * Options controlling how the pixel grid is drawn onto an HTML5 `<canvas>`.
  */
 export interface CanvasRenderOptions {
@@ -349,6 +367,8 @@ export interface CanvasRenderOptions {
   referenceOverlay?: CanvasReferenceOverlay | null;
   /** Optional onion-skinning overlay displaying adjacent animation frames behind pixels. */
   onionSkinOverlay?: CanvasOnionSkinOverlay | null;
+  /** Optional real-time brush footprint and mirror-symmetry ghost hover preview. */
+  hoverOverlay?: CanvasHoverOverlay | null;
 }
 
 /**

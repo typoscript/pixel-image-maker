@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import {
+  buildHoverFootprintOverlay,
   clientPointToGridPoint,
   clientPointToUnclampedGridPoint,
   renderLayerStackToCanvas,
@@ -13,6 +14,7 @@ import {
   isPointInSelection,
 } from '../engine/selection';
 import type {
+  CanvasHoverOverlay,
   CanvasPreviewOverlay,
   CanvasSelectionOverlay,
   CanvasToolOptions,
@@ -51,6 +53,7 @@ export interface UseCanvasInteractionParams {
   selection: PixelSelection | null;
   pixelScale: number;
   zoom: number;
+  suppressHoverPreview?: boolean;
   onCommitActiveLayerBuffer: (nextBuffer: PixelBuffer) => void;
   onChangeSelection: (nextSelection: PixelSelection | null) => void;
   onCommitSelection: (selectionToCommit?: PixelSelection | null) => void;
@@ -60,6 +63,7 @@ export interface UseCanvasInteractionParams {
 
 export interface UseCanvasInteractionResult {
   hoverPoint: GridPoint | null;
+  hasCanvasHoverOverlay: boolean;
   isActiveLayerEditable: boolean;
   isRightClickSampling: boolean;
   cancelActiveInteraction: () => void;
@@ -83,6 +87,7 @@ export function useCanvasInteraction({
   selection,
   pixelScale,
   zoom,
+  suppressHoverPreview = false,
   onCommitActiveLayerBuffer,
   onChangeSelection,
   onCommitSelection,
@@ -120,6 +125,7 @@ export function useCanvasInteraction({
       activeLayerDraft: PixelBuffer | null = null,
       previewOverlay: CanvasPreviewOverlay | null = null,
       selectionOverlay: CanvasSelectionOverlay | null = null,
+      hoverOverlay: CanvasHoverOverlay | null = null,
     ) => {
       const canvas = canvasRef.current;
       if (!canvas) {
@@ -142,6 +148,7 @@ export function useCanvasInteraction({
           onionSkinOverlay,
           previewOverlay,
           selectionOverlay,
+          hoverOverlay,
         },
         activeLayerDraft,
       );
@@ -187,16 +194,45 @@ export function useCanvasInteraction({
     [layerStack, drawStackToCanvas],
   );
 
+  const activeHoverOverlay = useMemo<CanvasHoverOverlay | null>(
+    () =>
+      isActiveLayerEditable && !isRightClickSampling && !suppressHoverPreview
+        ? buildHoverFootprintOverlay(
+            hoverPoint,
+            activeLayerBuffer,
+            activeLayerAlphaLock,
+            toolOptions,
+          )
+        : null,
+    [
+      isActiveLayerEditable,
+      isRightClickSampling,
+      suppressHoverPreview,
+      hoverPoint,
+      activeLayerBuffer,
+      activeLayerAlphaLock,
+      toolOptions,
+    ],
+  );
+
   const renderSelectionState = useCallback(
-    (targetSelection: PixelSelection | null) => {
+    (
+      targetSelection: PixelSelection | null,
+      hoverOverlay: CanvasHoverOverlay | null = null,
+    ) => {
       if (!targetSelection) {
-        drawStackToCanvas(null, null, null);
+        drawStackToCanvas(null, null, null, hoverOverlay);
         return;
       }
-      drawStackToCanvas(targetSelection.baseLayerBuffer, null, {
-        points: getTranslatedSelectionPoints(targetSelection),
-        floatingPixels: targetSelection.floatingPixels,
-      });
+      drawStackToCanvas(
+        targetSelection.baseLayerBuffer,
+        null,
+        {
+          points: getTranslatedSelectionPoints(targetSelection),
+          floatingPixels: targetSelection.floatingPixels,
+        },
+        hoverOverlay,
+      );
     },
     [drawStackToCanvas],
   );
@@ -208,7 +244,7 @@ export function useCanvasInteraction({
     setIsRightClickSampling(false);
   }, [layerStack.activeLayerId, layerStack.width, layerStack.height]);
 
-  // Re-render whenever layer stack, selection, zoom, pixelScale, or grid visibility changes.
+  // Re-render whenever layer stack, selection, hover footprint, zoom, pixelScale, or grid changes.
   useEffect(() => {
     const session = sessionRef.current;
     if (session.kind === 'shape') {
@@ -227,9 +263,10 @@ export function useCanvasInteraction({
       drawStackToCanvas(session.draftBuffer, null, null);
       return;
     }
-    renderSelectionState(selection);
+    renderSelectionState(selection, activeHoverOverlay);
   }, [
     selection,
+    activeHoverOverlay,
     drawStackToCanvas,
     renderShapeSession,
     renderMarqueeSession,
@@ -647,6 +684,7 @@ export function useCanvasInteraction({
 
   return {
     hoverPoint,
+    hasCanvasHoverOverlay: activeHoverOverlay !== null,
     isActiveLayerEditable,
     isRightClickSampling,
     cancelActiveInteraction,
