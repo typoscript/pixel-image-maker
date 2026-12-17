@@ -29,6 +29,8 @@ function loadCustomSwatches(): HexColor[] {
 export interface UseCustomSwatchesResult {
   customSwatches: readonly HexColor[];
   addCustomSwatch: (color: HexColor) => void;
+  addCustomSwatches: (colors: readonly HexColor[]) => void;
+  clearCustomSwatches: () => void;
 }
 
 /**
@@ -52,8 +54,34 @@ export function useCustomSwatches(): UseCustomSwatchesResult {
     });
   }, []);
 
+  const addCustomSwatches = useCallback((colors: readonly HexColor[]) => {
+    setCustomSwatches((prev) => {
+      const existing = new Set(prev);
+      const next = [...prev];
+      let changed = false;
+      for (const color of colors) {
+        if (!isValidHexColor(color)) {
+          continue;
+        }
+        const normalized = color.trim().toLowerCase() as HexColor;
+        if (!existing.has(normalized)) {
+          existing.add(normalized);
+          next.push(normalized);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const clearCustomSwatches = useCallback(() => {
+    setCustomSwatches([]);
+  }, []);
+
   return {
     customSwatches,
     addCustomSwatch,
+    addCustomSwatches,
+    clearCustomSwatches,
   };
 }

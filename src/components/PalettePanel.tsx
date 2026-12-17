@@ -10,6 +10,7 @@ import {
   readLocalStorageItem,
   writeLocalStorageItem,
 } from '../utils/localStorage';
+import { ColorRampSection } from './palette/ColorRampSection';
 import { ColorReplaceSection } from './palette/ColorReplaceSection';
 import { DualColorSection } from './palette/DualColorSection';
 import { FavoriteColorsSection } from './palette/FavoriteColorsSection';
@@ -37,6 +38,8 @@ export interface PalettePanelProps {
   onSaveFavorite: (slotIndex: number, nextColor?: HexColor) => void;
   onResetFavorites?: () => void;
   onAddSwatch?: (color: HexColor) => void;
+  onAddSwatches?: (colors: readonly HexColor[]) => void;
+  onClearCustomSwatches?: () => void;
   onReplaceColor?: (sourceColor: HexColor, targetColor: HexColor) => void;
 }
 
@@ -80,9 +83,12 @@ export function PalettePanel({
   onSaveFavorite,
   onResetFavorites,
   onAddSwatch,
+  onAddSwatches,
+  onClearCustomSwatches,
   onReplaceColor,
 }: PalettePanelProps) {
   const [selectedPresetId, setSelectedPresetId] = useState<string>(loadSavedPresetId);
+  const [isRampOpen, setIsRampOpen] = useState<boolean>(false);
   const [isReplaceOpen, setIsReplaceOpen] = useState<boolean>(false);
   const [replaceFrom, setReplaceFrom] = useState<HexColor>('#000000');
   const [replaceTo, setReplaceTo] = useState<HexColor>(activeColor);
@@ -201,6 +207,16 @@ export function PalettePanel({
           </option>
         </select>
 
+        <button
+          type="button"
+          className={`palette-replace-toggle ${isRampOpen ? 'is-active' : ''}`}
+          aria-expanded={isRampOpen}
+          title="Generate Hue-Shifted Shade Ramps, FG->BG blends, and Color Harmonies"
+          onClick={() => setIsRampOpen((prev) => !prev)}
+        >
+          Ramp
+        </button>
+
         {onReplaceColor && (
           <button
             type="button"
@@ -239,6 +255,17 @@ export function PalettePanel({
         </p>
       )}
 
+      {isRampOpen && (
+        <ColorRampSection
+          activeColor={activeColor}
+          secondaryColor={secondaryColor}
+          customSwatches={customSwatches}
+          onSelectPrimary={selectDiscreteColor}
+          onSelectSecondary={onSelectSecondaryColor}
+          onAddSwatches={onAddSwatches}
+        />
+      )}
+
       {isReplaceOpen && onReplaceColor && (
         <ColorReplaceSection
           activeColor={activeColor}
@@ -258,7 +285,19 @@ export function PalettePanel({
 
       {customSwatches.length > 0 && (
         <>
-          <p className="swatch-section-label">Custom Swatches</p>
+          <div className="custom-swatches-header">
+            <p className="swatch-section-label">Custom Swatches ({customSwatches.length})</p>
+            {onClearCustomSwatches && (
+              <button
+                type="button"
+                className="custom-swatches-clear-btn"
+                title="Clear all saved custom swatches"
+                onClick={onClearCustomSwatches}
+              >
+                Clear
+              </button>
+            )}
+          </div>
           <SwatchGrid
             colors={customSwatches}
             activeColor={activeColor}

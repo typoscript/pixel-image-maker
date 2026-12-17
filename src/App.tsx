@@ -70,7 +70,12 @@ export function App() {
 
   const tools = useEditorToolState();
   const preferences = useEditorPreferences();
-  const { customSwatches, addCustomSwatch } = useCustomSwatches();
+  const {
+    customSwatches,
+    addCustomSwatch,
+    addCustomSwatches,
+    clearCustomSwatches,
+  } = useCustomSwatches();
   const { notice, showNotice } = useStatusNotice();
 
   const {
@@ -777,6 +782,8 @@ export function App() {
               onSaveFavorite={handleSaveFavorite}
               onResetFavorites={handleResetFavorites}
               onAddSwatch={addCustomSwatch}
+              onAddSwatches={addCustomSwatches}
+              onClearCustomSwatches={clearCustomSwatches}
               onReplaceColor={edits.replaceColorAction}
             />
             <LayersPanel

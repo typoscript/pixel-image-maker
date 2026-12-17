@@ -23,7 +23,7 @@ pixel-image-maker/
 │   ├── components/
 │   │   ├── export/                # ExportModal sub-components (format options, sprite sheet, meta, preview)
 │   │   ├── import/                # ImportModal sub-components (file dropzone & pixelated preview panel)
-│   │   ├── palette/               # PalettePanel sub-components (favorites, FG/BG, HSL, swatches, replace)
+│   │   ├── palette/               # PalettePanel sub-components (favorites, FG/BG, HSL, ramp/harmony, swatches, replace)
 │   │   ├── toolbar/               # ToolOptionsBar sub-components (contextual tool options & transforms)
 │   │   ├── AdjustColorModal.tsx   # Modal for live Hue/Saturation/Lightness batch adjustment
 │   │   ├── CanvasSplitStage.tsx   # Single & multi-pane (up to 8) drag-to-split canvas stage
@@ -60,6 +60,7 @@ pixel-image-maker/
 │   │   ├── clipboard.ts           # Pixel Copy/Cut/Paste, PNG clipboard sync & image paste decoder
 │   │   ├── colorAdjust.ts         # Batch Hue / Saturation / Lightness buffer adjustment engine
 │   │   ├── colorQuantizer.ts      # Weighted median-cut RGB palette quantization
+│   │   ├── colorRamp.ts           # Hue-shifted pixel-art shade ramps, FG->BG blends & color harmonies
 │   │   ├── colorUtils.ts          # Hex/RGB/HSL conversion, validation, and normalization helpers
 │   │   ├── customBrush.ts         # Multi-color Custom Stamp Brush capture & symmetrical stroke stamping
 │   │   ├── dither.ts              # Ordered 2x2 & 4x4 Bayer dither matrices and Linear/Radial pixel gradient engine
@@ -153,6 +154,8 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Performs relative Hue (`-180°..+180°`), Saturation (`-100%..+100%`), and Lightness (`-100%..+100%`) adjustments across single hex colors (`adjustHexColorHsl`) and full or selection-scoped `PixelBuffer`s (`adjustBufferHsl`) while preserving transparency.
 - **`src/engine/colorQuantizer.ts`**
   - Implements weighted median-cut color quantization (`buildMedianCutPalette`, `findNearestPaletteColor`, `buildQuantizedHexLookup`) for reducing RGB sets to compact pixel-art palettes.
+- **`src/engine/colorRamp.ts`**
+  - Generates hue-shifted shadow-to-highlight shade ramps (`generateShadeRamp`, `3/5/7/9` steps, warming highlights toward yellow and cooling shadows toward indigo while keeping neutral grays untinted), FG-to-BG blend ramps (`generateBlendRamp` in shortest-arc HSL or linear RGB), and classic color-wheel harmonies (`generateColorHarmony`: Complementary, Analogous, Triadic, Split-Complementary, Tetradic).
 - **`src/engine/shapeTools.ts`**
   - Implements Bresenham's line algorithm (`getBresenhamLinePoints`, `getLinePixels`) and pixel-grid shape rasterizers (`getRectanglePixels`, `getEllipsePixels`, `getShapePixels`) supporting `outline` and `filled` modes plus `Shift` aspect-ratio constraints (`constrainSquareEndPoint`, `constrainShapeEndPoint`).
 - **`src/engine/symmetry.ts`**
@@ -235,7 +238,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/Toolbar.tsx`**: Primary workspace header bar containing history (`Undo`/`Redo`), clipboard (`Cut`/`Copy`/`Paste`), viewport controls (`Grid`/zoom), project file `Open`/`Save`, `Clear`, `Import`, `Export`, and Help (`?`).
 - **`src/components/ToolOptionsBar.tsx`** (`src/components/toolbar/`): Secondary pixel-editing bar below the header coordinating drawing/shape tools with `ContextualToolOptions` (Brush Size `1..8px`, `Pixel-Perfect`, `2x2 Dither`, `Darken`/`Lighten` + `Hue Shift`, `Rect`/`Ellipse`/`Wand` selection masks, `Outline`/`Filled` shape modes) and `CanvasTransformControls` (Mirror Symmetry, Flip/Rotate transforms, HSL color adjustment, Auto Outline).
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
-- **`src/components/PalettePanel.tsx`** (`src/components/palette/`): Coordinates `FavoriteColorsSection` (9 slots `1`-`9`), `DualColorSection` (FG/BG overlapping slots, `X` swap, Black/White reset, `#RRGGBB` input), `HslSlidersSection`, reusable `SwatchGrid` instances (Recent, Curated Presets / Live Canvas Colors, Custom Swatches), and `ColorReplaceSection`.
+- **`src/components/PalettePanel.tsx`** (`src/components/palette/`): Coordinates `FavoriteColorsSection` (9 slots `1`-`9`), `DualColorSection` (FG/BG overlapping slots, `X` swap, Black/White reset, `#RRGGBB` input), `HslSlidersSection`, `ColorRampSection` (collapsible Hue-Shifted Shade Ramps, FG→BG blends, and Color Harmonies with Pin/Sync and batch save to custom swatches), reusable `SwatchGrid` instances (Recent, Curated Presets / Live Canvas Colors, Custom Swatches), and `ColorReplaceSection`.
 - **`src/components/AdjustColorModal.tsx`**: Live-preview Hue / Saturation / Lightness batch adjustment dialog (`Ctrl/Cmd+U` or `HSL` button) scoped to the active selection or active layer.
 - **`src/components/FreeTransformModal.tsx`**: Live-preview pixel-art scaling (`25%`–`400%` with Lock Aspect) and arbitrary-angle rotation (`-180°` to `+180°`, **RotSprite** 8x EPX vs. **Nearest-Neighbor**) dialog (`Shift+T` or `Transform` button) scoped to the active selection or active layer.
 - **`src/components/SelectionTransformOverlay.tsx`**: Interactive on-canvas selection bounding-box overlay with 8 scale handles (`Shift` aspect lock, `Alt` scale from center), a top rotation knob (`Shift` 15° snap), and a live dimension/angle HUD badge.

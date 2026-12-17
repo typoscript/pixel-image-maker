@@ -32,9 +32,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Use Select (M) with Rect, Ellipse, Freehand Lasso, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape; toggle Contiguous off for Global matching). Combine selections using New / +Add / -Sub modes (or Shift+Drag to add, Alt+Drag outside to subtract), invert masks with Ctrl/Cmd+Shift+I, or capture a selection as a Custom Stamp Brush (Alt+B). Drag the 8 handles around any selection to scale (Shift: lock aspect, Alt: from center) or the top knob to rotate with RotSprite (Shift: snap 15°), press Shift+T for the Free Transform dialog, Shift+K to Crop, or O for Auto Outline.',
   },
   {
-    title: 'Color Palettes, HSL Sliders & Adjustments',
+    title: 'Color Palettes, Ramps & Harmonies, HSL Sliders & Adjustments',
     description:
-      'Manage Foreground & Background color slots (press X to swap, right-click any swatch to set Background) alongside an automatic Recent Colors strip. Pick colors via Hex, native picker, live H/S/L sliders, classic pixel palettes (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy), or live Canvas Colors. Use Replace to swap colors, press Ctrl/Cmd+U (or HSL) to batch-adjust Hue/Saturation/Lightness, or click Trace to load a semi-transparent reference image guide.',
+      'Manage Foreground & Background color slots (press X to swap, right-click any swatch to set Background) alongside an automatic Recent Colors strip. Pick colors via Hex, native picker, live H/S/L sliders, classic pixel palettes (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy), or live Canvas Colors. Open Ramp in the palette bar to generate Hue-Shifted Shade Ramps (3-9 steps), FG-to-BG blends (HSL Arc or RGB), and Color Harmonies (Comp, Analog, Triad, Split, Tetrad) with Pin/Sync and 1-click Save to Custom Swatches. Use Replace to swap colors, press Ctrl/Cmd+U (or HSL) to batch-adjust Hue/Saturation/Lightness, or click Trace to load a reference guide.',
   },
   {
     title: 'Live Preview, Frame Animation & Onion Skinning',
