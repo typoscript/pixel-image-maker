@@ -24,6 +24,7 @@ export interface ContextualToolOptionsProps {
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  contiguous: boolean;
   onChangeBrushSize: (size: number) => void;
   onTogglePixelPerfect: () => void;
   onToggleDitherMode: () => void;
@@ -31,6 +32,7 @@ export interface ContextualToolOptionsProps {
   onToggleShadeHueShift: () => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
+  onToggleContiguous: () => void;
 }
 
 /**
@@ -47,6 +49,7 @@ export function ContextualToolOptions({
   shadeHueShift,
   shapeFillMode,
   selectionShape,
+  contiguous,
   onChangeBrushSize,
   onTogglePixelPerfect,
   onToggleDitherMode,
@@ -54,6 +57,7 @@ export function ContextualToolOptions({
   onToggleShadeHueShift,
   onChangeShapeFillMode,
   onChangeSelectionShape,
+  onToggleContiguous,
 }: ContextualToolOptionsProps) {
   const showBrushOptions =
     activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade';
@@ -162,6 +166,28 @@ export function ContextualToolOptions({
         </div>
       )}
 
+      {activeTool === 'fill' && (
+        <div
+          className="toolbar-group"
+          role="group"
+          aria-label="Flood Fill Options"
+        >
+          <button
+            type="button"
+            className={`toolbar-btn ${contiguous ? 'is-active' : ''}`}
+            aria-pressed={contiguous}
+            title={
+              contiguous
+                ? 'Contiguous ON - Fills adjacent connected pixels only (click to switch to Global Fill)'
+                : 'Contiguous OFF (Global) - Replaces all matching pixels across the entire active layer'
+            }
+            onClick={onToggleContiguous}
+          >
+            <span>{contiguous ? 'Contiguous' : 'Global Fill'}</span>
+          </button>
+        </div>
+      )}
+
       {activeTool === 'select' && (
         <div
           className="toolbar-group"
@@ -199,6 +225,21 @@ export function ContextualToolOptions({
             <WandIcon />
             <span>Wand</span>
           </button>
+          {selectionShape === 'wand' && (
+            <button
+              type="button"
+              className={`toolbar-btn ${contiguous ? 'is-active' : ''}`}
+              aria-pressed={contiguous}
+              title={
+                contiguous
+                  ? 'Contiguous ON - Selects adjacent connected pixels only (click for Global Color Select)'
+                  : 'Contiguous OFF (Global) - Selects all pixels matching the clicked color across the active layer'
+              }
+              onClick={onToggleContiguous}
+            >
+              <span>{contiguous ? 'Contiguous' : 'Global'}</span>
+            </button>
+          )}
         </div>
       )}
 

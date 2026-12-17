@@ -190,12 +190,13 @@ export function resolveWandSelection(
   existingSelection: PixelSelection | null,
   point: GridPoint,
   wholeShape: boolean,
+  contiguous: boolean = true,
 ): PixelSelection | null {
   const sourceBuffer =
     existingSelection && existingSelection.floatingPixels !== null
       ? commitSelectionToBuffer(activeLayerBuffer, existingSelection).buffer
       : activeLayerBuffer;
-  return createWandSelection(sourceBuffer, point, wholeShape);
+  return createWandSelection(sourceBuffer, point, wholeShape, contiguous);
 }
 
 export function startMoveSelectionSession(

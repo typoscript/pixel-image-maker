@@ -159,6 +159,8 @@ export interface CanvasToolOptions {
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  /** When `true` (default), Flood Fill and Magic Wand match 4-connected neighbors only; `false` matches globally across the active layer. */
+  contiguous?: boolean;
   symmetryMode: SymmetryMode;
   activeColor: HexColor;
   showGrid: boolean;

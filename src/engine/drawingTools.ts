@@ -247,9 +247,10 @@ export function drawStrokeSegment(
 }
 
 /**
- * Performs an iterative 4-connected flood fill starting from `origin` (and its
- * mirrored seed coordinates when `symmetryMode` is enabled).
- * Uses an explicit stack of flat indices to avoid call-stack overflow even on `100x100` grids.
+ * Performs a flood fill starting from `origin` (and its mirrored seed coordinates
+ * when `symmetryMode` is enabled).
+ * - `contiguous = true` (default): iterative 4-connected region fill using an explicit flat-index stack.
+ * - `contiguous = false`: global color fill replacing every pixel matching the clicked color on the layer.
  */
 export function floodFill(
   buffer: PixelBuffer,
@@ -257,6 +258,7 @@ export function floodFill(
   replacementColor: PixelColor,
   symmetryMode: SymmetryMode = 'none',
   alphaLock: boolean = false,
+  contiguous: boolean = true,
 ): ToolOperationResult {
   if (alphaLock && replacementColor === null) {
     return { buffer, changed: false };
@@ -267,7 +269,13 @@ export function floodFill(
   let anyChanged = false;
 
   for (const seed of seeds) {
-    const step = floodFillSingle(currentBuffer, seed, replacementColor, alphaLock);
+    const step = floodFillSingle(
+      currentBuffer,
+      seed,
+      replacementColor,
+      alphaLock,
+      contiguous,
+    );
     if (step.changed) {
       currentBuffer = step.buffer;
       anyChanged = true;
@@ -285,6 +293,7 @@ function floodFillSingle(
   origin: GridPoint,
   replacementColor: PixelColor,
   alphaLock: boolean = false,
+  contiguous: boolean = true,
 ): ToolOperationResult {
   const startX = Math.trunc(origin.x);
   const startY = Math.trunc(origin.y);
@@ -303,6 +312,21 @@ function floodFillSingle(
 
   const { width, height } = buffer;
   const nextPixels = [...buffer.pixels];
+
+  if (!contiguous) {
+    let changed = false;
+    for (let i = 0; i < nextPixels.length; i += 1) {
+      if (nextPixels[i] === targetColor) {
+        nextPixels[i] = replacementColor;
+        changed = true;
+      }
+    }
+    return {
+      buffer: changed ? { width, height, pixels: nextPixels } : buffer,
+      changed,
+    };
+  }
+
   const startIndex = startY * width + startX;
 
   nextPixels[startIndex] = replacementColor;
@@ -382,6 +406,7 @@ export function applyDrawingTool(
   brushSize: number = 1,
   alphaLock: boolean = false,
   ditherMode: boolean = false,
+  contiguous: boolean = true,
 ): ToolOperationResult {
   switch (tool) {
     case 'pencil':
@@ -412,7 +437,14 @@ export function applyDrawingTool(
         changed: false,
       };
     case 'fill':
-      return floodFill(buffer, point, activeColor, symmetryMode, alphaLock);
+      return floodFill(
+        buffer,
+        point,
+        activeColor,
+        symmetryMode,
+        alphaLock,
+        contiguous,
+      );
     case 'eyedropper':
       return {
         buffer,

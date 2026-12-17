@@ -29,7 +29,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Select, Transform, Crop & Auto Outline',
     description:
-      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape) or Ctrl/Cmd+A. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs (plus external clipboard images). Flip or rotate selections or active layers with Shift+H / Shift+V / Shift+L / Shift+R, crop the whole canvas to a selection with Crop (Shift+K), drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate), or press Auto Outline (O) for a 1px border.',
+      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape; toggle Contiguous off for Global layer-wide color selection) or Flood Fill (G) in Contiguous or Global Fill mode. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs (plus external clipboard images). Flip or rotate selections or active layers with Shift+H / Shift+V / Shift+L / Shift+R, crop the whole canvas to a selection with Crop (Shift+K), drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate), or press Auto Outline (O) for a 1px border.',
   },
   {
     title: 'Color Palettes, HSL Sliders & Adjustments',

@@ -532,6 +532,7 @@ export function App() {
         shadeHueShift={tools.shadeHueShift}
         shapeFillMode={tools.shapeFillMode}
         selectionShape={tools.selectionShape}
+        contiguous={tools.contiguous}
         symmetryMode={tools.symmetryMode}
         outlineColor={tools.outlineColor}
         outlineConnectivity={tools.outlineConnectivity}
@@ -547,6 +548,7 @@ export function App() {
         onToggleShadeHueShift={tools.toggleShadeHueShift}
         onChangeShapeFillMode={tools.setShapeFillMode}
         onChangeSelectionShape={tools.setSelectionShape}
+        onToggleContiguous={tools.toggleContiguous}
         onCycleSymmetryMode={tools.cycleSymmetryMode}
         onTransform={edits.transformAction}
         onCropToSelection={edits.cropToSelectionAction}
@@ -606,6 +608,7 @@ export function App() {
             ditherMode={tools.ditherMode}
             shadeMode={tools.shadeMode}
             selectionShape={tools.selectionShape}
+            contiguous={tools.contiguous}
             shapeFillMode={tools.shapeFillMode}
             symmetryMode={tools.symmetryMode}
             majorGridInterval={tools.majorGridInterval}

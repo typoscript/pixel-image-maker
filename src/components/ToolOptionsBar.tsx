@@ -21,6 +21,7 @@ export interface ToolOptionsBarProps {
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  contiguous: boolean;
   symmetryMode: SymmetryMode;
   outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
@@ -36,6 +37,7 @@ export interface ToolOptionsBarProps {
   onToggleShadeHueShift: () => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
+  onToggleContiguous: () => void;
   onCycleSymmetryMode: () => void;
   onTransform: (action: TransformAction) => void;
   onCropToSelection: () => void;
@@ -59,6 +61,7 @@ export function ToolOptionsBar({
   shadeHueShift,
   shapeFillMode,
   selectionShape,
+  contiguous,
   symmetryMode,
   outlineColor,
   outlineConnectivity,
@@ -74,6 +77,7 @@ export function ToolOptionsBar({
   onToggleShadeHueShift,
   onChangeShapeFillMode,
   onChangeSelectionShape,
+  onToggleContiguous,
   onCycleSymmetryMode,
   onTransform,
   onCropToSelection,
@@ -114,6 +118,7 @@ export function ToolOptionsBar({
           shadeHueShift={shadeHueShift}
           shapeFillMode={shapeFillMode}
           selectionShape={selectionShape}
+          contiguous={contiguous}
           onChangeBrushSize={onChangeBrushSize}
           onTogglePixelPerfect={onTogglePixelPerfect}
           onToggleDitherMode={onToggleDitherMode}
@@ -121,6 +126,7 @@ export function ToolOptionsBar({
           onToggleShadeHueShift={onToggleShadeHueShift}
           onChangeShapeFillMode={onChangeShapeFillMode}
           onChangeSelectionShape={onChangeSelectionShape}
+          onToggleContiguous={onToggleContiguous}
         />
       </div>
 

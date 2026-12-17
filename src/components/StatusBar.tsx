@@ -23,6 +23,7 @@ export interface StatusBarProps {
   ditherMode: boolean;
   shadeMode: ShadeMode;
   selectionShape: SelectionShape;
+  contiguous?: boolean;
   shapeFillMode: ShapeFillMode;
   symmetryMode: SymmetryMode;
   majorGridInterval: MajorGridInterval;
@@ -54,6 +55,7 @@ export function StatusBar({
   ditherMode,
   shadeMode,
   selectionShape,
+  contiguous = true,
   shapeFillMode,
   symmetryMode,
   majorGridInterval,
@@ -106,6 +108,14 @@ export function StatusBar({
             <span className="status-mono status-accent">2x2 Dither</span>
           </span>
         )}
+        {activeTool === 'fill' && (
+          <span className="status-item">
+            Scope:{' '}
+            <span className={`status-mono ${!contiguous ? 'status-accent' : ''}`}>
+              {contiguous ? 'Contiguous' : 'Global'}
+            </span>
+          </span>
+        )}
         {activeTool === 'select' && (
           <span className="status-item">
             Mask:{' '}
@@ -114,7 +124,9 @@ export function StatusBar({
                 ? 'Rect'
                 : selectionShape === 'ellipse'
                   ? 'Ellipse'
-                  : 'Wand'}
+                  : contiguous
+                    ? 'Wand (Contiguous)'
+                    : 'Wand (Global)'}
             </span>
           </span>
         )}

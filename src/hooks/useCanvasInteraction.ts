@@ -315,6 +315,7 @@ export function useCanvasInteraction({
           selection,
           point,
           event.shiftKey,
+          toolOptions.contiguous ?? true,
         );
         renderSelectionState(wandSelection);
         onChangeSelection(wandSelection);
@@ -343,6 +344,8 @@ export function useCanvasInteraction({
         symmetryMode,
         brushSize,
         activeLayerAlphaLock,
+        false,
+        toolOptions.contiguous ?? true,
       );
       if (result.changed) {
         drawStackToCanvas(result.buffer, null, null);

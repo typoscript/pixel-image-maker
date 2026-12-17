@@ -165,4 +165,16 @@ describe('canvasInteractionSessions', () => {
       expect(getPixel(shadedLine.draftBuffer, x, 3)).not.toBe('#808080');
     }
   });
+
+  it('forwards non-contiguous global mode in resolveWandSelection', () => {
+    let buffer = createPixelBuffer(8, 8);
+    buffer = setPixel(buffer, 1, 1, '#ff0000');
+    buffer = setPixel(buffer, 6, 6, '#ff0000');
+
+    const contiguous = resolveWandSelection(buffer, null, { x: 1, y: 1 }, false, true);
+    expect(contiguous?.basePoints).toHaveLength(1);
+
+    const global = resolveWandSelection(buffer, null, { x: 1, y: 1 }, false, false);
+    expect(global?.basePoints).toHaveLength(2);
+  });
 });

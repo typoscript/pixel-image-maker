@@ -212,4 +212,32 @@ describe('drawingTools & shapeTools', () => {
     expect(getPixel(dithered.buffer, 3, 2)).toBeNull();
     expect(getPixel(dithered.buffer, 3, 3)).toBe('#ff004d');
   });
+
+  it('replaces disconnected matching pixels globally when contiguous is false while respecting alphaLock', () => {
+    let buffer = createPixelBuffer(8, 8);
+    buffer = setPixel(buffer, 1, 1, '#ff0000');
+    buffer = setPixel(buffer, 2, 1, '#ff0000');
+    buffer = setPixel(buffer, 6, 6, '#ff0000'); // isolated same-color pixel
+    buffer = setPixel(buffer, 4, 4, '#0000ff'); // different color
+
+    // Contiguous fill (default) only recolors the connected region at (1, 1)-(2, 1)
+    const contiguousFill = floodFill(buffer, { x: 1, y: 1 }, '#00ff00', 'none', false, true);
+    expect(contiguousFill.changed).toBe(true);
+    expect(getPixel(contiguousFill.buffer, 1, 1)).toBe('#00ff00');
+    expect(getPixel(contiguousFill.buffer, 2, 1)).toBe('#00ff00');
+    expect(getPixel(contiguousFill.buffer, 6, 6)).toBe('#ff0000');
+    expect(getPixel(contiguousFill.buffer, 4, 4)).toBe('#0000ff');
+
+    // Non-contiguous (Global) fill recolors every matching red pixel across the layer
+    const globalFill = floodFill(buffer, { x: 1, y: 1 }, '#00ff00', 'none', false, false);
+    expect(globalFill.changed).toBe(true);
+    expect(getPixel(globalFill.buffer, 1, 1)).toBe('#00ff00');
+    expect(getPixel(globalFill.buffer, 2, 1)).toBe('#00ff00');
+    expect(getPixel(globalFill.buffer, 6, 6)).toBe('#00ff00');
+    expect(getPixel(globalFill.buffer, 4, 4)).toBe('#0000ff');
+
+    // Global fill on transparent cell is blocked when alphaLock is enabled
+    const lockedGlobal = floodFill(buffer, { x: 0, y: 0 }, '#00ff00', 'none', true, false);
+    expect(lockedGlobal.changed).toBe(false);
+  });
 });

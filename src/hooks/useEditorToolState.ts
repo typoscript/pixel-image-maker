@@ -33,6 +33,7 @@ export interface UseEditorToolStateResult {
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  contiguous: boolean;
   symmetryMode: SymmetryMode;
   outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
@@ -61,6 +62,7 @@ export interface UseEditorToolStateResult {
   togglePixelPerfect: () => void;
   toggleDitherMode: () => void;
   toggleShadeHueShift: () => void;
+  toggleContiguous: () => void;
   cycleSymmetryMode: () => void;
   toggleOutlineConnectivity: () => void;
   toggleGrid: () => void;
@@ -108,6 +110,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
   const [shadeHueShift, setShadeHueShift] = useState<boolean>(true);
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
+  const [contiguous, setContiguous] = useState<boolean>(true);
   const [symmetryMode, setSymmetryMode] = useState<SymmetryMode>('none');
   const [outlineColor, setOutlineColor] = useState<HexColor>('#000000');
   const [outlineConnectivity, setOutlineConnectivity] =
@@ -138,6 +141,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
       shadeHueShift,
       shapeFillMode,
       selectionShape,
+      contiguous,
       symmetryMode,
       activeColor,
       showGrid,
@@ -153,6 +157,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
       shadeHueShift,
       shapeFillMode,
       selectionShape,
+      contiguous,
       symmetryMode,
       activeColor,
       showGrid,
@@ -207,6 +212,10 @@ export function useEditorToolState(): UseEditorToolStateResult {
     setShadeHueShift((prev) => !prev);
   }, []);
 
+  const toggleContiguous = useCallback(() => {
+    setContiguous((prev) => !prev);
+  }, []);
+
   const cycleSymmetryMode = useCallback(() => {
     setSymmetryMode((prev) => getNextSymmetryMode(prev));
   }, []);
@@ -242,6 +251,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     shadeHueShift,
     shapeFillMode,
     selectionShape,
+    contiguous,
     symmetryMode,
     outlineColor,
     outlineConnectivity,
@@ -270,6 +280,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     togglePixelPerfect,
     toggleDitherMode,
     toggleShadeHueShift,
+    toggleContiguous,
     cycleSymmetryMode,
     toggleOutlineConnectivity,
     toggleGrid,

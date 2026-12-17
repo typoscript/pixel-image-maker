@@ -94,15 +94,16 @@ export function createSelectionFromBounds(
 }
 
 /**
- * Creates a selection by flood-selecting a contiguous region from `origin`.
- * - Default (`matchAnyOpaque = false`): selects all 4-connected pixels sharing the exact clicked color.
- * - `matchAnyOpaque = true` (`Shift+Click`): selects the entire 4-connected opaque shape regardless of color.
+ * Creates a Magic Wand selection from `origin`.
+ * - `contiguous = true` (default): 4-connected flood selection (exact clicked color, or entire connected opaque shape when `matchAnyOpaque = true`).
+ * - `contiguous = false`: global selection across the entire layer (all pixels matching the clicked color, or all opaque pixels when `matchAnyOpaque = true`).
  * Returns `null` when clicking an empty transparent pixel or out-of-bounds coordinate.
  */
 export function createWandSelection(
   buffer: PixelBuffer,
   origin: GridPoint,
   matchAnyOpaque: boolean = false,
+  contiguous: boolean = true,
 ): PixelSelection | null {
   const startX = Math.trunc(origin.x);
   const startY = Math.trunc(origin.y);
@@ -117,11 +118,6 @@ export function createWandSelection(
   }
 
   const { width, height, pixels } = buffer;
-  const visited = new Uint8Array(width * height);
-  const startIndex = startY * width + startX;
-  visited[startIndex] = 1;
-
-  const stack: number[] = [startIndex];
   const basePoints: GridPoint[] = [];
 
   const matches = (index: number): boolean => {
@@ -131,6 +127,36 @@ export function createWandSelection(
     }
     return matchAnyOpaque ? true : pixel === targetColor;
   };
+
+  if (!contiguous) {
+    for (let y = 0; y < height; y += 1) {
+      const rowOffset = y * width;
+      for (let x = 0; x < width; x += 1) {
+        if (matches(rowOffset + x)) {
+          basePoints.push({ x, y });
+        }
+      }
+    }
+
+    if (basePoints.length === 0) {
+      return null;
+    }
+
+    return {
+      shape: 'wand',
+      basePoints,
+      offsetX: 0,
+      offsetY: 0,
+      floatingPixels: null,
+      baseLayerBuffer: null,
+    };
+  }
+
+  const visited = new Uint8Array(width * height);
+  const startIndex = startY * width + startX;
+  visited[startIndex] = 1;
+
+  const stack: number[] = [startIndex];
 
   while (stack.length > 0) {
     const currentIndex = stack.pop();

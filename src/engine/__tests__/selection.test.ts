@@ -93,4 +93,27 @@ describe('selection', () => {
     const outside = translateSelection(marquee, 20, 0);
     expect(getSelectionBounds(outside, { width: 16, height: 16 })).toBeNull();
   });
+
+  it('selects matching pixels globally across disconnected regions when contiguous is false', () => {
+    let buffer = createPixelBuffer(8, 8);
+    buffer = setPixel(buffer, 1, 1, '#ff0000');
+    buffer = setPixel(buffer, 2, 1, '#ff0000');
+    buffer = setPixel(buffer, 6, 6, '#ff0000'); // disconnected same color
+    buffer = setPixel(buffer, 5, 5, '#0000ff'); // disconnected different color
+
+    // Contiguous wand selects only the 2 connected red pixels
+    const contiguousWand = createWandSelection(buffer, { x: 1, y: 1 }, false, true);
+    expect(contiguousWand?.basePoints).toHaveLength(2);
+
+    // Global wand (contiguous = false) selects all 3 red pixels across the layer
+    const globalColorWand = createWandSelection(buffer, { x: 1, y: 1 }, false, false);
+    expect(globalColorWand?.basePoints).toHaveLength(3);
+
+    // Global whole-shape wand (matchAnyOpaque = true, contiguous = false) selects all 4 opaque pixels
+    const globalOpaqueWand = createWandSelection(buffer, { x: 1, y: 1 }, true, false);
+    expect(globalOpaqueWand?.basePoints).toHaveLength(4);
+
+    // Clicking transparent pixel still returns null in global mode
+    expect(createWandSelection(buffer, { x: 0, y: 0 }, false, false)).toBeNull();
+  });
 });
