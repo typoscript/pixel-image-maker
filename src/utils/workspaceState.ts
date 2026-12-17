@@ -322,3 +322,60 @@ export function applyImportedBufferToStack(
 
   return addLayer(resizedStack, layerName, importedBuffer);
 }
+
+/**
+ * Appends an ordered list of imported frame `PixelBuffer`s (from a Sprite Sheet or Animated GIF)
+ * as sequential canvas tabs (`"<baseName> 1"`, `"<baseName> 2"`, ...) and activates the first frame.
+ */
+export function appendImportedFrameTabsInWorkspace(
+  state: WorkspaceState,
+  frames: readonly PixelBuffer[],
+  sourceFilename: string,
+  startingDocNumber: number,
+): { state: WorkspaceState; firstCreatedId: string | null; nextDocNumber: number } {
+  if (frames.length === 0) {
+    return { state, firstCreatedId: null, nextDocNumber: startingDocNumber };
+  }
+
+  const baseName = stripFileExtension(sourceFilename);
+  const existingNames = new Set(state.documents.map((doc) => doc.name));
+  const createdDocs: CanvasDocument[] = [];
+  let docNum = startingDocNumber;
+
+  for (let i = 0; i < frames.length; i += 1) {
+    const buffer = frames[i];
+    if (!buffer) {
+      continue;
+    }
+
+    let suffix = i + 1;
+    let tabName = `${baseName} ${suffix}`;
+    while (existingNames.has(tabName)) {
+      suffix += 1;
+      tabName = `${baseName} ${suffix}`;
+    }
+    existingNames.add(tabName);
+
+    const id = `doc-${docNum}`;
+    docNum += 1;
+
+    createdDocs.push(
+      createCanvasDocument(id, tabName, buffer.width, buffer.height, buffer, 'Layer 1'),
+    );
+  }
+
+  if (createdDocs.length === 0) {
+    return { state, firstCreatedId: null, nextDocNumber: docNum };
+  }
+
+  const firstCreatedId = createdDocs[0]!.id;
+  return {
+    state: {
+      documents: [...state.documents, ...createdDocs],
+      activeDocumentId: firstCreatedId,
+      nextDocNumber: docNum,
+    },
+    firstCreatedId,
+    nextDocNumber: docNum,
+  };
+}

@@ -24,6 +24,7 @@ import type {
   ResizeAnchor,
 } from '../types';
 import {
+  appendImportedFrameTabsInWorkspace,
   applyImportedBufferToStack,
   closeDocumentInWorkspace,
   createCanvasDocument,
@@ -74,6 +75,10 @@ export interface UseWorkspaceDocumentsResult extends UseWorkspaceLayerActionsRes
   importBuffer: (
     importedBuffer: PixelBuffer,
     destination: ImportDestination,
+    sourceFilename: string,
+  ) => string | null;
+  importFrameBuffers: (
+    frames: readonly PixelBuffer[],
     sourceFilename: string,
   ) => string | null;
   undo: () => void;
@@ -324,6 +329,25 @@ export function useWorkspaceDocuments(
     [pushActiveStackChange, onDocumentContextChange],
   );
 
+  const importFrameBuffers = useCallback(
+    (frames: readonly PixelBuffer[], sourceFilename: string): string | null => {
+      if (frames.length === 0) {
+        return null;
+      }
+      opacityBaseRef.current = null;
+      const startNum = nextDocNumberRef.current;
+      nextDocNumberRef.current = startNum + frames.length;
+      const firstId = `doc-${startNum}`;
+
+      setWorkspace((prev) =>
+        appendImportedFrameTabsInWorkspace(prev, frames, sourceFilename, startNum).state,
+      );
+      onDocumentContextChange?.();
+      return firstId;
+    },
+    [onDocumentContextChange],
+  );
+
   const undo = useCallback(() => {
     opacityBaseRef.current = null;
     updateActiveDocument((doc) => ({
@@ -419,6 +443,7 @@ export function useWorkspaceDocuments(
     commitActiveLayerBuffer,
     commitLayerBufferForDocument,
     importBuffer,
+    importFrameBuffers,
     undo,
     redo,
     clearLayer,

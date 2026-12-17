@@ -45,7 +45,7 @@ export function ImportDropzone({
           : 'Click to choose an image or drag and drop here'}
       </p>
       <p className="import-dropzone-hint">
-        Supports PNG, JPG, WebP, GIF, SVG, BMP, ICO, and AVIF from any source
+        Supports PNG, JPG, WebP, Animated GIF, Sprite Sheets, SVG, BMP, ICO, and AVIF
       </p>
     </div>
   );

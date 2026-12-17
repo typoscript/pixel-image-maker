@@ -107,6 +107,7 @@ export function App() {
     changeDimensions,
     cropToRect,
     importBuffer,
+    importFrameBuffers,
     selectActiveLayer,
     addNewLayer,
     duplicateLayerById,
@@ -301,6 +302,30 @@ export function App() {
       }
     },
     [importBuffer, syncCreatedDocument],
+  );
+
+  const handleImportFrames = useCallback(
+    (
+      frames: readonly PixelBuffer[],
+      sourceFilename: string,
+      detectedFps?: number,
+    ) => {
+      setSelection(null);
+      const firstId = importFrameBuffers(frames, sourceFilename);
+      if (firstId) {
+        syncCreatedDocument(firstId);
+      }
+      if (detectedFps !== undefined) {
+        preferences.setAnimationFps(detectedFps);
+      }
+      showNotice(
+        'info',
+        detectedFps !== undefined
+          ? `Imported ${frames.length} GIF frames as tabs (${detectedFps} FPS) · Press Alt+P to preview`
+          : `Imported ${frames.length} sprite sheet frames as tabs · Press Alt+P to preview`,
+      );
+    },
+    [importFrameBuffers, syncCreatedDocument, preferences, showNotice],
   );
 
   const handleOpenExport = useCallback(() => {
@@ -877,6 +902,7 @@ export function App() {
         currentDimensions={{ width: activeStack.width, height: activeStack.height }}
         onClose={closeModal}
         onImport={handleImportBuffer}
+        onImportFrames={handleImportFrames}
       />
 
       <ExportModal

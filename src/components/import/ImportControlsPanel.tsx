@@ -1,3 +1,4 @@
+import { MAX_IMPORT_FRAMES } from '../../engine/gifImporter';
 import { MAX_GRID_SIZE, MIN_GRID_SIZE } from '../../types';
 import type {
   ColorLimitOption,
@@ -6,6 +7,8 @@ import type {
   ImageSamplingMode,
   ImportDestination,
 } from '../../types';
+
+export type ImportModalMode = 'single' | 'sprite-sheet' | 'gif-frames';
 
 const IMPORT_SIZE_PRESETS: readonly number[] = [16, 32, 64, 100];
 
@@ -37,6 +40,18 @@ export interface ImportControlsPanelProps {
   sourceFilename: string;
   sourceWidth: number;
   sourceHeight: number;
+  importMode: ImportModalMode;
+  gifFrameCount: number;
+  gifEstimatedFps: number;
+  gifTruncated: boolean;
+  sliceColumns: number;
+  sliceRows: number;
+  sliceSpacing: number;
+  sliceMargin: number;
+  skipEmptyFrames: boolean;
+  sliceCellWidth: number;
+  sliceCellHeight: number;
+  sliceTruncated: boolean;
   destination: ImportDestination;
   widthInput: string;
   heightInput: string;
@@ -46,6 +61,13 @@ export interface ImportControlsPanelProps {
   maxColors: ColorLimitOption;
   alphaThreshold: number;
   onChangeFile: () => void;
+  onChangeImportMode: (mode: ImportModalMode) => void;
+  onChangeSliceColumns: (cols: number) => void;
+  onChangeSliceRows: (rows: number) => void;
+  onChangeSliceSpacing: (spacing: number) => void;
+  onChangeSliceMargin: (margin: number) => void;
+  onToggleSkipEmptyFrames: () => void;
+  onMatchSliceCellSize: () => void;
   onChangeDestination: (destination: ImportDestination) => void;
   onApplyPreset: (size: number) => void;
   onMatchSourceRatio: () => void;
@@ -58,13 +80,26 @@ export interface ImportControlsPanelProps {
 }
 
 /**
- * Left-hand configuration column of `ImportModal` covering destination, target grid
- * dimensions, fit mode, downsampling filter, palette quantization, and alpha threshold.
+ * Left-hand configuration column of `ImportModal` covering import mode
+ * (`Single Image` / `Sprite Sheet` / `GIF Frames`), slice grid settings, destination,
+ * target grid dimensions, fit mode, resampling filter, palette quantization, and alpha threshold.
  */
 export function ImportControlsPanel({
   sourceFilename,
   sourceWidth,
   sourceHeight,
+  importMode,
+  gifFrameCount,
+  gifEstimatedFps,
+  gifTruncated,
+  sliceColumns,
+  sliceRows,
+  sliceSpacing,
+  sliceMargin,
+  skipEmptyFrames,
+  sliceCellWidth,
+  sliceCellHeight,
+  sliceTruncated,
   destination,
   widthInput,
   heightInput,
@@ -74,6 +109,13 @@ export function ImportControlsPanel({
   maxColors,
   alphaThreshold,
   onChangeFile,
+  onChangeImportMode,
+  onChangeSliceColumns,
+  onChangeSliceRows,
+  onChangeSliceSpacing,
+  onChangeSliceMargin,
+  onToggleSkipEmptyFrames,
+  onMatchSliceCellSize,
   onChangeDestination,
   onApplyPreset,
   onMatchSourceRatio,
@@ -84,6 +126,8 @@ export function ImportControlsPanel({
   onChangeMaxColors,
   onChangeAlphaThreshold,
 }: ImportControlsPanelProps) {
+  const hasAnimatedGif = gifFrameCount >= 2;
+
   return (
     <div className="modal-controls">
       <div className="import-source-bar">
@@ -93,6 +137,7 @@ export function ImportControlsPanel({
           </span>
           <span className="field-label">
             Source: {sourceWidth}x{sourceHeight} px
+            {hasAnimatedGif ? ` · ${gifFrameCount} GIF frames (~${gifEstimatedFps} FPS)` : ''}
           </span>
         </div>
         <button type="button" className="btn-secondary" onClick={onChangeFile}>
@@ -101,29 +146,183 @@ export function ImportControlsPanel({
       </div>
 
       <div className="field-group">
-        <span className="field-label">Import Destination</span>
-        <div className="segmented-control" role="group" aria-label="Import Destination">
-          {DESTINATION_OPTIONS.map((option) => (
+        <span className="field-label">Import Mode</span>
+        <div className="segmented-control" role="group" aria-label="Import Mode">
+          <button
+            type="button"
+            className={`segmented-btn ${importMode === 'single' ? 'is-active' : ''}`}
+            aria-pressed={importMode === 'single'}
+            onClick={() => onChangeImportMode('single')}
+          >
+            Single Image
+          </button>
+          <button
+            type="button"
+            className={`segmented-btn ${importMode === 'sprite-sheet' ? 'is-active' : ''}`}
+            aria-pressed={importMode === 'sprite-sheet'}
+            onClick={() => onChangeImportMode('sprite-sheet')}
+          >
+            Sprite Sheet
+          </button>
+          {hasAnimatedGif && (
             <button
-              key={option.value}
               type="button"
-              className={`segmented-btn ${destination === option.value ? 'is-active' : ''}`}
-              aria-pressed={destination === option.value}
-              onClick={() => onChangeDestination(option.value)}
+              className={`segmented-btn ${importMode === 'gif-frames' ? 'is-active' : ''}`}
+              aria-pressed={importMode === 'gif-frames'}
+              onClick={() => onChangeImportMode('gif-frames')}
             >
-              {option.label}
+              GIF ({gifFrameCount})
             </button>
-          ))}
+          )}
         </div>
       </div>
 
+      {importMode === 'single' && (
+        <div className="field-group">
+          <span className="field-label">Import Destination</span>
+          <div className="segmented-control" role="group" aria-label="Import Destination">
+            {DESTINATION_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`segmented-btn ${destination === option.value ? 'is-active' : ''}`}
+                aria-pressed={destination === option.value}
+                onClick={() => onChangeDestination(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {importMode === 'sprite-sheet' && (
+        <div className="import-slicer-box">
+          <div className="panel-header">
+            <span className="field-label">Sprite Sheet Grid</span>
+            {sliceCellWidth > 0 && sliceCellHeight > 0 && (
+              <button
+                type="button"
+                className="link-action-btn"
+                title="Set target frame size to match each sliced cell's pixel size"
+                onClick={onMatchSliceCellSize}
+              >
+                Cell {Math.round(sliceCellWidth)}x{Math.round(sliceCellHeight)} → Grid
+              </button>
+            )}
+          </div>
+
+          <div className="import-slicer-grid">
+            <label className="field-group">
+              <span className="field-label">Columns</span>
+              <input
+                type="number"
+                className="field-input"
+                min={1}
+                max={MAX_IMPORT_FRAMES}
+                step={1}
+                value={sliceColumns}
+                aria-label="Sprite Sheet Columns"
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  if (Number.isFinite(next)) {
+                    onChangeSliceColumns(Math.max(1, Math.min(MAX_IMPORT_FRAMES, Math.trunc(next))));
+                  }
+                }}
+              />
+            </label>
+            <label className="field-group">
+              <span className="field-label">Rows</span>
+              <input
+                type="number"
+                className="field-input"
+                min={1}
+                max={MAX_IMPORT_FRAMES}
+                step={1}
+                value={sliceRows}
+                aria-label="Sprite Sheet Rows"
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  if (Number.isFinite(next)) {
+                    onChangeSliceRows(Math.max(1, Math.min(MAX_IMPORT_FRAMES, Math.trunc(next))));
+                  }
+                }}
+              />
+            </label>
+            <label className="field-group">
+              <span className="field-label">Spacing</span>
+              <input
+                type="number"
+                className="field-input"
+                min={0}
+                max={64}
+                step={1}
+                value={sliceSpacing}
+                aria-label="Sprite Sheet Cell Spacing"
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  if (Number.isFinite(next)) {
+                    onChangeSliceSpacing(Math.max(0, Math.min(64, Math.trunc(next))));
+                  }
+                }}
+              />
+            </label>
+            <label className="field-group">
+              <span className="field-label">Margin</span>
+              <input
+                type="number"
+                className="field-input"
+                min={0}
+                max={64}
+                step={1}
+                value={sliceMargin}
+                aria-label="Sprite Sheet Outer Margin"
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  if (Number.isFinite(next)) {
+                    onChangeSliceMargin(Math.max(0, Math.min(64, Math.trunc(next))));
+                  }
+                }}
+              />
+            </label>
+          </div>
+
+          <label className="transform-aspect-toggle">
+            <input
+              type="checkbox"
+              checked={skipEmptyFrames}
+              onChange={onToggleSkipEmptyFrames}
+            />
+            <span>Skip empty transparent cells</span>
+          </label>
+
+          {sliceTruncated && (
+            <p className="import-mode-note">
+              Capped at the first {MAX_IMPORT_FRAMES} frames to keep workspace fast.
+            </p>
+          )}
+        </div>
+      )}
+
+      {importMode === 'gif-frames' && (
+        <div className="import-slicer-box">
+          <p className="import-mode-note">
+            Imports <strong>{gifFrameCount} frames</strong> as sequential canvas tabs and
+            syncs Live Preview playback to <strong>{gifEstimatedFps} FPS</strong>.
+            {gifTruncated ? ` (Capped at ${MAX_IMPORT_FRAMES} frames.)` : ''}
+          </p>
+        </div>
+      )}
+
       <div className="field-group">
         <div className="panel-header">
-          <span className="field-label">Target Grid Size (8-100)</span>
+          <span className="field-label">
+            {importMode === 'single' ? 'Target Grid Size (8-100)' : 'Target Frame Grid (8-100)'}
+          </span>
           <button
             type="button"
             className="link-action-btn"
-            title="Adjust target dimensions to match the source image aspect ratio"
+            title="Adjust target dimensions to match the source aspect ratio"
             onClick={onMatchSourceRatio}
           >
             Match Ratio

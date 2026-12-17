@@ -52,9 +52,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Open multiple independent canvases with + New (Alt+N) or clone any tab with all its layers using the tab copy icon (Alt+D for the active tab — ideal for animation frames). Drag tabs horizontally to reorder, or drag any other tab onto the top, bottom, left, or right edge of a canvas pane to split up to 8 unique panes (1:1, 1:1:1, 2x2, 4x2, and custom grids). Drag any split pane header onto another pane edge to rearrange panes freely, or press [ / ] to switch.',
   },
   {
-    title: 'Auto-Save, Project Files & Export',
+    title: 'Auto-Save, Project Files, Sheet/GIF Import & Export',
     description:
-      'Your workspace tabs, layers, and split layout auto-save locally in IndexedDB so refreshes restore your session. Use Save (Ctrl/Cmd+S) and Open for portable .pim.json project files, Import for external images, or Export for PNG, SVG, WebP, JPG, multi-size ICO, multi-tab Sprite Sheets (+ JSON metadata), and Animated GIFs (with transparent background, FPS & loop controls) — all with optional Trim Transparent and Padding (0-8px).',
+      'Your workspace tabs, layers, and split layout auto-save locally in IndexedDB so refreshes restore your session. Use Save (Ctrl/Cmd+S) and Open for portable .pim.json project files. Use Import to load single images, slice Sprite Sheets (Columns x Rows, Spacing, Margin, Skip Empty) into sequential canvas tabs, or decode multi-frame Animated GIFs directly into tabs with automatic FPS detection. Use Export for PNG, SVG, WebP, JPG, multi-size ICO, multi-tab Sprite Sheets (+ JSON metadata), and Animated GIFs — all with optional Trim Transparent and Padding (0-8px).',
   },
 ];
 

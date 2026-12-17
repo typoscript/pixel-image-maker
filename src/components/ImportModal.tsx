@@ -2,12 +2,27 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 import { exportBufferToPngDataUrl } from '../engine/exporters';
 import {
+  convertDecodedGifFrameToPixelBuffer,
+  tryDecodeGifFile,
+} from '../engine/gifImporter';
+import type { DecodedGifAnimation } from '../engine/gifImporter';
+import {
   computeProportionalGridSize,
   countUniqueBufferColors,
   importImageToPixelBuffer,
   loadImageElementFromFile,
 } from '../engine/imageImporter';
-import { countOpaquePixels, parseGridDimensions } from '../engine/pixelBuffer';
+import {
+  clampGridSize,
+  countOpaquePixels,
+  parseGridDimensions,
+} from '../engine/pixelBuffer';
+import {
+  computeSpriteSheetSlices,
+  renderSpriteSheetGridPreviewDataUrl,
+  sliceImageToPixelBuffers,
+  suggestSpriteSheetGrid,
+} from '../engine/spriteSheetImporter';
 import type {
   ColorLimitOption,
   GridDimensions,
@@ -19,8 +34,10 @@ import type {
 import { MAX_GRID_SIZE } from '../types';
 import { Modal } from './Modal';
 import { ImportControlsPanel } from './import/ImportControlsPanel';
+import type { ImportModalMode } from './import/ImportControlsPanel';
 import { ImportDropzone } from './import/ImportDropzone';
 import { ImportPreviewPanel } from './import/ImportPreviewPanel';
+import type { SheetPreviewView } from './import/ImportPreviewPanel';
 
 export interface ImportModalProps {
   isOpen: boolean;
@@ -31,6 +48,11 @@ export interface ImportModalProps {
     destination: ImportDestination,
     sourceFilename: string,
   ) => void;
+  onImportFrames?: (
+    frames: readonly PixelBuffer[],
+    sourceFilename: string,
+    detectedFps?: number,
+  ) => void;
 }
 
 interface LoadedSourceImage {
@@ -38,22 +60,34 @@ interface LoadedSourceImage {
   filename: string;
   width: number;
   height: number;
+  gifAnimation: DecodedGifAnimation | null;
 }
 
 /**
- * Modal dialog for uploading an external image (PNG, JPG, WebP, GIF, SVG, BMP),
- * configuring pixel-art downsampling & color quantization, previewing the result,
- * and importing it into the editor canvas.
+ * Modal dialog for uploading external images, Sprite Sheets, or Animated GIFs,
+ * configuring pixel-art downsampling, slicing, and color quantization, previewing
+ * results live, and importing single images or multi-frame animations into the workspace.
  */
 export function ImportModal({
   isOpen,
   currentDimensions,
   onClose,
   onImport,
+  onImportFrames,
 }: ImportModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [sourceImage, setSourceImage] = useState<LoadedSourceImage | null>(null);
+  const [importMode, setImportMode] = useState<ImportModalMode>('single');
+  const [sliceColumns, setSliceColumns] = useState<number>(2);
+  const [sliceRows, setSliceRows] = useState<number>(1);
+  const [sliceSpacing, setSliceSpacing] = useState<number>(0);
+  const [sliceMargin, setSliceMargin] = useState<number>(0);
+  const [skipEmptyFrames, setSkipEmptyFrames] = useState<boolean>(true);
+  const [sheetPreviewView, setSheetPreviewView] = useState<SheetPreviewView>('grid');
+  const [activeFrameIndex, setActiveFrameIndex] = useState<number>(0);
+  const [isPreviewPlaying, setIsPreviewPlaying] = useState<boolean>(true);
+
   const [widthInput, setWidthInput] = useState<string>(String(currentDimensions.width));
   const [heightInput, setHeightInput] = useState<string>(String(currentDimensions.height));
   const [fitMode, setFitMode] = useState<ImageFitMode>('contain');
@@ -79,8 +113,20 @@ export function ImportModal({
     [widthInput, heightInput],
   );
 
-  const previewBuffer = useMemo((): PixelBuffer | null => {
-    if (!isOpen || !sourceImage || !parsedDimensions) {
+  const sheetLayout = useMemo(() => {
+    if (!sourceImage) {
+      return { slices: [], cellWidth: 0, cellHeight: 0, totalCells: 0, truncated: false };
+    }
+    return computeSpriteSheetSlices(sourceImage.width, sourceImage.height, {
+      columns: sliceColumns,
+      rows: sliceRows,
+      spacing: sliceSpacing,
+      margin: sliceMargin,
+    });
+  }, [sourceImage, sliceColumns, sliceRows, sliceSpacing, sliceMargin]);
+
+  const singlePreviewBuffer = useMemo((): PixelBuffer | null => {
+    if (!isOpen || !sourceImage || !parsedDimensions || importMode !== 'single') {
       return null;
     }
 
@@ -105,32 +151,168 @@ export function ImportModal({
     isOpen,
     sourceImage,
     parsedDimensions,
+    importMode,
     fitMode,
     samplingMode,
     alphaThreshold,
     maxColors,
   ]);
 
-  const previewUrl = useMemo((): string => {
-    if (!previewBuffer) {
+  const slicedSheetResult = useMemo(() => {
+    if (!isOpen || !sourceImage || !parsedDimensions || importMode !== 'sprite-sheet') {
+      return { frames: [] as PixelBuffer[], totalCells: 0, skippedEmptyCount: 0, truncated: false };
+    }
+
+    try {
+      return sliceImageToPixelBuffers(
+        sourceImage.element,
+        sourceImage.width,
+        sourceImage.height,
+        {
+          columns: sliceColumns,
+          rows: sliceRows,
+          spacing: sliceSpacing,
+          margin: sliceMargin,
+          skipEmptyFrames,
+        },
+        {
+          width: parsedDimensions.width,
+          height: parsedDimensions.height,
+          fitMode,
+          samplingMode,
+          alphaThreshold,
+          maxColors,
+        },
+      );
+    } catch {
+      return { frames: [] as PixelBuffer[], totalCells: 0, skippedEmptyCount: 0, truncated: false };
+    }
+  }, [
+    isOpen,
+    sourceImage,
+    parsedDimensions,
+    importMode,
+    sliceColumns,
+    sliceRows,
+    sliceSpacing,
+    sliceMargin,
+    skipEmptyFrames,
+    fitMode,
+    samplingMode,
+    alphaThreshold,
+    maxColors,
+  ]);
+
+  const gifFrameBuffers = useMemo((): PixelBuffer[] => {
+    if (
+      !isOpen ||
+      !sourceImage?.gifAnimation ||
+      !parsedDimensions ||
+      importMode !== 'gif-frames'
+    ) {
+      return [];
+    }
+
+    try {
+      return sourceImage.gifAnimation.frames.map((frame) =>
+        convertDecodedGifFrameToPixelBuffer(frame, {
+          width: parsedDimensions.width,
+          height: parsedDimensions.height,
+          fitMode,
+          samplingMode,
+          alphaThreshold,
+          maxColors,
+        }),
+      );
+    } catch {
+      return [];
+    }
+  }, [
+    isOpen,
+    sourceImage,
+    parsedDimensions,
+    importMode,
+    fitMode,
+    samplingMode,
+    alphaThreshold,
+    maxColors,
+  ]);
+
+  const multiFrames =
+    importMode === 'sprite-sheet'
+      ? slicedSheetResult.frames
+      : importMode === 'gif-frames'
+        ? gifFrameBuffers
+        : [];
+
+  const safeFrameIndex =
+    multiFrames.length > 0 ? activeFrameIndex % multiFrames.length : 0;
+
+  const activePreviewBuffer: PixelBuffer | null =
+    importMode === 'single'
+      ? singlePreviewBuffer
+      : (multiFrames[safeFrameIndex] ?? null);
+
+  // Playback timer for Animated GIF or Sprite Sheet frame preview
+  useEffect(() => {
+    if (!isOpen || !isPreviewPlaying || multiFrames.length <= 1) {
+      return;
+    }
+    if (importMode === 'sprite-sheet' && sheetPreviewView === 'grid') {
+      return;
+    }
+
+    const fps =
+      importMode === 'gif-frames'
+        ? (sourceImage?.gifAnimation?.estimatedFps ?? 8)
+        : 6;
+    const intervalMs = Math.max(40, Math.round(1000 / Math.max(1, fps)));
+    const timer = window.setInterval(() => {
+      setActiveFrameIndex((prev) => (prev + 1) % multiFrames.length);
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [
+    isOpen,
+    isPreviewPlaying,
+    multiFrames.length,
+    importMode,
+    sheetPreviewView,
+    sourceImage,
+  ]);
+
+  const sheetGridPreviewUrl = useMemo((): string => {
+    if (!isOpen || !sourceImage || importMode !== 'sprite-sheet') {
       return '';
     }
-    const longestSide = Math.max(previewBuffer.width, previewBuffer.height);
+    return renderSpriteSheetGridPreviewDataUrl(
+      sourceImage.element,
+      sourceImage.width,
+      sourceImage.height,
+      sheetLayout.slices,
+    );
+  }, [isOpen, sourceImage, importMode, sheetLayout.slices]);
+
+  const previewUrl = useMemo((): string => {
+    if (!activePreviewBuffer) {
+      return '';
+    }
+    const longestSide = Math.max(activePreviewBuffer.width, activePreviewBuffer.height);
     const previewScale = Math.max(2, Math.floor(240 / longestSide));
-    return exportBufferToPngDataUrl(previewBuffer, {
+    return exportBufferToPngDataUrl(activePreviewBuffer, {
       scale: previewScale,
       backgroundColor: null,
     });
-  }, [previewBuffer]);
+  }, [activePreviewBuffer]);
 
   const uniqueColorCount = useMemo(
-    () => (previewBuffer ? countUniqueBufferColors(previewBuffer) : 0),
-    [previewBuffer],
+    () => (activePreviewBuffer ? countUniqueBufferColors(activePreviewBuffer) : 0),
+    [activePreviewBuffer],
   );
 
   const opaquePixelCount = useMemo(
-    () => (previewBuffer ? countOpaquePixels(previewBuffer) : 0),
-    [previewBuffer],
+    () => (activePreviewBuffer ? countOpaquePixels(activePreviewBuffer) : 0),
+    [activePreviewBuffer],
   );
 
   const handleLoadFile = async (file: File): Promise<void> => {
@@ -138,20 +320,62 @@ export function ImportModal({
     setErrorMessage(null);
 
     try {
-      const element = await loadImageElementFromFile(file);
+      const [element, gifAnimation] = await Promise.all([
+        loadImageElementFromFile(file),
+        tryDecodeGifFile(file).catch(() => null),
+      ]);
+
       const nextLoaded: LoadedSourceImage = {
         element,
         filename: file.name,
         width: element.naturalWidth,
         height: element.naturalHeight,
+        gifAnimation,
       };
       setSourceImage(nextLoaded);
+      setActiveFrameIndex(0);
 
-      // Default to nearest sampling if the source image is already small pixel art.
-      if (element.naturalWidth <= MAX_GRID_SIZE && element.naturalHeight <= MAX_GRID_SIZE) {
-        setSamplingMode('nearest');
+      const suggested = suggestSpriteSheetGrid(
+        element.naturalWidth,
+        element.naturalHeight,
+      );
+      setSliceColumns(suggested.columns);
+      setSliceRows(suggested.rows);
+      setSliceSpacing(0);
+      setSliceMargin(0);
+
+      if (gifAnimation && gifAnimation.frames.length >= 2) {
+        setImportMode('gif-frames');
+        setIsPreviewPlaying(true);
+        const matched =
+          gifAnimation.width <= MAX_GRID_SIZE && gifAnimation.height <= MAX_GRID_SIZE
+            ? {
+                width: clampGridSize(gifAnimation.width),
+                height: clampGridSize(gifAnimation.height),
+              }
+            : computeProportionalGridSize(
+                gifAnimation.width,
+                gifAnimation.height,
+                Math.max(currentDimensions.width, currentDimensions.height),
+              );
+        setWidthInput(String(matched.width));
+        setHeightInput(String(matched.height));
+        setSamplingMode(
+          gifAnimation.width <= MAX_GRID_SIZE && gifAnimation.height <= MAX_GRID_SIZE
+            ? 'nearest'
+            : 'smooth',
+        );
       } else {
-        setSamplingMode('smooth');
+        setImportMode('single');
+        setSheetPreviewView('grid');
+        if (
+          element.naturalWidth <= MAX_GRID_SIZE &&
+          element.naturalHeight <= MAX_GRID_SIZE
+        ) {
+          setSamplingMode('nearest');
+        } else {
+          setSamplingMode('smooth');
+        }
       }
     } catch (error) {
       setErrorMessage(
@@ -159,6 +383,28 @@ export function ImportModal({
       );
     } finally {
       setIsLoadingFile(false);
+    }
+  };
+
+  const handleChangeImportMode = (nextMode: ImportModalMode): void => {
+    setImportMode(nextMode);
+    setActiveFrameIndex(0);
+    if (nextMode === 'sprite-sheet' && sourceImage) {
+      const layout = computeSpriteSheetSlices(sourceImage.width, sourceImage.height, {
+        columns: sliceColumns,
+        rows: sliceRows,
+        spacing: sliceSpacing,
+        margin: sliceMargin,
+      });
+      if (layout.cellWidth > 0 && layout.cellHeight > 0) {
+        const cellW = Math.round(layout.cellWidth);
+        const cellH = Math.round(layout.cellHeight);
+        if (cellW <= MAX_GRID_SIZE && cellH <= MAX_GRID_SIZE) {
+          setWidthInput(String(clampGridSize(cellW)));
+          setHeightInput(String(clampGridSize(cellH)));
+          setSamplingMode('nearest');
+        }
+      }
     }
   };
 
@@ -200,27 +446,86 @@ export function ImportModal({
     const maxSide = parsedDimensions
       ? Math.max(parsedDimensions.width, parsedDimensions.height)
       : Math.max(currentDimensions.width, currentDimensions.height);
-    const matched = computeProportionalGridSize(
-      sourceImage.width,
-      sourceImage.height,
-      maxSide,
-    );
+
+    const refW =
+      importMode === 'sprite-sheet' && sheetLayout.cellWidth > 0
+        ? sheetLayout.cellWidth
+        : sourceImage.width;
+    const refH =
+      importMode === 'sprite-sheet' && sheetLayout.cellHeight > 0
+        ? sheetLayout.cellHeight
+        : sourceImage.height;
+
+    const matched = computeProportionalGridSize(refW, refH, maxSide);
     setWidthInput(String(matched.width));
     setHeightInput(String(matched.height));
   };
 
-  const handleConfirmImport = (): void => {
-    if (!previewBuffer || !sourceImage) {
+  const handleMatchSliceCellSize = (): void => {
+    if (sheetLayout.cellWidth <= 0 || sheetLayout.cellHeight <= 0) {
       return;
     }
-    onImport(previewBuffer, destination, sourceImage.filename);
+    const matched =
+      sheetLayout.cellWidth <= MAX_GRID_SIZE && sheetLayout.cellHeight <= MAX_GRID_SIZE
+        ? {
+            width: clampGridSize(Math.round(sheetLayout.cellWidth)),
+            height: clampGridSize(Math.round(sheetLayout.cellHeight)),
+          }
+        : computeProportionalGridSize(
+            sheetLayout.cellWidth,
+            sheetLayout.cellHeight,
+            MAX_GRID_SIZE,
+          );
+    setWidthInput(String(matched.width));
+    setHeightInput(String(matched.height));
+  };
+
+  const handleStepFrame = (delta: -1 | 1): void => {
+    if (multiFrames.length <= 1) {
+      return;
+    }
+    setIsPreviewPlaying(false);
+    setActiveFrameIndex((prev) => (prev + delta + multiFrames.length) % multiFrames.length);
+  };
+
+  const canConfirmImport =
+    importMode === 'single'
+      ? singlePreviewBuffer !== null
+      : multiFrames.length > 0 && Boolean(onImportFrames);
+
+  const handleConfirmImport = (): void => {
+    if (!sourceImage) {
+      return;
+    }
+    if (importMode === 'single') {
+      if (!singlePreviewBuffer) {
+        return;
+      }
+      onImport(singlePreviewBuffer, destination, sourceImage.filename);
+      onClose();
+      return;
+    }
+
+    if (multiFrames.length === 0 || !onImportFrames) {
+      return;
+    }
+    const detectedFps =
+      importMode === 'gif-frames'
+        ? sourceImage.gifAnimation?.estimatedFps
+        : undefined;
+    onImportFrames(multiFrames, sourceImage.filename, detectedFps);
     onClose();
   };
+
+  const confirmLabel =
+    importMode === 'single'
+      ? 'Import to Canvas'
+      : `Import ${multiFrames.length} Frame${multiFrames.length === 1 ? '' : 's'} as Tabs`;
 
   return (
     <Modal
       isOpen={isOpen}
-      title="Import Image to Pixel Art"
+      title="Import Image, Sprite Sheet, or Animated GIF"
       titleId="import-modal-title"
       closeLabel="Close Import Dialog"
       wide
@@ -233,10 +538,10 @@ export function ImportModal({
           <button
             type="button"
             className="btn-primary"
-            disabled={!previewBuffer}
+            disabled={!canConfirmImport}
             onClick={handleConfirmImport}
           >
-            Import to Canvas
+            {confirmLabel}
           </button>
         </>
       }
@@ -264,6 +569,18 @@ export function ImportModal({
             sourceFilename={sourceImage.filename}
             sourceWidth={sourceImage.width}
             sourceHeight={sourceImage.height}
+            importMode={importMode}
+            gifFrameCount={sourceImage.gifAnimation?.frames.length ?? 0}
+            gifEstimatedFps={sourceImage.gifAnimation?.estimatedFps ?? 8}
+            gifTruncated={Boolean(sourceImage.gifAnimation?.truncated)}
+            sliceColumns={sliceColumns}
+            sliceRows={sliceRows}
+            sliceSpacing={sliceSpacing}
+            sliceMargin={sliceMargin}
+            skipEmptyFrames={skipEmptyFrames}
+            sliceCellWidth={sheetLayout.cellWidth}
+            sliceCellHeight={sheetLayout.cellHeight}
+            sliceTruncated={sheetLayout.truncated}
             destination={destination}
             widthInput={widthInput}
             heightInput={heightInput}
@@ -273,6 +590,13 @@ export function ImportModal({
             maxColors={maxColors}
             alphaThreshold={alphaThreshold}
             onChangeFile={() => fileInputRef.current?.click()}
+            onChangeImportMode={handleChangeImportMode}
+            onChangeSliceColumns={setSliceColumns}
+            onChangeSliceRows={setSliceRows}
+            onChangeSliceSpacing={setSliceSpacing}
+            onChangeSliceMargin={setSliceMargin}
+            onToggleSkipEmptyFrames={() => setSkipEmptyFrames((prev) => !prev)}
+            onMatchSliceCellSize={handleMatchSliceCellSize}
             onChangeDestination={setDestination}
             onApplyPreset={handleApplyPreset}
             onMatchSourceRatio={handleMatchSourceRatio}
@@ -285,10 +609,21 @@ export function ImportModal({
           />
 
           <ImportPreviewPanel
+            importMode={importMode}
+            sheetPreviewView={sheetPreviewView}
             previewUrl={previewUrl}
-            previewBuffer={previewBuffer}
+            sheetGridPreviewUrl={sheetGridPreviewUrl}
+            previewBuffer={activePreviewBuffer}
+            frameCount={multiFrames.length}
+            activeFrameIndex={safeFrameIndex}
+            isPreviewPlaying={isPreviewPlaying}
+            skippedEmptyCount={slicedSheetResult.skippedEmptyCount}
+            gifEstimatedFps={sourceImage.gifAnimation?.estimatedFps ?? 8}
             uniqueColorCount={uniqueColorCount}
             opaquePixelCount={opaquePixelCount}
+            onChangeSheetPreviewView={setSheetPreviewView}
+            onStepFrame={handleStepFrame}
+            onTogglePreviewPlaying={() => setIsPreviewPlaying((prev) => !prev)}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}

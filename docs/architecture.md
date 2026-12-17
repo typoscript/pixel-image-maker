@@ -69,6 +69,7 @@ pixel-image-maker/
 │   │   ├── exportTransforms.ts    # Transparent-border trim, uniform padding & multi-tab sprite sheet packing
 │   │   ├── freeTransform.ts       # Nearest-Neighbor scaling & RotSprite (8x Scale2x EPX) arbitrary-angle rotation
 │   │   ├── gifExporter.ts         # Pure TS Animated GIF89a LZW encoder with transparency & NETSCAPE2.0 looping
+│   │   ├── gifImporter.ts         # Pure TS GIF87a/89a binary decoder (LZW, interlacing, disposal methods & FPS)
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
 │   │   ├── icoExporter.ts         # Multi-size favicon `.ico` binary packer & square frame renderer
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
@@ -80,6 +81,7 @@ pixel-image-maker/
 │   │   ├── selection.ts           # Rect/Ellipse marquee selection, floating pixel lift/move & delete
 │   │   ├── shading.ts             # Lighten/Darken shading brush with Hue Shift & single-pass stroke tracking
 │   │   ├── shapeTools.ts          # Bresenham line, rectangle, ellipse rasterizers & Shift snap
+│   │   ├── spriteSheetImporter.ts # Sprite sheet grid slicer (Cols x Rows, spacing, margin & empty-frame filter)
 │   │   ├── svgExporter.ts         # Contiguous-run SVG rectangle optimizer & markup serializer
 │   │   ├── symmetry.ts            # Mirror symmetry coordinate expansion (H / V / 4-Way)
 │   │   └── transform.ts           # Horizontal/vertical flip, 90-degree CW/CCW rotation & cyclic wrap offset
@@ -204,6 +206,10 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/imageImporter.ts`**
   - Loads external browser-supported images (`PNG`, `JPG`, `WebP`, `GIF`, `SVG`, `BMP`, `ICO`, `AVIF`) and downsamples them onto an offscreen HTML5 `<canvas>` to any grid size between `8x8` and `100x100`.
   - Supports `contain`, `cover`, and `stretch` fit modes, `smooth` or `nearest` resampling, configurable alpha transparency thresholding, and delegates color reduction to `colorQuantizer.ts`.
+- **`src/engine/gifImporter.ts`**
+  - Pure TypeScript GIF87a/GIF89a binary decoder (`isGifBytes`, `decodeGifLzw`, `decodeGifBytes`, `convertDecodedGifFrameToPixelBuffer`, `tryDecodeGifFile`) supporting Global/Local Color Tables, variable-width LZW decompression, 4-pass interlacing, transparent indices, GIF disposal methods (`0..3`), and automatic FPS estimation (capped safely at 64 frames).
+- **`src/engine/spriteSheetImporter.ts`**
+  - Slices sprite sheet images into uniform cells (`suggestSpriteSheetGrid`, `computeSpriteSheetSlices`, `sliceImageToPixelBuffers`, `renderSpriteSheetGridPreviewDataUrl`) supporting `Columns × Rows`, cell spacing, outer margin, optional empty-frame skipping, and visual grid overlay previews.
 
 ### UI Layer (`src/components/`, `src/hooks/`, `src/constants/`, `src/App.tsx`, `src/index.css`)
 React components own presentation, user input events, and view state, delegating all pixel computation to `src/engine/`.
@@ -254,7 +260,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, per-tab duplicate controls (`Alt+D` for active tab), close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, drag-and-drop reordering, visibility toggles, `Alt+Click` Solo visibility, per-layer Alpha Lock toggles, Blend Mode selector & badges (`Normal` / `Multiply` / `Screen` / `Overlay` / `Add`), inline renaming, opacity slider, duplicate, merge-down, flatten-visible, and delete controls.
 - **`src/components/LivePreviewPanel.tsx`**: Renders a collapsible real-time preview of the composited canvas inside a fixed-height stage at crisp integer scales (`1x`, `2x`, `4x`, `8x`) with dedicated non-overlapping `+/-` zoom buttons over Checkerboard, Dark, or Light backgrounds, multi-tab frame animation playback (`Play`/`Pause`, `1–30 FPS`, clickable frame counter, `Alt+P`), a `3x3` seamless tilemap toggle, and cyclic `Wrap 50%` / `1px` edge-wrap controls in the right inspector sidebar.
-- **`src/components/ImportModal.tsx`** (`src/components/import/`): Coordinates drag-and-drop/file-picker upload (`ImportDropzone`), configuration controls (`ImportControlsPanel`: destination, target grid sizing `8x8`–`100x100` with aspect-ratio matching, fit/sampling/alpha/color-limit), and live pixel-art preview (`ImportPreviewPanel`).
+- **`src/components/ImportModal.tsx`** (`src/components/import/`): Coordinates drag-and-drop/file-picker upload (`ImportDropzone`), configuration controls (`ImportControlsPanel`: `Single Image`, `Sprite Sheet` slicer with `Cols × Rows`/spacing/margin/skip-empty, and `GIF Frames` multi-frame mode with target grid sizing `8x8`–`100x100`, fit/sampling/alpha/color-limit), and live pixel-art, slice-grid overlay, and animated frame scrubber previews (`ImportPreviewPanel`).
 - **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).
 - **`src/components/ExportModal.tsx`** (`src/components/export/`): Coordinates PNG, WebP, JPG, multi-size ICO, optimized SVG, multi-tab Sprite Sheet packing, and multi-tab Animated GIF exports with transparent-border trimming and uniform padding (`0–8px`) via `SpriteSheetOptionsSection`, `AnimatedGifOptionsSection`, `ExportFormatOptions`, `ExportMetaBox`, `ExportPreviewPanel`, and `exportModalUtils`.
 

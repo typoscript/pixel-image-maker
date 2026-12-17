@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPixelBuffer, getPixel, setPixel } from '../../engine/pixelBuffer';
 import {
+  appendImportedFrameTabsInWorkspace,
   applyImportedBufferToStack,
   buildDuplicateDocumentName,
   closeDocumentInWorkspace,
@@ -103,5 +104,32 @@ describe('workspaceState', () => {
     expect(
       buildDuplicateDocumentName('Hero', new Set(['Hero', 'Hero Copy'])),
     ).toBe('Hero Copy 2');
+  });
+
+  it('appends imported animation frames as sequential uniquely named tabs', () => {
+    const initial = createInitialWorkspaceState();
+    const f1 = setPixel(createPixelBuffer(16, 16), 1, 1, '#ff0000');
+    const f2 = setPixel(createPixelBuffer(16, 16), 2, 2, '#00ff00');
+
+    const result = appendImportedFrameTabsInWorkspace(
+      initial,
+      [f1, f2],
+      'walk_cycle.gif',
+      2,
+    );
+    expect(result.firstCreatedId).toBe('doc-2');
+    expect(result.nextDocNumber).toBe(4);
+    expect(result.state.activeDocumentId).toBe('doc-2');
+    expect(result.state.documents.map((doc) => doc.name)).toEqual([
+      'Canvas 1',
+      'walk_cycle 1',
+      'walk_cycle 2',
+    ]);
+    expect(getPixel(result.state.documents[1]!.history.present.layers[0]!.buffer, 1, 1)).toBe(
+      '#ff0000',
+    );
+    expect(getPixel(result.state.documents[2]!.history.present.layers[0]!.buffer, 2, 2)).toBe(
+      '#00ff00',
+    );
   });
 });
