@@ -1,6 +1,8 @@
 @import './styles/tokens.css';
 @import './styles/layout.css';
 @import './styles/panels.css';
+@import './styles/palette.css';
+@import './styles/layers.css';
 @import './styles/canvas.css';
 @import './styles/modals.css';
 

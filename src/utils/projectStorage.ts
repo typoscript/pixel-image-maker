@@ -1,7 +1,6 @@
 /**
- * Pure TypeScript project serialization, validation, `.pim.json` file download,
- * and automatic browser persistence (IndexedDB with localStorage fallback).
- * Keep this module framework-agnostic (zero React dependencies).
+ * Pure TypeScript `.pim.json` project serialization, runtime validation/sanitization,
+ * and file download helpers (zero React dependencies).
  */
 
 import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS } from '../constants/editor';
@@ -22,12 +21,6 @@ import type {
 export const PROJECT_FILE_FORMAT = 'pixel-image-maker-project' as const;
 export const PROJECT_FILE_VERSION = 1 as const;
 export const PROJECT_FILE_EXTENSION = '.pim.json';
-
-const IDB_NAME = 'pixel-image-maker-storage';
-const IDB_VERSION = 1;
-const IDB_STORE_NAME = 'projects';
-const IDB_AUTOSAVE_KEY = 'autosave';
-const LOCAL_STORAGE_FALLBACK_KEY = 'pixel-image-maker.autosave.v1';
 
 export interface SerializedLayer {
   id: string;
@@ -441,127 +434,4 @@ export function downloadProjectFile(
     type: 'application/json;charset=utf-8',
   });
   triggerBlobDownload(blob, filename);
-}
-
-// --- IndexedDB Auto-Save Persistence (with localStorage fallback) ---
-
-function openAutoSaveDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === 'undefined') {
-    return Promise.resolve(null);
-  }
-
-  return new Promise<IDBDatabase | null>((resolve) => {
-    try {
-      const request = indexedDB.open(IDB_NAME, IDB_VERSION);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
-          db.createObjectStore(IDB_STORE_NAME);
-        }
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-function saveToLocalStorageFallback(project: PixelProjectFile): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  try {
-    window.localStorage.setItem(LOCAL_STORAGE_FALLBACK_KEY, JSON.stringify(project));
-  } catch {
-    // Ignore storage quota or privacy-mode errors gracefully.
-  }
-}
-
-function loadFromLocalStorageFallback(): RestoredProjectData | null {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-  try {
-    const raw = window.localStorage.getItem(LOCAL_STORAGE_FALLBACK_KEY);
-    if (!raw) {
-      return null;
-    }
-    const parsed = parseProjectJson(raw);
-    return parsed.ok ? parsed.data : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Persists the current workspace snapshot to IndexedDB (falling back to localStorage
- * when IndexedDB is unavailable) so work survives page refreshes.
- */
-export async function saveAutoSaveProject(project: PixelProjectFile): Promise<boolean> {
-  const db = await openAutoSaveDb();
-  if (!db) {
-    saveToLocalStorageFallback(project);
-    return true;
-  }
-
-  return new Promise<boolean>((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
-      const store = tx.objectStore(IDB_STORE_NAME);
-      store.put(project, IDB_AUTOSAVE_KEY);
-      tx.oncomplete = () => {
-        db.close();
-        resolve(true);
-      };
-      tx.onerror = () => {
-        db.close();
-        saveToLocalStorageFallback(project);
-        resolve(false);
-      };
-    } catch {
-      db.close();
-      saveToLocalStorageFallback(project);
-      resolve(false);
-    }
-  });
-}
-
-/**
- * Loads and validates the most recent auto-saved workspace from IndexedDB
- * (falling back to localStorage). Returns `null` if no valid snapshot exists.
- */
-export async function loadAutoSaveProject(): Promise<RestoredProjectData | null> {
-  const db = await openAutoSaveDb();
-  if (!db) {
-    return loadFromLocalStorageFallback();
-  }
-
-  const rawFromDb = await new Promise<unknown>((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE_NAME, 'readonly');
-      const store = tx.objectStore(IDB_STORE_NAME);
-      const request = store.get(IDB_AUTOSAVE_KEY);
-      request.onsuccess = () => {
-        db.close();
-        resolve(request.result);
-      };
-      request.onerror = () => {
-        db.close();
-        resolve(null);
-      };
-    } catch {
-      db.close();
-      resolve(null);
-    }
-  });
-
-  if (rawFromDb) {
-    const parsed = parseProjectData(rawFromDb);
-    if (parsed.ok) {
-      return parsed.data;
-    }
-  }
-
-  return loadFromLocalStorageFallback();
 }

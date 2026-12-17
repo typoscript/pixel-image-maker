@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, RefObject } from 'react';
 import type { CanvasDocument, SplitLayout } from '../types';
 import {
-  downloadProjectFile,
   loadAutoSaveProject,
-  parseProjectJson,
   saveAutoSaveProject,
+} from '../utils/projectAutoSaveDb';
+import {
+  downloadProjectFile,
+  parseProjectJson,
   serializeWorkspaceToProject,
 } from '../utils/projectStorage';
 import type { StatusNotice } from './useStatusNotice';

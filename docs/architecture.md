@@ -51,7 +51,9 @@ pixel-image-maker/
 │   │   └── toolDefinitions.tsx    # Toolbar drawing tool metadata, shortcut badges & inline SVG icons
 │   ├── engine/
 │   │   ├── __tests__/             # Vitest unit tests for pure graphics engine modules
-│   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> single-buffer & multi-layer renderer
+│   │   ├── canvasCoordinates.ts   # Integer pixel scaling & DOM/grid coordinate conversion helpers
+│   │   ├── canvasOverlays.ts      # Non-destructive grid, major guides, symmetry, selection & trace overlays
+│   │   ├── canvasRenderer.ts      # Crisp HTML5 <canvas> single-buffer, tiled & multi-layer renderer facade
 │   │   ├── clipboard.ts           # Pixel Copy/Cut/Paste, PNG clipboard sync & image paste decoder
 │   │   ├── colorAdjust.ts         # Batch Hue / Saturation / Lightness buffer adjustment engine
 │   │   ├── colorQuantizer.ts      # Weighted median-cut RGB palette quantization
@@ -93,14 +95,17 @@ pixel-image-maker/
 │   │   └── useWorkspaceDocuments.ts # Atomic multi-canvas documents, layers, history & opacity commits
 │   ├── styles/
 │   │   ├── canvas.css             # Document tab bar, canvas viewport, hover outline, and status bar
+│   │   ├── layers.css             # Layers inspector panel, thumbnails, drag indicators & action bar
 │   │   ├── layout.css             # App shell, header, toolbar, workspace grid, and sidebar shell
 │   │   ├── modals.css             # Shared modal shell, Export, Import, and Help dialog styles
-│   │   ├── panels.css             # Size Selector, Palette/Favorites, and Layers inspector panels
+│   │   ├── palette.css            # Favorite slots, FG/BG widget, HSL sliders, swatches & Color Replace
+│   │   ├── panels.css             # Size Selector and Live Preview inspector panel styles
 │   │   └── tokens.css             # Dark & Light theme CSS variables, base resets, and shared form primitives
 │   ├── utils/
 │   │   ├── __tests__/             # Vitest unit tests for storage, split layout, workspace & touch gestures
 │   │   ├── localStorage.ts        # SSR-safe, exception-resilient `localStorage` string & JSON helpers
-│   │   ├── projectStorage.ts      # `.pim.json` project serialization, validation & IndexedDB auto-save
+│   │   ├── projectAutoSaveDb.ts   # IndexedDB browser auto-save persistence with `localStorage` fallback
+│   │   ├── projectStorage.ts      # `.pim.json` project serialization, runtime validation & file download
 │   │   ├── splitLayout.ts         # Pure recursive split-tree helpers (up to 8 panes: 1:1..2x2..4x2)
 │   │   ├── touchGestures.ts       # Pure two-finger midpoint, distance & pinch-step hysteresis math
 │   │   └── workspaceState.ts      # Pure multi-canvas workspace tab, zoom & import state reducers
@@ -160,9 +165,9 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Composites visible layers using Porter-Duff `source-over` alpha blending (`compositeLayers`, `compositeLayerList`) for PNG/SVG export and composite eyedropper sampling.
 - **`src/engine/history.ts`**
   - Manages immutable undo/redo snapshots for both `PixelBuffer` and multi-layer `LayerStack` states (`HistoryStack<T>`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
-- **`src/engine/canvasRenderer.ts`**
-  - Renders the transparency checkerboard, pixel buffer cells, optional non-destructive drag preview overlay (`previewOverlay`), optional tracing reference image overlay (`referenceOverlay`), `3x3` seamless tiled previews (`renderTiledPixelBufferToCanvas`), 1px grid lines, and major tile subdivision guide lines (`4px` / `8px` / `16px`, `getMajorGridLinePositions`, `getNextMajorGridInterval`) onto a single HTML5 `<canvas>` 2D context with `imageSmoothingEnabled = false`.
-  - Translates DOM client pointer coordinates into integer `GridPoint` coordinates (`clientPointToGridPoint` with optional edge clamping, and `clientPointToUnclampedGridPoint` for floating selection moves).
+- **`src/engine/canvasCoordinates.ts`**: Computes crisp integer pixel scale and backing-store canvas dimensions (`getEffectivePixelScale`, `getCanvasDimensions`) and converts between DOM client coordinates and integer grid cells (`clientPointToGridPoint`, `clientPointToUnclampedGridPoint`, `gridPointToCanvasRect`).
+- **`src/engine/canvasOverlays.ts`**: Renders non-destructive overlays onto a 2D canvas context: shape previews, lifted floating selection pixels, dual-stroke dashed marquee outlines, 1px pixel grids, major tile subdivision guide lines (`4px` / `8px` / `16px`, `getMajorGridLinePositions`, `getNextMajorGridInterval`), mirror symmetry axis guides, and tracing reference images.
+- **`src/engine/canvasRenderer.ts`**: Core surface renderer drawing the transparency checkerboard, run-length-batched pixel buffers, `3x3` seamless tiled previews (`renderTiledPixelBufferToCanvas`), and multi-layer stacks (`renderLayerStackToCanvas`) with `imageSmoothingEnabled = false`, while re-exporting public helpers from `canvasCoordinates.ts` and `canvasOverlays.ts`.
 - **`src/engine/svgExporter.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels, and serializes clean SVG markup, Blobs, and Data URLs.
 - **`src/engine/icoExporter.ts`**
@@ -181,7 +186,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/App.tsx`**: Top-level layout and state coordinator connecting `src/engine/`, `src/hooks/`, and `src/components/`.
 - **`src/constants/editor.ts`**: Stores default palettes, favorite defaults, zoom steps, tool labels, and base pixel-scale calculation.
 - **`src/constants/toolCursors.ts`**: Generates high-contrast 24x24 inline SVG cursors with accurate hotspots for each drawing and shape tool (including outline vs. filled badges for Rectangle and Ellipse).
-- **`src/index.css` & `src/styles/*`**: Organizes dark theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), inspector panels (`panels.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
+- **`src/index.css` & `src/styles/*`**: Organizes dark/light theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), Size Selector & Live Preview panels (`panels.css`), Color Palette/Favorites/HSL/Replace (`palette.css`), Layers inspector (`layers.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
 - **`src/hooks/canvasInteractionSessions.ts`**: Pure TypeScript pointer-session union types and stroke/shade/shape/marquee/move-selection/wand transition helpers shared by `useCanvasInteraction.ts`.
 - **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shade` / `shape` / `marquee` / `move-selection`), instant Right-Click eyedropper sampling from any tool, Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
 - **`src/hooks/useCanvasPan.ts`**: Enables smooth scroll-based canvas panning via `Space + Left-Drag` or Middle-Mouse-Button Drag across single and split-view viewports.
@@ -213,7 +218,8 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/SplitPaneView.tsx`**: Renders an individual split pane with a draggable header bar for rearranging panes, duplicate-protected document selector, close button, and per-pane drop preview overlays.
 - **`src/components/StatusBar.tsx`**: Renders the bottom editor status bar showing active canvas size, layer name, active tool/mode, cursor coordinates, hovered pixel hex color, and contextual shortcut hints.
 - **`src/utils/localStorage.ts`**: Framework-agnostic, SSR-safe, exception-resilient string and validated JSON `localStorage` helpers shared across preference/palette hooks and components.
-- **`src/utils/projectStorage.ts`**: Framework-agnostic `.pim.json` workspace serializer, strict runtime JSON validator/sanitizer, file download helper, and IndexedDB auto-save persistence with `localStorage` fallback.
+- **`src/utils/projectAutoSaveDb.ts`**: Framework-agnostic browser auto-save persistence backed by IndexedDB with a safe `localStorage` fallback (`saveAutoSaveProject`, `loadAutoSaveProject`).
+- **`src/utils/projectStorage.ts`**: Framework-agnostic `.pim.json` workspace serializer, strict runtime JSON validator/sanitizer, and file download helper (`serializeWorkspaceToProject`, `parseProjectData`, `parseProjectJson`, `downloadProjectFile`).
 - **`src/utils/splitLayout.ts`**: Framework-agnostic pure tree utilities managing recursive multi-pane split layouts (same-axis flattening for equal splits, cross-axis nesting for `2x2` / `4x2` grids, duplicate-document prevention, drag-to-rearrange `movePaneInLayout`, max-8-pane cap, normalization on pane/tab close, and adjacent pane cycling).
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, drag-and-drop reordering, visibility toggles, `Alt+Click` Solo visibility, per-layer Alpha Lock toggles, inline renaming, opacity slider, duplicate, merge-down, flatten-visible, and delete controls.

@@ -1,102 +1,37 @@
 /**
  * Pure TypeScript HTML5 `<canvas>` renderer for crisp pixel art display.
- * Renders single pixel buffers or multi-layer stacks onto a single canvas element
- * with `imageSmoothingEnabled = false`.
+ * Renders single pixel buffers, 3x3 tiled previews, or multi-layer stacks onto a
+ * single canvas element with `imageSmoothingEnabled = false`.
  */
 
-import type {
-  CanvasPreviewOverlay,
-  CanvasReferenceOverlay,
-  CanvasRenderOptions,
-  CanvasSelectionOverlay,
-  GridDimensions,
-  GridPoint,
-  LayerStack,
-  MajorGridInterval,
-  PixelBuffer,
-} from '../types';
-import { computeDrawPlacement } from './imageImporter';
-import { isWithinBounds } from './pixelBuffer';
+import type { CanvasRenderOptions, LayerStack, PixelBuffer } from '../types';
+import { getEffectivePixelScale } from './canvasCoordinates';
+import {
+  drawGridOverlay,
+  drawPreviewOverlay,
+  drawReferenceOverlay,
+  drawSelectionFloatingPixels,
+  drawSelectionOutline,
+  drawSymmetryGuides,
+} from './canvasOverlays';
+
+export type { CanvasRect } from './canvasCoordinates';
+export {
+  clientPointToGridPoint,
+  clientPointToUnclampedGridPoint,
+  getCanvasDimensions,
+  getEffectivePixelScale,
+  gridPointToCanvasRect,
+} from './canvasCoordinates';
+export {
+  DEFAULT_GRID_LINE_COLOR,
+  DEFAULT_MAJOR_GRID_LINE_COLOR,
+  getMajorGridLinePositions,
+  getNextMajorGridInterval,
+} from './canvasOverlays';
 
 /** Default checkerboard colors indicating transparent pixels. */
 export const DEFAULT_CHECKERBOARD_COLORS = ['#ffffff', '#e5e7eb'] as const;
-
-/** Default grid overlay stroke color. */
-export const DEFAULT_GRID_LINE_COLOR = 'rgba(0, 0, 0, 0.14)';
-
-/** Default major tile subdivision guide line color. */
-export const DEFAULT_MAJOR_GRID_LINE_COLOR = 'rgba(79, 70, 229, 0.58)';
-
-const MAJOR_GRID_CYCLE: readonly MajorGridInterval[] = [0, 4, 8, 16];
-
-/**
- * Cycles the major grid interval (`0 -> 4 -> 8 -> 16 -> 0`).
- */
-export function getNextMajorGridInterval(
-  current: MajorGridInterval,
-): MajorGridInterval {
-  const index = MAJOR_GRID_CYCLE.indexOf(current);
-  return MAJOR_GRID_CYCLE[(index + 1) % MAJOR_GRID_CYCLE.length] ?? 0;
-}
-
-/**
- * Computes interior grid-line indices for a major subdivision interval (`4`, `8`, or `16`).
- */
-export function getMajorGridLinePositions(
-  gridLength: number,
-  interval: MajorGridInterval,
-): number[] {
-  if (interval <= 0 || gridLength <= interval) {
-    return [];
-  }
-  const positions: number[] = [];
-  for (let pos = interval; pos < gridLength; pos += interval) {
-    positions.push(pos);
-  }
-  return positions;
-}
-
-/** Minimum effective cell size (in canvas pixels) at which grid lines are drawn. */
-const MIN_GRID_LINE_CELL_SIZE = 3;
-
-/** Default opacity used when overlaying live shape preview pixels. */
-const DEFAULT_PREVIEW_ALPHA = 0.72;
-
-/**
- * Pixel rectangle in canvas backing-store coordinates.
- */
-export interface CanvasRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/**
- * Computes the crisp integer pixel size of a single grid cell after applying zoom.
- */
-export function getEffectivePixelScale(
-  options: Pick<CanvasRenderOptions, 'pixelScale' | 'zoom'>,
-): number {
-  const baseScale = Number.isFinite(options.pixelScale) ? options.pixelScale : 1;
-  const zoom =
-    options.zoom !== undefined && Number.isFinite(options.zoom) ? options.zoom : 1;
-  return Math.max(1, Math.round(baseScale * zoom));
-}
-
-/**
- * Computes the backing-store pixel dimensions required to render a grid crisply.
- */
-export function getCanvasDimensions(
-  dimensions: GridDimensions,
-  options: Pick<CanvasRenderOptions, 'pixelScale' | 'zoom'>,
-): { width: number; height: number } {
-  const cellSize = getEffectivePixelScale(options);
-  return {
-    width: dimensions.width * cellSize,
-    height: dimensions.height * cellSize,
-  };
-}
 
 function drawCheckerboard(
   ctx: CanvasRenderingContext2D,
@@ -169,237 +104,6 @@ function drawBufferPixels(
   }
 }
 
-function drawPreviewOverlay(
-  ctx: CanvasRenderingContext2D,
-  bounds: GridDimensions,
-  cellSize: number,
-  previewOverlay: CanvasPreviewOverlay,
-  layerOpacity: number = 1,
-): void {
-  if (previewOverlay.points.length === 0 || layerOpacity <= 0) {
-    return;
-  }
-
-  const rawAlpha = previewOverlay.alpha ?? DEFAULT_PREVIEW_ALPHA;
-  const clampedAlpha = Number.isFinite(rawAlpha)
-    ? Math.max(0.05, Math.min(1, rawAlpha))
-    : DEFAULT_PREVIEW_ALPHA;
-
-  ctx.save();
-  ctx.globalAlpha = clampedAlpha * layerOpacity;
-  ctx.fillStyle = previewOverlay.color;
-
-  for (const point of previewOverlay.points) {
-    if (
-      !Number.isInteger(point.x) ||
-      !Number.isInteger(point.y) ||
-      point.x < 0 ||
-      point.y < 0 ||
-      point.x >= bounds.width ||
-      point.y >= bounds.height
-    ) {
-      continue;
-    }
-    ctx.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
-  }
-
-  ctx.restore();
-}
-
-function drawSelectionFloatingPixels(
-  ctx: CanvasRenderingContext2D,
-  bounds: GridDimensions,
-  cellSize: number,
-  selectionOverlay: CanvasSelectionOverlay,
-  layerOpacity: number = 1,
-): void {
-  const { points, floatingPixels } = selectionOverlay;
-  if (!floatingPixels || points.length === 0 || layerOpacity <= 0) {
-    return;
-  }
-
-  const needsAlpha = layerOpacity < 0.999;
-  if (needsAlpha) {
-    ctx.save();
-    ctx.globalAlpha = layerOpacity;
-  }
-
-  let activeFill: string | null = null;
-  for (let i = 0; i < points.length; i += 1) {
-    const color = floatingPixels[i];
-    const point = points[i];
-    if (!color || !point) {
-      continue;
-    }
-    if (
-      !Number.isInteger(point.x) ||
-      !Number.isInteger(point.y) ||
-      point.x < 0 ||
-      point.y < 0 ||
-      point.x >= bounds.width ||
-      point.y >= bounds.height
-    ) {
-      continue;
-    }
-    if (activeFill !== color) {
-      ctx.fillStyle = color;
-      activeFill = color;
-    }
-    ctx.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
-  }
-
-  if (needsAlpha) {
-    ctx.restore();
-  }
-}
-
-function drawSelectionOutline(
-  ctx: CanvasRenderingContext2D,
-  bounds: GridDimensions,
-  cellSize: number,
-  selectionOverlay: CanvasSelectionOverlay,
-): void {
-  if (selectionOverlay.points.length === 0) {
-    return;
-  }
-
-  const selectedSet = new Set<string>();
-  const visiblePoints: GridPoint[] = [];
-
-  for (const point of selectionOverlay.points) {
-    if (
-      point.x < 0 ||
-      point.y < 0 ||
-      point.x >= bounds.width ||
-      point.y >= bounds.height
-    ) {
-      continue;
-    }
-    const key = `${point.x},${point.y}`;
-    if (!selectedSet.has(key)) {
-      selectedSet.add(key);
-      visiblePoints.push(point);
-    }
-  }
-
-  if (visiblePoints.length === 0) {
-    return;
-  }
-
-  const tracePerimeter = (): void => {
-    ctx.beginPath();
-    for (const point of visiblePoints) {
-      const px = point.x * cellSize;
-      const py = point.y * cellSize;
-
-      // Top edge
-      if (!selectedSet.has(`${point.x},${point.y - 1}`)) {
-        ctx.moveTo(px, py + 0.5);
-        ctx.lineTo(px + cellSize, py + 0.5);
-      }
-      // Bottom edge
-      if (!selectedSet.has(`${point.x},${point.y + 1}`)) {
-        ctx.moveTo(px, py + cellSize - 0.5);
-        ctx.lineTo(px + cellSize, py + cellSize - 0.5);
-      }
-      // Left edge
-      if (!selectedSet.has(`${point.x - 1},${point.y}`)) {
-        ctx.moveTo(px + 0.5, py);
-        ctx.lineTo(px + 0.5, py + cellSize);
-      }
-      // Right edge
-      if (!selectedSet.has(`${point.x + 1},${point.y}`)) {
-        ctx.moveTo(px + cellSize - 0.5, py);
-        ctx.lineTo(px + cellSize - 0.5, py + cellSize);
-      }
-    }
-  };
-
-  ctx.save();
-  ctx.lineWidth = 1.5;
-
-  // High-contrast dual-stroke dashed marquee border (visible on both light and dark pixels).
-  tracePerimeter();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-  ctx.setLineDash([]);
-  ctx.stroke();
-
-  tracePerimeter();
-  ctx.strokeStyle = '#111827';
-  ctx.setLineDash([4, 4]);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawGridOverlay(
-  ctx: CanvasRenderingContext2D,
-  gridWidth: number,
-  gridHeight: number,
-  cellSize: number,
-  options: CanvasRenderOptions,
-): void {
-  const canvasWidth = gridWidth * cellSize;
-  const canvasHeight = gridHeight * cellSize;
-
-  if (options.showGrid && cellSize >= MIN_GRID_LINE_CELL_SIZE) {
-    ctx.strokeStyle = options.gridLineColor ?? DEFAULT_GRID_LINE_COLOR;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-
-    for (let x = 1; x < gridWidth; x += 1) {
-      const lineX = x * cellSize + 0.5;
-      ctx.moveTo(lineX, 0);
-      ctx.lineTo(lineX, canvasHeight);
-    }
-
-    for (let y = 1; y < gridHeight; y += 1) {
-      const lineY = y * cellSize + 0.5;
-      ctx.moveTo(0, lineY);
-      ctx.lineTo(canvasWidth, lineY);
-    }
-
-    ctx.stroke();
-  }
-
-  const majorInterval = options.majorGridInterval ?? 0;
-  if (majorInterval <= 0) {
-    return;
-  }
-
-  const xLines = getMajorGridLinePositions(gridWidth, majorInterval);
-  const yLines = getMajorGridLinePositions(gridHeight, majorInterval);
-  if (xLines.length === 0 && yLines.length === 0) {
-    return;
-  }
-
-  const traceMajorLines = (): void => {
-    ctx.beginPath();
-    for (const x of xLines) {
-      const lineX = x * cellSize + 0.5;
-      ctx.moveTo(lineX, 0);
-      ctx.lineTo(lineX, canvasHeight);
-    }
-    for (const y of yLines) {
-      const lineY = y * cellSize + 0.5;
-      ctx.moveTo(0, lineY);
-      ctx.lineTo(canvasWidth, lineY);
-    }
-    ctx.stroke();
-  };
-
-  // Dual-pass subtle contrast stroke so major tile guides stay readable on both dark & light pixels.
-  ctx.save();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
-  traceMajorLines();
-
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = DEFAULT_MAJOR_GRID_LINE_COLOR;
-  traceMajorLines();
-  ctx.restore();
-}
-
 function prepareCanvasSurface(
   ctx: CanvasRenderingContext2D,
   gridWidth: number,
@@ -417,49 +121,6 @@ function prepareCanvasSurface(
   }
 
   ctx.imageSmoothingEnabled = false;
-}
-
-function drawSymmetryGuides(
-  ctx: CanvasRenderingContext2D,
-  gridWidth: number,
-  gridHeight: number,
-  cellSize: number,
-  options: CanvasRenderOptions,
-): void {
-  const mode = options.symmetryMode ?? 'none';
-  if (mode === 'none') {
-    return;
-  }
-
-  const canvasWidth = gridWidth * cellSize;
-  const canvasHeight = gridHeight * cellSize;
-  const centerX = Math.floor((gridWidth * cellSize) / 2) + 0.5;
-  const centerY = Math.floor((gridHeight * cellSize) / 2) + 0.5;
-
-  const strokeAxis = (): void => {
-    ctx.beginPath();
-    if (mode === 'horizontal' || mode === 'both') {
-      ctx.moveTo(centerX, 0);
-      ctx.lineTo(centerX, canvasHeight);
-    }
-    if (mode === 'vertical' || mode === 'both') {
-      ctx.moveTo(0, centerY);
-      ctx.lineTo(canvasWidth, centerY);
-    }
-    ctx.stroke();
-  };
-
-  ctx.save();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(13, 16, 23, 0.72)';
-  ctx.setLineDash([6, 4]);
-  strokeAxis();
-
-  ctx.lineWidth = 1.25;
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.95)';
-  ctx.setLineDash([6, 4]);
-  strokeAxis();
-  ctx.restore();
 }
 
 /**
@@ -515,57 +176,6 @@ export function renderTiledPixelBufferToCanvas(
       ctx.restore();
     }
   }
-}
-
-function drawReferenceOverlay(
-  ctx: CanvasRenderingContext2D,
-  gridWidth: number,
-  gridHeight: number,
-  cellSize: number,
-  referenceOverlay: CanvasReferenceOverlay | null | undefined,
-  placement: 'behind' | 'above',
-): void {
-  if (
-    !referenceOverlay ||
-    !referenceOverlay.visible ||
-    referenceOverlay.placement !== placement ||
-    referenceOverlay.opacity <= 0
-  ) {
-    return;
-  }
-
-  const { image } = referenceOverlay;
-  if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0) {
-    return;
-  }
-
-  const canvasWidth = gridWidth * cellSize;
-  const canvasHeight = gridHeight * cellSize;
-  const drawRect = computeDrawPlacement(
-    image.naturalWidth,
-    image.naturalHeight,
-    canvasWidth,
-    canvasHeight,
-    referenceOverlay.fitMode,
-  );
-
-  ctx.save();
-  ctx.globalAlpha = Math.max(0.05, Math.min(0.95, referenceOverlay.opacity));
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(
-    image,
-    drawRect.sx,
-    drawRect.sy,
-    drawRect.sw,
-    drawRect.sh,
-    drawRect.dx,
-    drawRect.dy,
-    drawRect.dw,
-    drawRect.dh,
-  );
-  ctx.restore();
-  ctx.imageSmoothingEnabled = false;
 }
 
 /**
@@ -638,93 +248,4 @@ export function renderLayerStackToCanvas(
   if (options.selectionOverlay) {
     drawSelectionOutline(ctx, stack, cellSize, options.selectionOverlay);
   }
-}
-
-/**
- * Maps client pointer coordinates on the canvas element to unclamped integer grid coordinates.
- * Useful when dragging floating selections past canvas edges.
- */
-export function clientPointToUnclampedGridPoint(
-  canvas: HTMLCanvasElement,
-  dimensions: GridDimensions,
-  clientX: number,
-  clientY: number,
-): GridPoint | null {
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) {
-    return null;
-  }
-  return {
-    x: Math.floor(((clientX - rect.left) / rect.width) * dimensions.width),
-    y: Math.floor(((clientY - rect.top) / rect.height) * dimensions.height),
-  };
-}
-
-/**
- * Maps client pointer coordinates on the canvas element to integer pixel grid coordinates.
- * Automatically accounts for CSS scaling and zoom via `getBoundingClientRect()`.
- * When `clampToBounds` is `true`, out-of-bounds coordinates are clamped to the nearest edge cell.
- */
-export function clientPointToGridPoint(
-  canvas: HTMLCanvasElement,
-  dimensions: GridDimensions,
-  clientX: number,
-  clientY: number,
-  clampToBounds: boolean = false,
-): GridPoint | null {
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) {
-    return null;
-  }
-
-  const relativeX = clientX - rect.left;
-  const relativeY = clientY - rect.top;
-
-  if (
-    !clampToBounds &&
-    (relativeX < 0 ||
-      relativeY < 0 ||
-      relativeX >= rect.width ||
-      relativeY >= rect.height)
-  ) {
-    return null;
-  }
-
-  const rawX = Math.floor((relativeX / rect.width) * dimensions.width);
-  const rawY = Math.floor((relativeY / rect.height) * dimensions.height);
-
-  if (clampToBounds) {
-    return {
-      x: Math.max(0, Math.min(dimensions.width - 1, rawX)),
-      y: Math.max(0, Math.min(dimensions.height - 1, rawY)),
-    };
-  }
-
-  if (
-    !isWithinBounds(
-      { width: dimensions.width, height: dimensions.height, pixels: [] },
-      rawX,
-      rawY,
-    )
-  ) {
-    return null;
-  }
-
-  return { x: rawX, y: rawY };
-}
-
-/**
- * Maps a grid coordinate to its pixel rectangle in canvas backing-store coordinates.
- */
-export function gridPointToCanvasRect(
-  point: GridPoint,
-  options: Pick<CanvasRenderOptions, 'pixelScale' | 'zoom'>,
-): CanvasRect {
-  const cellSize = getEffectivePixelScale(options);
-  return {
-    x: Math.trunc(point.x) * cellSize,
-    y: Math.trunc(point.y) * cellSize,
-    width: cellSize,
-    height: cellSize,
-  };
 }
