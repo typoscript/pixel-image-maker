@@ -239,6 +239,7 @@ export function startShadeSession(
   point: GridPoint,
   altKey: boolean,
   toolOptions: CanvasToolOptions,
+  connectFrom?: GridPoint,
 ): ShadeSession {
   const effectiveMode: ShadeMode = altKey
     ? toolOptions.shadeMode === 'darken'
@@ -248,7 +249,7 @@ export function startShadeSession(
   const visitedIndices = new Set<number>();
   const initialShade = shadeStrokeSegment(
     activeLayerBuffer,
-    point,
+    connectFrom ?? point,
     point,
     { mode: effectiveMode, hueShift: toolOptions.shadeHueShift },
     visitedIndices,
@@ -297,6 +298,7 @@ export function startStrokeSession(
   tool: 'pencil' | 'eraser',
   point: GridPoint,
   toolOptions: CanvasToolOptions,
+  connectFrom?: GridPoint,
 ): StrokeSession {
   const usePixelPerfect =
     tool === 'pencil' &&
@@ -304,12 +306,35 @@ export function startStrokeSession(
     toolOptions.brushSize === 1 &&
     !toolOptions.ditherMode;
 
+  if (usePixelPerfect && connectFrom) {
+    const linePoints = getBresenhamLinePoints(connectFrom, point);
+    const cleanPoints = filterPixelPerfectPoints(linePoints);
+    const initialResult = drawPixelPoints(
+      activeLayerBuffer,
+      cleanPoints,
+      toolOptions.activeColor,
+      toolOptions.symmetryMode,
+      activeLayerAlphaLock,
+    );
+
+    return {
+      kind: 'stroke',
+      tool,
+      baseBuffer: activeLayerBuffer,
+      draftBuffer: initialResult.buffer,
+      rawPath: linePoints,
+      usePixelPerfect,
+      lastPoint: point,
+      changed: initialResult.changed,
+    };
+  }
+
   const initialResult = applyDrawingTool(
     activeLayerBuffer,
     tool,
     point,
     toolOptions.activeColor,
-    undefined,
+    connectFrom,
     toolOptions.shapeFillMode,
     false,
     toolOptions.symmetryMode,

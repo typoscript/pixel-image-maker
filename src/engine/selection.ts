@@ -30,6 +30,13 @@ export interface SelectionMutationResult {
   changed: boolean;
 }
 
+export interface SelectionBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 function isPointInsideGrid(point: GridPoint, bounds: GridDimensions): boolean {
   return (
     Number.isInteger(point.x) &&
@@ -206,6 +213,42 @@ export function getTranslatedSelectionPoints(selection: PixelSelection): GridPoi
     x: point.x + selection.offsetX,
     y: point.y + selection.offsetY,
   }));
+}
+
+/**
+ * Computes the clipped integer bounding box of a selection inside `canvasBounds`.
+ * Returns `null` if no selected pixels lie inside the canvas.
+ */
+export function getSelectionBounds(
+  selection: PixelSelection,
+  canvasBounds: GridDimensions,
+): SelectionBounds | null {
+  const points = getTranslatedSelectionPoints(selection);
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  for (const point of points) {
+    if (!isPointInsideGrid(point, canvasBounds)) {
+      continue;
+    }
+    if (point.x < minX) minX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y > maxY) maxY = point.y;
+  }
+
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return null;
+  }
+
+  return {
+    x: minX,
+    y: minY,
+    width: maxX - minX + 1,
+    height: maxY - minY + 1,
+  };
 }
 
 /**

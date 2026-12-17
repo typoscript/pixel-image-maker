@@ -152,6 +152,54 @@ export function resizePixelBuffer(
 /**
  * Clears all pixels in a buffer back to transparent (`null`).
  */
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Crops a pixel buffer to the given integer rectangle, clamping output dimensions
+ * into `[MIN_GRID_SIZE, MAX_GRID_SIZE]` (padding right/bottom with transparency if smaller than `8x8`).
+ */
+export function cropPixelBuffer(
+  buffer: PixelBuffer,
+  rect: CropRect,
+): PixelBuffer {
+  const originX = Math.trunc(rect.x);
+  const originY = Math.trunc(rect.y);
+  const rawWidth = Math.max(1, Math.trunc(rect.width));
+  const rawHeight = Math.max(1, Math.trunc(rect.height));
+
+  const nextWidth = clampGridSize(rawWidth);
+  const nextHeight = clampGridSize(rawHeight);
+  const nextPixels = new Array<PixelColor>(nextWidth * nextHeight).fill(null);
+
+  const copyWidth = Math.min(rawWidth, nextWidth);
+  const copyHeight = Math.min(rawHeight, nextHeight);
+
+  for (let y = 0; y < copyHeight; y += 1) {
+    const srcY = originY + y;
+    if (srcY < 0 || srcY >= buffer.height) {
+      continue;
+    }
+    for (let x = 0; x < copyWidth; x += 1) {
+      const srcX = originX + x;
+      if (srcX < 0 || srcX >= buffer.width) {
+        continue;
+      }
+      nextPixels[y * nextWidth + x] = buffer.pixels[srcY * buffer.width + srcX] ?? null;
+    }
+  }
+
+  return {
+    width: nextWidth,
+    height: nextHeight,
+    pixels: nextPixels,
+  };
+}
+
 export function clearPixelBuffer(buffer: PixelBuffer): PixelBuffer {
   return createPixelBuffer(buffer.width, buffer.height, null);
 }

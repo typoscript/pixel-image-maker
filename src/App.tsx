@@ -90,6 +90,7 @@ export function App() {
     redo,
     clearLayer,
     changeDimensions,
+    cropToRect,
     importBuffer,
     selectActiveLayer,
     addNewLayer,
@@ -143,6 +144,7 @@ export function App() {
     outlineConnectivity: tools.outlineConnectivity,
     setSelection,
     commitActiveLayerBuffer,
+    cropCanvasToRect: cropToRect,
     activateSelectTool,
     showNotice,
   });
@@ -406,6 +408,7 @@ export function App() {
     onCommitSelection: () => commitActiveSelection(selection),
     onCancelSelection: edits.clearSelection,
     onDeleteSelection: edits.deleteSelection,
+    onCropToSelection: edits.cropToSelectionAction,
     onApplyAutoOutline: edits.applyAutoOutlineAction,
     onTransform: edits.transformAction,
     onSwapColors: tools.swapColors,
@@ -517,6 +520,7 @@ export function App() {
         onChangeSelectionShape={tools.setSelectionShape}
         onCycleSymmetryMode={tools.cycleSymmetryMode}
         onTransform={edits.transformAction}
+        onCropToSelection={edits.cropToSelectionAction}
         onOpenAdjustColor={handleOpenAdjustColor}
         onChangeOutlineColor={tools.setOutlineColor}
         onApplyAutoOutline={edits.applyAutoOutlineAction}

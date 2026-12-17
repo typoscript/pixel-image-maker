@@ -3,6 +3,7 @@ import {
   addLayer,
   compositeLayers,
   createLayerStack,
+  cropLayerStack,
   deleteLayer,
   duplicateLayer,
   flattenVisibleLayers,
@@ -125,5 +126,32 @@ describe('layers', () => {
     expect(flattened.layers).toHaveLength(1);
     expect(getPixel(getActiveLayer(flattened).buffer, 0, 0)).toBe('#0000ff');
     expect(getPixel(getActiveLayer(flattened).buffer, 1, 1)).toBe('#ff0000');
+  });
+
+  it('crops all layers in a stack to a bounding rectangle and enforces minimum 8x8 dimensions', () => {
+    let stack = createLayerStack(16, 16, 'Base');
+    stack = updateActiveLayerBuffer(
+      stack,
+      setPixel(createPixelBuffer(16, 16), 4, 5, '#ff0000'),
+    );
+    stack = addLayer(stack, 'Overlay');
+    stack = updateActiveLayerBuffer(
+      stack,
+      setPixel(createPixelBuffer(16, 16), 6, 7, '#00ff00'),
+    );
+
+    const cropped = cropLayerStack(stack, { x: 4, y: 5, width: 10, height: 9 });
+    expect(cropped.width).toBe(10);
+    expect(cropped.height).toBe(9);
+    expect(getPixel(cropped.layers[0]!.buffer, 0, 0)).toBe('#ff0000');
+    expect(getPixel(cropped.layers[1]!.buffer, 2, 2)).toBe('#00ff00');
+
+    // Cropping a 4x4 region pads up to MIN_GRID_SIZE (8x8) with transparency while keeping (0,0) aligned.
+    const smallCrop = cropLayerStack(stack, { x: 4, y: 5, width: 4, height: 4 });
+    expect(smallCrop.width).toBe(8);
+    expect(smallCrop.height).toBe(8);
+    expect(getPixel(smallCrop.layers[0]!.buffer, 0, 0)).toBe('#ff0000');
+    expect(getPixel(smallCrop.layers[1]!.buffer, 2, 2)).toBe('#00ff00');
+    expect(getPixel(smallCrop.layers[0]!.buffer, 7, 7)).toBeNull();
   });
 });

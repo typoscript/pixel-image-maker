@@ -118,4 +118,51 @@ describe('canvasInteractionSessions', () => {
     expect(advanceShadeSession(shade, { x: 3, y: 3 }, BASE_TOOL_OPTIONS)).toBe(false);
     expect(getPixel(shade.draftBuffer, 3, 3)).toBe(afterFirstPass);
   });
+
+  it('connects straight lines from a previous anchor on Shift+Click for pencil, eraser, and shade', () => {
+    const empty = createPixelBuffer(8, 8);
+    const penLine = startStrokeSession(
+      empty,
+      false,
+      'pencil',
+      { x: 5, y: 1 },
+      BASE_TOOL_OPTIONS,
+      { x: 1, y: 1 },
+    );
+    expect(penLine.changed).toBe(true);
+    for (let x = 1; x <= 5; x += 1) {
+      expect(getPixel(penLine.draftBuffer, x, 1)).toBe('#ff0000');
+    }
+
+    // Shift+Click eraser clears the entire straight segment between anchor and click.
+    const erasedLine = startStrokeSession(
+      penLine.draftBuffer,
+      false,
+      'eraser',
+      { x: 5, y: 1 },
+      BASE_TOOL_OPTIONS,
+      { x: 2, y: 1 },
+    );
+    expect(getPixel(erasedLine.draftBuffer, 1, 1)).toBe('#ff0000');
+    for (let x = 2; x <= 5; x += 1) {
+      expect(getPixel(erasedLine.draftBuffer, x, 1)).toBeNull();
+    }
+
+    // Shift+Click shade darkens every opaque pixel along the straight line once.
+    let bar = createPixelBuffer(8, 8);
+    for (let x = 1; x <= 4; x += 1) {
+      bar = setPixel(bar, x, 3, '#808080');
+    }
+    const shadedLine = startShadeSession(
+      bar,
+      { x: 4, y: 3 },
+      false,
+      BASE_TOOL_OPTIONS,
+      { x: 1, y: 3 },
+    );
+    expect(shadedLine.changed).toBe(true);
+    for (let x = 1; x <= 4; x += 1) {
+      expect(getPixel(shadedLine.draftBuffer, x, 3)).not.toBe('#808080');
+    }
+  });
 });

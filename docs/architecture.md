@@ -134,7 +134,7 @@ pixel-image-maker/
 All modules under `src/engine/` must remain pure TypeScript with zero React dependencies.
 
 - **`src/engine/pixelBuffer.ts`**
-  - Creates, clones, clears, validates bounds on, reads, updates, counts opaque pixels in, parses user dimension inputs for, and resizes flat row-major `PixelBuffer` instances.
+  - Creates, clones, clears, validates bounds on, reads, updates, counts opaque pixels in, parses user dimension inputs for, crops (`cropPixelBuffer`), and resizes flat row-major `PixelBuffer` instances.
   - Enforces grid dimensions within `[8, 100]`.
 - **`src/engine/colorUtils.ts`**
   - Validates and normalizes hex color strings (`isValidHexColor`, `normalizeHexColor`), maintains MRU recent color lists (`pushRecentColor`, `MAX_RECENT_COLORS`), and converts cleanly between RGB, HSL, and `#rrggbb` (`rgbToHex`, `parseHexRgb`, `rgbToHsl`, `hslToRgb`, `hexToHsl`, `hslToHex`).
@@ -154,7 +154,7 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Extracts unique opaque colors sorted by frequency from a `PixelBuffer` (`extractPaletteFromBuffer`) and performs atomic exact-color replacement across the active layer or scoped to a selection mask (`replaceColorInBuffer`).
 - **`src/engine/selection.ts`**
   - Reuses `getRectanglePixels` and `getEllipsePixels` from `shapeTools.ts` for marquee masks (`createSelectionFromBounds`, `createFullCanvasSelection`) and provides iterative 4-connected Magic Wand flood selection (`createWandSelection`, supporting both same-color regions and `Shift+Click` whole-shape selection).
-  - Handles lifting pixels off the active layer (cut or `Alt+Drag` duplicate), translating selections (`translateSelection`), committing floating pixels while preserving underlying pixels through transparent holes (`commitSelectionToBuffer`), and deleting selected regions (`deleteSelectionFromBuffer`).
+  - Handles lifting pixels off the active layer (cut or `Alt+Drag` duplicate), computing clipped selection bounding boxes (`getSelectionBounds`), translating selections (`translateSelection`), committing floating pixels while preserving underlying pixels through transparent holes (`commitSelectionToBuffer`), and deleting selected regions (`deleteSelectionFromBuffer`).
 - **`src/engine/clipboard.ts`**
   - Extracts lossless `PixelClipboardData` from active selections (including floating pixels) or full active layers (`copySelectionToClipboard`, `cutSelectionToClipboard`), creates floating `PixelSelection` pastes preserving original coordinates or centering across different canvas sizes (`createPastedSelection`), exports `1x` transparent PNG blobs for system clipboard sync (`exportClipboardToPngBlob`), and decodes pasted external image files (`decodeImageFileToClipboardData`).
 - **`src/engine/drawingTools.ts`**
@@ -162,7 +162,7 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/shading.ts`**
   - Performs single-pass-per-stroke pixel darkening and lightening (`shadeHexColor`, `shadeStrokeSegment`) with optional pixel-art Hue Shifting (warmer highlights toward yellow, cooler shadows toward indigo), supporting brush sizes (`1..8px`), mirror symmetry, and 2x2 dithering while preserving transparent pixels.
 - **`src/engine/layers.ts`**
-  - Manages ordered bottom-to-top `LayerStack` operations (`addLayer`, `duplicateLayer`, `deleteLayer`, `renameLayer`, `setLayerVisibility`, `soloLayerVisibility`, `setLayerAlphaLock`, `setLayerOpacity`, `moveLayer`, `reorderLayer`, `mergeLayerDown`, `flattenVisibleLayers`, `resizeLayerStack`, `clearActiveLayer`, `updateActiveLayerBuffer`).
+  - Manages ordered bottom-to-top `LayerStack` operations (`addLayer`, `duplicateLayer`, `deleteLayer`, `renameLayer`, `setLayerVisibility`, `soloLayerVisibility`, `setLayerAlphaLock`, `setLayerOpacity`, `moveLayer`, `reorderLayer`, `mergeLayerDown`, `flattenVisibleLayers`, `resizeLayerStack`, `cropLayerStack`, `clearActiveLayer`, `updateActiveLayerBuffer`).
   - Composites visible layers using Porter-Duff `source-over` alpha blending (`compositeLayers`, `compositeLayerList`) for PNG/SVG export and composite eyedropper sampling.
 - **`src/engine/history.ts`**
   - Manages immutable undo/redo snapshots for both `PixelBuffer` and multi-layer `LayerStack` states (`HistoryStack<T>`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
@@ -191,7 +191,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/constants/toolCursors.ts`**: Generates high-contrast 24x24 inline SVG cursors with accurate hotspots for each drawing and shape tool (including outline vs. filled badges for Rectangle and Ellipse).
 - **`src/index.css` & `src/styles/*`**: Organizes dark/light theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), Size Selector & Live Preview panels (`panels.css`), Color Palette/Favorites/HSL/Replace (`palette.css`), Layers inspector (`layers.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
 - **`src/hooks/canvasInteractionSessions.ts`**: Pure TypeScript pointer-session union types and stroke/shade/shape/marquee/move-selection/wand transition helpers shared by `useCanvasInteraction.ts`.
-- **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shade` / `shape` / `marquee` / `move-selection`), instant Right-Click eyedropper sampling from any tool, Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
+- **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shade` / `shape` / `marquee` / `move-selection`), `Shift+Click` straight-line continuation from the last stroke anchor (Pen/Eraser/Shade), instant Right-Click eyedropper sampling from any tool, Shift-key aspect-snap listeners, and live non-destructive canvas redraw synchronization.
 - **`src/hooks/useCanvasPan.ts`**: Enables smooth scroll-based canvas panning via `Space + Left-Drag` or Middle-Mouse-Button Drag across single and split-view viewports.
 - **`src/hooks/useCanvasTouchGestures.ts`**: Tracks multi-touch pointers in the capture phase for two-finger pinch-to-zoom and two-finger panning on tablets/mobile, cancelling accidental first-finger strokes automatically when a second finger lands.
 - **`src/hooks/useCanvasWheelZoom.ts`**: Reusable React hook intercepting `Ctrl/Cmd + Wheel` and trackpad pinch gestures on the canvas viewport for canvas-only zoom.

@@ -103,6 +103,10 @@ export function useCanvasInteraction({
   } = toolOptions;
 
   const sessionRef = useRef<InteractionSession>(IDLE_SESSION);
+  const lastStrokeAnchorRef = useRef<{
+    tool: 'pencil' | 'eraser' | 'shade';
+    point: GridPoint;
+  } | null>(null);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
   const [isRightClickSampling, setIsRightClickSampling] = useState<boolean>(false);
 
@@ -200,6 +204,7 @@ export function useCanvasInteraction({
   // Cancel any stale session if the active layer or canvas dimensions change externally.
   useEffect(() => {
     sessionRef.current = IDLE_SESSION;
+    lastStrokeAnchorRef.current = null;
     setIsRightClickSampling(false);
   }, [layerStack.activeLayerId, layerStack.width, layerStack.height]);
 
@@ -322,6 +327,12 @@ export function useCanvasInteraction({
           if (cancel) {
             renderSelectionState(selection);
             return;
+          }
+          if (session.lastPoint) {
+            lastStrokeAnchorRef.current = {
+              tool: session.kind === 'shade' ? 'shade' : session.tool,
+              point: session.lastPoint,
+            };
           }
           if (session.changed) {
             onCommitActiveLayerBuffer(session.draftBuffer);
@@ -458,11 +469,16 @@ export function useCanvasInteraction({
     }
 
     if (activeTool === 'shade') {
+      const connectFrom =
+        event.shiftKey && lastStrokeAnchorRef.current?.tool === 'shade'
+          ? lastStrokeAnchorRef.current.point
+          : undefined;
       const shadeSession = startShadeSession(
         activeLayerBuffer,
         point,
         event.altKey,
         toolOptions,
+        connectFrom,
       );
       sessionRef.current = shadeSession;
       if (shadeSession.changed) {
@@ -471,12 +487,17 @@ export function useCanvasInteraction({
       return;
     }
 
+    const connectFrom =
+      event.shiftKey && lastStrokeAnchorRef.current?.tool === activeTool
+        ? lastStrokeAnchorRef.current.point
+        : undefined;
     const strokeSession = startStrokeSession(
       activeLayerBuffer,
       activeLayerAlphaLock,
       activeTool,
       point,
       toolOptions,
+      connectFrom,
     );
     sessionRef.current = strokeSession;
     if (strokeSession.changed) {

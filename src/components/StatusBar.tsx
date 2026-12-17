@@ -175,8 +175,10 @@ export function StatusBar({
         )}
         <span>
           {selection
-            ? `Selected ${selection.basePoints.length} px · Ctrl+C/X Copy/Cut · Shift+H/V/L/R Flip/Rotate · Enter apply · Esc cancel`
-            : 'Right-Click Eyedropper · Space+Drag Pan · Ctrl+C/X/V Copy/Paste · ? Help'}
+            ? `Selected ${selection.basePoints.length} px · Shift+K Crop · Shift+H/V/L/R Flip/Rotate · Enter apply · Esc cancel`
+            : activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade'
+              ? 'Shift+Click Line · Right-Click Eyedropper · Space+Drag Pan · ? Help'
+              : 'Right-Click Eyedropper · Space+Drag Pan · Ctrl+C/X/V Copy/Paste · ? Help'}
         </span>
       </div>
     </footer>

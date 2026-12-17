@@ -24,12 +24,12 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Drawing, Shading, Dither & Mirror Symmetry',
     description:
-      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert). Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for 2x2 Dither checkerboard shading, or press Y to cycle Mirror Symmetry.',
+      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert), or Shift+Click to connect straight lines from your last stroke point. Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for 2x2 Dither checkerboard shading, or press Y to cycle Mirror Symmetry.',
   },
   {
-    title: 'Select, Transform & Auto Outline',
+    title: 'Select, Transform, Crop & Auto Outline',
     description:
-      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape) or Ctrl/Cmd+A. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs (plus external clipboard images). Flip or rotate selections or active layers with Shift+H / Shift+V / Shift+L / Shift+R, drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate), or press Auto Outline (O) for a 1px border.',
+      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape) or Ctrl/Cmd+A. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs (plus external clipboard images). Flip or rotate selections or active layers with Shift+H / Shift+V / Shift+L / Shift+R, crop the whole canvas to a selection with Crop (Shift+K), drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate), or press Auto Outline (O) for a 1px border.',
   },
   {
     title: 'Color Palettes, HSL Sliders & Adjustments',
@@ -93,8 +93,10 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl/Cmd', '+', 'C'], action: 'Copy selection or active layer' },
       { keys: ['Ctrl/Cmd', '+', 'X'], action: 'Cut selection or active layer' },
       { keys: ['Ctrl/Cmd', '+', 'V'], action: 'Paste pixels (or external image)' },
+      { keys: ['Shift', '+', 'Click'], action: 'Connect straight line (Pen / Eraser / Shade)' },
       { keys: ['Shift', '+', 'H / V'], action: 'Flip selection or layer H / V' },
       { keys: ['Shift', '+', 'L / R'], action: 'Rotate selection or layer 90° CCW / CW' },
+      { keys: ['Shift', '+', 'K'], action: 'Crop canvas to active selection bounds' },
       { keys: ['Ctrl/Cmd', '+', 'U'], action: 'Adjust Hue / Saturation / Lightness (HSL)' },
       { keys: ['Arrows'], action: 'Nudge selection 1px (Shift: 5px)' },
       { keys: ['Enter', '/', 'Del'], action: 'Apply / Delete active selection' },

@@ -8,6 +8,7 @@ import type {
 import {
   AutoOutlineIcon,
   ChevronDownIcon,
+  CropIcon,
   FlipHorizontalIcon,
   FlipVerticalIcon,
   HslIcon,
@@ -40,6 +41,7 @@ export interface CanvasTransformControlsProps {
   hasSelection: boolean;
   onCycleSymmetryMode: () => void;
   onTransform: (action: TransformAction) => void;
+  onCropToSelection: () => void;
   onOpenAdjustColor: () => void;
   onChangeOutlineColor: (color: HexColor) => void;
   onApplyAutoOutline: () => void;
@@ -60,6 +62,7 @@ export function CanvasTransformControls({
   hasSelection,
   onCycleSymmetryMode,
   onTransform,
+  onCropToSelection,
   onOpenAdjustColor,
   onChangeOutlineColor,
   onApplyAutoOutline,
@@ -123,6 +126,21 @@ export function CanvasTransformControls({
           onClick={() => onTransform('rotate-cw')}
         >
           <RotateCwIcon />
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn"
+          disabled={!hasSelection}
+          title={
+            hasSelection
+              ? 'Crop entire canvas to the active selection bounds (Shift+K)'
+              : 'Make a selection first to Crop canvas to Selection (Shift+K)'
+          }
+          aria-label="Crop to Selection"
+          onClick={onCropToSelection}
+        >
+          <CropIcon />
+          <span>Crop</span>
         </button>
       </div>
 

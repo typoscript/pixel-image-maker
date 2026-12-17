@@ -38,6 +38,7 @@ export interface ToolOptionsBarProps {
   onChangeSelectionShape: (shape: SelectionShape) => void;
   onCycleSymmetryMode: () => void;
   onTransform: (action: TransformAction) => void;
+  onCropToSelection: () => void;
   onOpenAdjustColor: () => void;
   onChangeOutlineColor: (color: HexColor) => void;
   onApplyAutoOutline: () => void;
@@ -75,6 +76,7 @@ export function ToolOptionsBar({
   onChangeSelectionShape,
   onCycleSymmetryMode,
   onTransform,
+  onCropToSelection,
   onOpenAdjustColor,
   onChangeOutlineColor,
   onApplyAutoOutline,
@@ -132,6 +134,7 @@ export function ToolOptionsBar({
         hasSelection={hasSelection}
         onCycleSymmetryMode={onCycleSymmetryMode}
         onTransform={onTransform}
+        onCropToSelection={onCropToSelection}
         onOpenAdjustColor={onOpenAdjustColor}
         onChangeOutlineColor={onChangeOutlineColor}
         onApplyAutoOutline={onApplyAutoOutline}

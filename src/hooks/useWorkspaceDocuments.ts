@@ -11,6 +11,7 @@ import {
   clearActiveLayer,
   cloneLayerStack,
   compositeLayers,
+  cropLayerStack,
   deleteLayer,
   duplicateLayer,
   flattenVisibleLayers,
@@ -27,6 +28,7 @@ import {
   soloLayerVisibility,
   updateActiveLayerBuffer,
 } from '../engine/layers';
+import type { CropRect } from '../engine/pixelBuffer';
 import type {
   CanvasDocument,
   GridDimensions,
@@ -83,6 +85,7 @@ export interface UseWorkspaceDocumentsResult {
   redo: () => void;
   clearLayer: () => void;
   changeDimensions: (dimensions: GridDimensions, anchor: ResizeAnchor) => void;
+  cropToRect: (rect: CropRect, committedActiveBuffer?: PixelBuffer) => void;
   zoomIn: () => void;
   zoomOut: () => void;
   zoomReset: () => void;
@@ -353,6 +356,19 @@ export function useWorkspaceDocuments(
     [pushActiveStackChange, onDocumentContextChange],
   );
 
+  const cropToRect = useCallback(
+    (rect: CropRect, committedActiveBuffer?: PixelBuffer) => {
+      pushActiveStackChange((stack) => {
+        const prepared = committedActiveBuffer
+          ? updateActiveLayerBuffer(stack, committedActiveBuffer)
+          : stack;
+        return cropLayerStack(prepared, rect);
+      }, true);
+      onDocumentContextChange?.();
+    },
+    [pushActiveStackChange, onDocumentContextChange],
+  );
+
   const zoomIn = useCallback(
     () => updateActiveDocument((doc) => stepDocumentZoom(doc, 1)),
     [updateActiveDocument],
@@ -545,6 +561,7 @@ export function useWorkspaceDocuments(
     redo,
     clearLayer,
     changeDimensions,
+    cropToRect,
     zoomIn,
     zoomOut,
     zoomReset,

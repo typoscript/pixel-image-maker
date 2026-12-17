@@ -2,10 +2,13 @@ import { useCallback } from 'react';
 import { updateActiveLayerBuffer } from '../engine/layers';
 import { applyAutoOutline } from '../engine/outline';
 import { replaceColorInBuffer } from '../engine/paletteTools';
+import { clampGridSize } from '../engine/pixelBuffer';
+import type { CropRect } from '../engine/pixelBuffer';
 import {
   commitSelectionToBuffer,
   createFullCanvasSelection,
   deleteSelectionFromBuffer,
+  getSelectionBounds,
   getTranslatedSelectionPoints,
   liftSelectionPixels,
   translateSelection,
@@ -37,6 +40,7 @@ export interface UseSelectionAndEditActionsOptions {
   outlineConnectivity: OutlineConnectivity;
   setSelection: (next: PixelSelection | null) => void;
   commitActiveLayerBuffer: (nextBuffer: PixelBuffer) => void;
+  cropCanvasToRect: (rect: CropRect, committedActiveBuffer?: PixelBuffer) => void;
   activateSelectTool: () => void;
   showNotice: (kind: 'info' | 'error', text: string) => void;
 }
@@ -49,6 +53,7 @@ export interface UseSelectionAndEditActionsResult {
   deleteSelection: () => void;
   nudgeSelection: (dx: number, dy: number) => void;
   selectAll: () => void;
+  cropToSelectionAction: () => void;
   applyAutoOutlineAction: () => void;
   transformAction: (action: TransformAction) => void;
   wrapOffsetAction: (deltaX: number, deltaY: number) => void;
@@ -76,6 +81,7 @@ export function useSelectionAndEditActions({
   outlineConnectivity,
   setSelection,
   commitActiveLayerBuffer,
+  cropCanvasToRect,
   activateSelectTool,
   showNotice,
 }: UseSelectionAndEditActionsOptions): UseSelectionAndEditActionsResult {
@@ -179,6 +185,43 @@ export function useSelectionAndEditActions({
     setSelection,
     activeStack.width,
     activeStack.height,
+  ]);
+
+  const cropToSelectionAction = useCallback(() => {
+    if (!selection) {
+      return;
+    }
+
+    const bounds = getSelectionBounds(selection, activeStack);
+    if (!bounds) {
+      showNotice('error', 'Selection lies outside the canvas bounds.');
+      return;
+    }
+
+    const committedBuffer =
+      selection.floatingPixels !== null
+        ? commitSelectionToBuffer(activeLayer.buffer, selection).buffer
+        : undefined;
+
+    const finalWidth = clampGridSize(bounds.width);
+    const finalHeight = clampGridSize(bounds.height);
+    const wasPadded = finalWidth !== bounds.width || finalHeight !== bounds.height;
+
+    setSelection(null);
+    cropCanvasToRect(bounds, committedBuffer);
+    showNotice(
+      'info',
+      wasPadded
+        ? `Cropped canvas to ${finalWidth}x${finalHeight} (min 8x8 from ${bounds.width}x${bounds.height})`
+        : `Cropped canvas to ${finalWidth}x${finalHeight}`,
+    );
+  }, [
+    selection,
+    activeStack,
+    activeLayer.buffer,
+    setSelection,
+    cropCanvasToRect,
+    showNotice,
   ]);
 
   const applyAutoOutlineAction = useCallback(() => {
@@ -362,6 +405,7 @@ export function useSelectionAndEditActions({
     deleteSelection,
     nudgeSelection,
     selectAll,
+    cropToSelectionAction,
     applyAutoOutlineAction,
     transformAction,
     wrapOffsetAction,

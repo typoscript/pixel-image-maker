@@ -5,6 +5,7 @@ import {
   createSelectionFromBounds,
   createWandSelection,
   deleteSelectionFromBuffer,
+  getSelectionBounds,
   liftSelectionPixels,
   translateSelection,
 } from '../selection';
@@ -63,5 +64,33 @@ describe('selection', () => {
     expect(deleted.changed).toBe(true);
     expect(countOpaquePixels(deleted.buffer)).toBe(1);
     expect(getPixel(deleted.buffer, 7, 7)).toBe('#ff0000');
+  });
+
+  it('computes clipped selection bounding boxes including translated selections', () => {
+    const marquee = createSelectionFromBounds(
+      'rectangle',
+      { x: 2, y: 3 },
+      { x: 5, y: 6 },
+      { width: 16, height: 16 },
+    )!;
+    expect(getSelectionBounds(marquee, { width: 16, height: 16 })).toEqual({
+      x: 2,
+      y: 3,
+      width: 4,
+      height: 4,
+    });
+
+    // Partially pushed past canvas edge clips cleanly to canvas bounds.
+    const moved = translateSelection(marquee, 12, 0);
+    expect(getSelectionBounds(moved, { width: 16, height: 16 })).toEqual({
+      x: 14,
+      y: 3,
+      width: 2,
+      height: 4,
+    });
+
+    // Completely outside canvas returns null.
+    const outside = translateSelection(marquee, 20, 0);
+    expect(getSelectionBounds(outside, { width: 16, height: 16 })).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ export interface UseEditorShortcutsOptions {
   onCommitSelection: () => void;
   onCancelSelection: () => void;
   onDeleteSelection: () => void;
+  onCropToSelection: () => void;
   onApplyAutoOutline: () => void;
   onTransform: (action: TransformAction) => void;
   onSwapColors: () => void;
@@ -268,6 +269,11 @@ function handleShiftShortcut(
   } else if (key === 'l' || event.code === 'KeyL') {
     event.preventDefault();
     options.onTransform('rotate-ccw');
+  } else if (key === 'k' || event.code === 'KeyK') {
+    if (options.hasSelection) {
+      event.preventDefault();
+      options.onCropToSelection();
+    }
   }
 }
 

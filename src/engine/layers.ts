@@ -20,8 +20,10 @@ import {
   clearPixelBuffer,
   clonePixelBuffer,
   createPixelBuffer,
+  cropPixelBuffer,
   resizePixelBuffer,
 } from './pixelBuffer';
+import type { CropRect } from './pixelBuffer';
 
 let nextLayerCounter = 1;
 
@@ -529,6 +531,34 @@ export function resizeLayerStack(
         { width: nextWidth, height: nextHeight },
         anchor,
       ),
+    })),
+  };
+}
+
+/**
+ * Crops every layer in `stack` to the specified integer rectangle, enforcing supported
+ * grid bounds (`8x8`–`100x100`).
+ */
+export function cropLayerStack(stack: LayerStack, rect: CropRect): LayerStack {
+  const nextWidth = clampGridSize(Math.max(1, Math.trunc(rect.width)));
+  const nextHeight = clampGridSize(Math.max(1, Math.trunc(rect.height)));
+
+  if (
+    Math.trunc(rect.x) === 0 &&
+    Math.trunc(rect.y) === 0 &&
+    nextWidth === stack.width &&
+    nextHeight === stack.height
+  ) {
+    return stack;
+  }
+
+  return {
+    ...stack,
+    width: nextWidth,
+    height: nextHeight,
+    layers: stack.layers.map((layer) => ({
+      ...layer,
+      buffer: cropPixelBuffer(layer.buffer, rect),
     })),
   };
 }
