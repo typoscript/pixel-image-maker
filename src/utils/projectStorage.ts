@@ -7,10 +7,16 @@ import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS } from '../constants/editor';
 import { normalizeHexColor } from '../engine/colorUtils';
 import { triggerBlobDownload } from '../engine/exporters';
 import { createLayerHistoryState } from '../engine/history';
-import { MAX_GRID_SIZE, MAX_SPLIT_PANES, MIN_GRID_SIZE } from '../types';
+import {
+  LAYER_BLEND_MODES,
+  MAX_GRID_SIZE,
+  MAX_SPLIT_PANES,
+  MIN_GRID_SIZE,
+} from '../types';
 import type {
   CanvasDocument,
   Layer,
+  LayerBlendMode,
   LayerStack,
   PixelColor,
   SplitDirection,
@@ -28,6 +34,7 @@ export interface SerializedLayer {
   visible: boolean;
   alphaLock?: boolean;
   opacity: number;
+  blendMode?: LayerBlendMode;
   pixels: PixelColor[];
 }
 
@@ -79,6 +86,16 @@ function clampOpacity(value: unknown): number {
     return 1;
   }
   return Math.max(0, Math.min(1, value));
+}
+
+function parseLayerBlendMode(value: unknown): LayerBlendMode {
+  if (
+    typeof value === 'string' &&
+    (LAYER_BLEND_MODES as readonly string[]).includes(value)
+  ) {
+    return value as LayerBlendMode;
+  }
+  return 'normal';
 }
 
 function clampZoomIndex(value: unknown): number {
@@ -224,6 +241,7 @@ export function serializeWorkspaceToProject(
         visible: layer.visible,
         alphaLock: layer.alphaLock,
         opacity: layer.opacity,
+        blendMode: layer.blendMode,
         pixels: [...layer.buffer.pixels],
       })),
     };
@@ -350,6 +368,7 @@ export function parseProjectData(raw: unknown): ParseProjectResult {
         visible: typeof rawLayer.visible === 'boolean' ? rawLayer.visible : true,
         alphaLock: typeof rawLayer.alphaLock === 'boolean' ? rawLayer.alphaLock : false,
         opacity: clampOpacity(rawLayer.opacity),
+        blendMode: parseLayerBlendMode(rawLayer.blendMode),
         buffer: {
           width,
           height,

@@ -4,6 +4,7 @@ import {
   addLayer,
   createLayerStack,
   setLayerAlphaLock,
+  setLayerBlendMode,
   updateActiveLayerBuffer,
 } from '../../engine/layers';
 import { createPixelBuffer, getPixel, setPixel } from '../../engine/pixelBuffer';
@@ -23,6 +24,7 @@ describe('projectStorage', () => {
     );
     stack1 = addLayer(stack1, 'Highlights');
     stack1 = setLayerAlphaLock(stack1, stack1.activeLayerId, true);
+    stack1 = setLayerBlendMode(stack1, stack1.activeLayerId, 'add');
     stack1 = updateActiveLayerBuffer(
       stack1,
       setPixel(createPixelBuffer(16, 16), 5, 6, '#ffffff'),
@@ -60,7 +62,20 @@ describe('projectStorage', () => {
     ).toBe('#ffffff');
     expect(parsed.data.documents[0]!.history.present.layers[0]!.alphaLock).toBe(false);
     expect(parsed.data.documents[0]!.history.present.layers[1]!.alphaLock).toBe(true);
+    expect(parsed.data.documents[0]!.history.present.layers[0]!.blendMode).toBe('normal');
+    expect(parsed.data.documents[0]!.history.present.layers[1]!.blendMode).toBe('add');
     expect(parsed.data.splitLayout).not.toBeNull();
+
+    // Legacy project files without `blendMode` default cleanly to `'normal'`.
+    const legacySerialized = JSON.parse(JSON.stringify(serialized));
+    delete legacySerialized.documents[0].layers[1].blendMode;
+    const legacyParsed = parseProjectJson(JSON.stringify(legacySerialized));
+    expect(legacyParsed.ok).toBe(true);
+    if (legacyParsed.ok) {
+      expect(
+        legacyParsed.data.documents[0]!.history.present.layers[1]!.blendMode,
+      ).toBe('normal');
+    }
   });
 
   it('rejects malformed JSON and invalid project files safely', () => {

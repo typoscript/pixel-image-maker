@@ -14,11 +14,12 @@ import {
   reorderLayer,
   selectLayer,
   setLayerAlphaLock,
+  setLayerBlendMode,
   setLayerOpacity,
   setLayerVisibility,
   soloLayerVisibility,
 } from '../engine/layers';
-import type { CanvasDocument, LayerStack } from '../types';
+import type { CanvasDocument, LayerBlendMode, LayerStack } from '../types';
 import { updateDocumentInWorkspace } from '../utils/workspaceState';
 import type { WorkspaceState } from '../utils/workspaceState';
 
@@ -50,6 +51,7 @@ export interface UseWorkspaceLayerActionsResult {
   toggleLayerVisibility: (layerId: string, visible: boolean) => void;
   soloLayerById: (layerId: string) => void;
   toggleLayerAlphaLock: (layerId: string, alphaLock: boolean) => void;
+  changeLayerBlendMode: (layerId: string, blendMode: LayerBlendMode) => void;
   previewLayerOpacity: (layerId: string, opacity: number) => void;
   commitLayerOpacity: () => void;
   moveLayerById: (layerId: string, direction: 'up' | 'down') => void;
@@ -129,6 +131,13 @@ export function useWorkspaceLayerActions({
   const toggleLayerAlphaLock = useCallback(
     (layerId: string, alphaLock: boolean) => {
       pushActiveStackChange((stack) => setLayerAlphaLock(stack, layerId, alphaLock));
+    },
+    [pushActiveStackChange],
+  );
+
+  const changeLayerBlendMode = useCallback(
+    (layerId: string, blendMode: LayerBlendMode) => {
+      pushActiveStackChange((stack) => setLayerBlendMode(stack, layerId, blendMode));
     },
     [pushActiveStackChange],
   );
@@ -231,6 +240,7 @@ export function useWorkspaceLayerActions({
     toggleLayerVisibility,
     soloLayerById,
     toggleLayerAlphaLock,
+    changeLayerBlendMode,
     previewLayerOpacity,
     commitLayerOpacity,
     moveLayerById,

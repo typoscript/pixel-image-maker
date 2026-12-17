@@ -668,6 +668,7 @@ export function App() {
               onToggleVisibility={workspace.toggleLayerVisibility}
               onSoloLayer={workspace.soloLayerById}
               onToggleAlphaLock={workspace.toggleLayerAlphaLock}
+              onChangeBlendMode={workspace.changeLayerBlendMode}
               onPreviewOpacity={workspace.previewLayerOpacity}
               onCommitOpacity={workspace.commitLayerOpacity}
               onMoveLayer={layerActions.move}

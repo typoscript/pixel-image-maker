@@ -4,7 +4,14 @@
  * single canvas element with `imageSmoothingEnabled = false`.
  */
 
-import type { CanvasRenderOptions, LayerStack, PixelBuffer } from '../types';
+import type {
+  CanvasPreviewOverlay,
+  CanvasRenderOptions,
+  CanvasSelectionOverlay,
+  Layer,
+  LayerStack,
+  PixelBuffer,
+} from '../types';
 import { getEffectivePixelScale } from './canvasCoordinates';
 import { drawHoverOverlay } from './canvasHoverOverlay';
 import {
@@ -16,6 +23,9 @@ import {
   drawSelectionOutline,
   drawSymmetryGuides,
 } from './canvasOverlays';
+import { compositeLayerListWithAlpha } from './layerCompositor';
+import type { CompositedLayerSurface } from './layerCompositor';
+import { clonePixelBuffer, createPixelBuffer } from './pixelBuffer';
 
 export type { CanvasRect } from './canvasCoordinates';
 export {
@@ -105,6 +115,120 @@ function drawBufferPixels(
   if (needsAlpha) {
     ctx.restore();
   }
+}
+
+function drawCompositedSurface(
+  ctx: CanvasRenderingContext2D,
+  surface: CompositedLayerSurface,
+  cellSize: number,
+): void {
+  const { width, height, pixels, alphas } = surface;
+  let activeFillStyle: string | null = null;
+  let activeAlpha = 1;
+
+  ctx.save();
+  for (let y = 0; y < height; y += 1) {
+    const rowOffset = y * width;
+    const py = y * cellSize;
+    let x = 0;
+
+    while (x < width) {
+      const color = pixels[rowOffset + x];
+      const alpha = alphas[rowOffset + x] ?? 0;
+      if (!color || alpha <= 0) {
+        x += 1;
+        continue;
+      }
+
+      let runEnd = x + 1;
+      while (
+        runEnd < width &&
+        pixels[rowOffset + runEnd] === color &&
+        Math.abs((alphas[rowOffset + runEnd] ?? 0) - alpha) < 0.001
+      ) {
+        runEnd += 1;
+      }
+
+      if (activeFillStyle !== color) {
+        ctx.fillStyle = color;
+        activeFillStyle = color;
+      }
+      if (Math.abs(activeAlpha - alpha) >= 0.001) {
+        ctx.globalAlpha = alpha;
+        activeAlpha = alpha;
+      }
+      ctx.fillRect(x * cellSize, py, (runEnd - x) * cellSize, cellSize);
+      x = runEnd;
+    }
+  }
+  ctx.restore();
+}
+
+function stampFloatingPixelsOntoBuffer(
+  baseBuffer: PixelBuffer,
+  selectionOverlay: CanvasSelectionOverlay,
+): PixelBuffer {
+  const { points, floatingPixels } = selectionOverlay;
+  if (!floatingPixels || points.length === 0) {
+    return baseBuffer;
+  }
+  const cloned = clonePixelBuffer(baseBuffer);
+  for (let i = 0; i < points.length; i += 1) {
+    const color = floatingPixels[i];
+    const point = points[i];
+    if (
+      !color ||
+      !point ||
+      !Number.isInteger(point.x) ||
+      !Number.isInteger(point.y) ||
+      point.x < 0 ||
+      point.y < 0 ||
+      point.x >= cloned.width ||
+      point.y >= cloned.height
+    ) {
+      continue;
+    }
+    cloned.pixels[point.y * cloned.width + point.x] = color;
+  }
+  return cloned;
+}
+
+function createPreviewVirtualLayer(
+  width: number,
+  height: number,
+  previewOverlay: CanvasPreviewOverlay,
+  activeLayer: Layer,
+): Layer | null {
+  if (previewOverlay.points.length === 0 || activeLayer.opacity <= 0) {
+    return null;
+  }
+  const rawAlpha = previewOverlay.alpha ?? 0.72;
+  const clampedAlpha = Number.isFinite(rawAlpha)
+    ? Math.max(0.05, Math.min(1, rawAlpha))
+    : 0.72;
+  const previewBuffer = createPixelBuffer(width, height, null);
+  for (const point of previewOverlay.points) {
+    if (
+      !Number.isInteger(point.x) ||
+      !Number.isInteger(point.y) ||
+      point.x < 0 ||
+      point.y < 0 ||
+      point.x >= width ||
+      point.y >= height
+    ) {
+      continue;
+    }
+    previewBuffer.pixels[point.y * width + point.x] = previewOverlay.color;
+  }
+  return {
+    id: '__preview__',
+    name: '__preview__',
+    visible: true,
+    alphaLock: false,
+    opacity: clampedAlpha * activeLayer.opacity,
+    blendMode: activeLayer.blendMode,
+    buffer: previewBuffer,
+  };
 }
 
 function prepareCanvasSurface(
@@ -211,35 +335,82 @@ export function renderLayerStackToCanvas(
     options.onionSkinOverlay,
   );
 
-  for (const layer of stack.layers) {
-    if (!layer.visible || layer.opacity <= 0) {
-      continue;
+  const hasCustomBlendMode = stack.layers.some(
+    (layer) => layer.visible && layer.opacity > 0 && layer.blendMode !== 'normal',
+  );
+
+  if (hasCustomBlendMode) {
+    const effectiveLayers: Layer[] = [];
+    for (const layer of stack.layers) {
+      if (!layer.visible || layer.opacity <= 0) {
+        continue;
+      }
+
+      const isActiveLayer = layer.id === stack.activeLayerId;
+      let bufferToUse =
+        isActiveLayer && activeLayerDraft ? activeLayerDraft : layer.buffer;
+
+      if (isActiveLayer && options.selectionOverlay?.floatingPixels) {
+        bufferToUse = stampFloatingPixelsOntoBuffer(
+          bufferToUse,
+          options.selectionOverlay,
+        );
+      }
+
+      effectiveLayers.push(
+        bufferToUse === layer.buffer ? layer : { ...layer, buffer: bufferToUse },
+      );
+
+      if (isActiveLayer && options.previewOverlay) {
+        const previewLayer = createPreviewVirtualLayer(
+          stack.width,
+          stack.height,
+          options.previewOverlay,
+          layer,
+        );
+        if (previewLayer) {
+          effectiveLayers.push(previewLayer);
+        }
+      }
     }
 
-    const isActiveLayer = layer.id === stack.activeLayerId;
-    const bufferToDraw =
-      isActiveLayer && activeLayerDraft ? activeLayerDraft : layer.buffer;
+    const compositedSurface = compositeLayerListWithAlpha(
+      effectiveLayers,
+      stack.width,
+      stack.height,
+    );
+    drawCompositedSurface(ctx, compositedSurface, cellSize);
+  } else {
+    for (const layer of stack.layers) {
+      if (!layer.visible || layer.opacity <= 0) {
+        continue;
+      }
 
-    drawBufferPixels(ctx, bufferToDraw, cellSize, layer.opacity);
+      const isActiveLayer = layer.id === stack.activeLayerId;
+      const bufferToDraw =
+        isActiveLayer && activeLayerDraft ? activeLayerDraft : layer.buffer;
 
-    if (isActiveLayer && options.selectionOverlay?.floatingPixels) {
-      drawSelectionFloatingPixels(
-        ctx,
-        stack,
-        cellSize,
-        options.selectionOverlay,
-        layer.opacity,
-      );
-    }
+      drawBufferPixels(ctx, bufferToDraw, cellSize, layer.opacity);
 
-    if (isActiveLayer && options.previewOverlay) {
-      drawPreviewOverlay(
-        ctx,
-        stack,
-        cellSize,
-        options.previewOverlay,
-        layer.opacity,
-      );
+      if (isActiveLayer && options.selectionOverlay?.floatingPixels) {
+        drawSelectionFloatingPixels(
+          ctx,
+          stack,
+          cellSize,
+          options.selectionOverlay,
+          layer.opacity,
+        );
+      }
+
+      if (isActiveLayer && options.previewOverlay) {
+        drawPreviewOverlay(
+          ctx,
+          stack,
+          cellSize,
+          options.previewOverlay,
+          layer.opacity,
+        );
+      }
     }
   }
 

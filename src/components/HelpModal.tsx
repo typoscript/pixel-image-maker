@@ -42,9 +42,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Inspect your sprite at crisp 1x/2x/4x scale over Checkerboard, Dark, or Light backgrounds in the Live Preview panel. With 2+ tabs open, press Play (Alt+P) to loop tabs as animation frames with adjustable FPS (1-30), and toggle Onion Skinning (Alt+O) to see previous (red) and next (blue) frames behind the active canvas. Enable 3x3 for seamless tiles and Wrap 50% / 1px arrows for tile edges.',
   },
   {
-    title: 'Layers Panel, Drag Reorder & Alpha Lock',
+    title: 'Layers Panel, Blend Modes & Alpha Lock',
     description:
-      'Stack multiple layers below the Color Palette. Drag rows to reorder, Alt+Click the eye icon to solo a layer, click the lock icon for Alpha Lock (paints only over existing opaque pixels), adjust opacity, duplicate, merge down, Flatten all visible layers, or double-click a name to rename.',
+      'Stack multiple layers below the Color Palette. Drag rows to reorder, Alt+Click the eye icon to solo a layer, click the lock icon for Alpha Lock (paints only over existing opaque pixels), choose Blend Modes (Normal, Multiply, Screen, Overlay, Add), adjust opacity, duplicate, merge down, Flatten all visible layers, or double-click a name to rename.',
   },
   {
     title: 'Multi-Canvas Tabs & Split View',

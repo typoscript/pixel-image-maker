@@ -4,9 +4,11 @@
  * adjusting opacity, resizing, merging, and Porter-Duff compositing of pixel layers.
  */
 
+import { LAYER_BLEND_MODES } from '../types';
 import type {
   GridDimensions,
   Layer,
+  LayerBlendMode,
   LayerStack,
   PixelBuffer,
   ResizeAnchor,
@@ -23,7 +25,13 @@ import {
 } from './pixelBuffer';
 import type { CropRect } from './pixelBuffer';
 
-export { compositeLayerList, compositeLayers } from './layerCompositor';
+export {
+  blendChannelValue,
+  compositeLayerList,
+  compositeLayerListWithAlpha,
+  compositeLayers,
+} from './layerCompositor';
+export type { CompositedLayerSurface } from './layerCompositor';
 
 let nextLayerCounter = 1;
 
@@ -93,6 +101,7 @@ export function createLayer(
     visible: true,
     alphaLock: false,
     opacity: 1,
+    blendMode: 'normal',
     buffer: layerBuffer,
   };
 }
@@ -128,6 +137,7 @@ export function cloneLayer(layer: Layer): Layer {
     visible: layer.visible,
     alphaLock: layer.alphaLock,
     opacity: layer.opacity,
+    blendMode: layer.blendMode,
     buffer: clonePixelBuffer(layer.buffer),
   };
 }
@@ -172,6 +182,7 @@ export function areLayerStacksEqual(a: LayerStack, b: LayerStack): boolean {
       layerA.visible !== layerB.visible ||
       layerA.alphaLock !== layerB.alphaLock ||
       layerA.opacity !== layerB.opacity ||
+      layerA.blendMode !== layerB.blendMode ||
       !arePixelBuffersEqual(layerA.buffer, layerB.buffer)
     ) {
       return false;
@@ -277,6 +288,7 @@ export function duplicateLayer(stack: LayerStack, layerId: string): LayerStack {
     visible: source.visible,
     alphaLock: source.alphaLock,
     opacity: source.opacity,
+    blendMode: source.blendMode,
     buffer: clonePixelBuffer(source.buffer),
   };
 
@@ -421,6 +433,22 @@ export function setLayerOpacity(
   const clamped = clampOpacity(opacity);
   return updateLayerById(stack, layerId, (layer) =>
     layer.opacity === clamped ? layer : { ...layer, opacity: clamped },
+  );
+}
+
+/**
+ * Updates the blend mode (`normal`, `multiply`, `screen`, `overlay`, `add`) of a layer.
+ */
+export function setLayerBlendMode(
+  stack: LayerStack,
+  layerId: string,
+  blendMode: LayerBlendMode,
+): LayerStack {
+  if (!LAYER_BLEND_MODES.includes(blendMode)) {
+    return stack;
+  }
+  return updateLayerById(stack, layerId, (layer) =>
+    layer.blendMode === blendMode ? layer : { ...layer, blendMode },
   );
 }
 
@@ -585,6 +613,7 @@ export function mergeLayerDown(stack: LayerStack, layerId: string): LayerStack {
     visible: true,
     alphaLock: lower.alphaLock,
     opacity: 1,
+    blendMode: lower.blendMode,
     buffer: mergedBuffer,
   };
 

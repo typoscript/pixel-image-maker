@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   addLayer,
+  areLayerStacksEqual,
+  blendChannelValue,
+  compositeLayerListWithAlpha,
   compositeLayers,
   createLayerStack,
   cropLayerStack,
@@ -12,6 +15,7 @@ import {
   moveLayer,
   reorderLayer,
   setLayerAlphaLock,
+  setLayerBlendMode,
   setLayerOpacity,
   setLayerVisibility,
   soloLayerVisibility,
@@ -153,5 +157,73 @@ describe('layers', () => {
     expect(getPixel(smallCrop.layers[0]!.buffer, 0, 0)).toBe('#ff0000');
     expect(getPixel(smallCrop.layers[1]!.buffer, 2, 2)).toBe('#00ff00');
     expect(getPixel(smallCrop.layers[0]!.buffer, 7, 7)).toBeNull();
+  });
+
+  it('composites W3C separable blend modes (multiply, screen, overlay, add) with opacity and preserves blendMode metadata', () => {
+    // Channel-level W3C formulas
+    expect(blendChannelValue(128, 200, 'normal')).toBe(200);
+    expect(Math.round(blendChannelValue(200, 128, 'multiply'))).toBe(100);
+    expect(Math.round(blendChannelValue(128, 128, 'screen'))).toBe(192);
+    expect(Math.round(blendChannelValue(64, 128, 'overlay'))).toBe(64);
+    expect(Math.round(blendChannelValue(192, 128, 'overlay'))).toBe(192);
+    expect(blendChannelValue(200, 100, 'add')).toBe(255);
+
+    let stack = createLayerStack(8, 8, 'Base');
+    let baseBuf = createPixelBuffer(8, 8);
+    baseBuf = setPixel(baseBuf, 0, 0, '#c86432'); // (200, 100, 50)
+    baseBuf = setPixel(baseBuf, 1, 0, '#404040'); // (64, 64, 64) - dark branch for overlay
+    baseBuf = setPixel(baseBuf, 2, 0, '#c0c0c0'); // (192, 192, 192) - light branch for overlay
+    stack = updateActiveLayerBuffer(stack, baseBuf);
+
+    stack = addLayer(stack, 'Effect');
+    const effectId = stack.activeLayerId;
+    let effectBuf = createPixelBuffer(8, 8);
+    effectBuf = setPixel(effectBuf, 0, 0, '#808080'); // (128, 128, 128)
+    effectBuf = setPixel(effectBuf, 1, 0, '#808080');
+    effectBuf = setPixel(effectBuf, 2, 0, '#808080');
+    effectBuf = setPixel(effectBuf, 3, 0, '#ff0000'); // over transparent backdrop
+    stack = updateActiveLayerBuffer(stack, effectBuf);
+
+    // Multiply at 100%: (200*128/255=100, 100*128/255=50, 50*128/255=25) -> #643219
+    const multiplyStack = setLayerBlendMode(stack, effectId, 'multiply');
+    expect(areLayerStacksEqual(stack, multiplyStack)).toBe(false);
+    expect(getPixel(compositeLayers(multiplyStack), 0, 0)).toBe('#643219');
+
+    // Screen at 100%: 255 - (255-b)*(255-s)/255 -> (228, 178, 153) => #e4b299
+    const screenStack = setLayerBlendMode(stack, effectId, 'screen');
+    expect(getPixel(compositeLayers(screenStack), 0, 0)).toBe('#e4b299');
+
+    // Overlay at 100% with #808080 (approx mid-gray) preserves dark/light contrast cleanly
+    const overlayStack = setLayerBlendMode(stack, effectId, 'overlay');
+    expect(getPixel(compositeLayers(overlayStack), 1, 0)).toBe('#404040');
+    expect(getPixel(compositeLayers(overlayStack), 2, 0)).toBe('#c0c0c0');
+
+    // Add at 100%: min(255, b+s) -> (255, 228, 178) => #ffe4b2
+    const addStack = setLayerBlendMode(stack, effectId, 'add');
+    expect(getPixel(compositeLayers(addStack), 0, 0)).toBe('#ffe4b2');
+
+    // Semi-transparent Add (50%) over opaque base blends halfway between base and Add result,
+    // and retains 0.5 accumulated alpha over empty backdrop at (3, 0).
+    const halfAddStack = setLayerOpacity(addStack, effectId, 0.5);
+    const surface = compositeLayerListWithAlpha(
+      halfAddStack.layers,
+      halfAddStack.width,
+      halfAddStack.height,
+    );
+    // (0, 0): 50% of (200,100,50) + 50% of (255,228,178) = (228, 164, 114) -> #e4a472
+    expect(surface.pixels[0]).toBe('#e4a472');
+    expect(surface.alphas[0]).toBeCloseTo(1, 5);
+    // (3, 0): empty backdrop -> keeps source red with 0.5 alpha
+    expect(surface.pixels[3]).toBe('#ff0000');
+    expect(surface.alphas[3]).toBeCloseTo(0.5, 5);
+
+    // Duplication preserves blendMode, mergeLayerDown bakes it into lower layer
+    const duplicated = duplicateLayer(multiplyStack, effectId);
+    expect(getActiveLayer(duplicated).blendMode).toBe('multiply');
+
+    const merged = mergeLayerDown(multiplyStack, effectId);
+    expect(merged.layers).toHaveLength(1);
+    expect(getActiveLayer(merged).blendMode).toBe('normal');
+    expect(getPixel(getActiveLayer(merged).buffer, 0, 0)).toBe('#643219');
   });
 });

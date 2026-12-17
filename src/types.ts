@@ -183,6 +183,20 @@ export interface HistoryStack<T> {
 export type HistoryState = HistoryStack<PixelBuffer>;
 
 /**
+ * Supported W3C separable layer blend modes (sRGB channel-wise compositing).
+ */
+export type LayerBlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'add';
+
+/** Ordered list of all supported layer blend modes. */
+export const LAYER_BLEND_MODES: readonly LayerBlendMode[] = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'add',
+];
+
+/**
  * Single pixel layer inside a multi-layer canvas document.
  */
 export interface Layer {
@@ -193,6 +207,8 @@ export interface Layer {
   alphaLock: boolean;
   /** Opacity between `0` (fully transparent) and `1` (fully opaque). */
   opacity: number;
+  /** Separable sRGB blend mode used when compositing this layer over layers beneath it. */
+  blendMode: LayerBlendMode;
   buffer: PixelBuffer;
 }
 
