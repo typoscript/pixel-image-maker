@@ -26,6 +26,7 @@ export interface UseEditorShortcutsOptions {
   onCropToSelection: () => void;
   onApplyAutoOutline: () => void;
   onTransform: (action: TransformAction) => void;
+  onOpenFreeTransform: () => void;
   onSwapColors: () => void;
   onCycleSymmetryMode: () => void;
   onDecreaseBrushSize: () => void;
@@ -281,6 +282,9 @@ function handleShiftShortcut(
       event.preventDefault();
       options.onCropToSelection();
     }
+  } else if (key === 't' || event.code === 'KeyT') {
+    event.preventDefault();
+    options.onOpenFreeTransform();
   }
 }
 

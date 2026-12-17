@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import {
+  clientPointToFloatGridPoint,
   clientPointToGridPoint,
   clientPointToUnclampedGridPoint,
 } from '../engine/canvasRenderer';
@@ -14,12 +15,15 @@ import type {
   LayerStack,
   PixelBuffer,
   PixelSelection,
+  SelectionHandleId,
 } from '../types';
 import {
   IDLE_SESSION,
   advanceDragBoundsSession,
   advanceGradientSession,
   advanceMoveSelectionSession,
+  advanceRotateSelectionSession,
+  advanceScaleSelectionSession,
   advanceShadeSession,
   advanceStrokeSession,
   commitMarqueeSession,
@@ -28,6 +32,8 @@ import {
   startGradientSession,
   startMarqueeSession,
   startMoveSelectionSession,
+  startRotateSelectionSession,
+  startScaleSelectionSession,
   startShadeSession,
   startStrokeSession,
 } from './canvasInteractionSessions';
@@ -55,12 +61,22 @@ export interface UseCanvasInteractionResult {
   hasCanvasHoverOverlay: boolean;
   isActiveLayerEditable: boolean;
   isRightClickSampling: boolean;
+  isSelectionInteractionActive: boolean;
+  transformHudText: string | null;
+  liveTransformSelection: PixelSelection | null;
   cancelActiveInteraction: () => void;
   handlePointerDown: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
   handlePointerMove: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
   handlePointerUp: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
   handlePointerCancel: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
   handlePointerLeave: () => void;
+  handleTransformHandlePointerDown: (
+    handle: SelectionHandleId,
+    event: ReactPointerEvent<HTMLElement>,
+  ) => void;
+  handleTransformHandlePointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
+  handleTransformHandlePointerUp: (event: ReactPointerEvent<HTMLElement>) => void;
+  handleTransformHandlePointerCancel: (event: ReactPointerEvent<HTMLElement>) => void;
 }
 
 /**
@@ -99,6 +115,11 @@ export function useCanvasInteraction({
   } | null>(null);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
   const [isRightClickSampling, setIsRightClickSampling] = useState<boolean>(false);
+  const [isSelectionInteractionActive, setIsSelectionInteractionActive] =
+    useState<boolean>(false);
+  const [transformHudText, setTransformHudText] = useState<string | null>(null);
+  const [liveTransformSelection, setLiveTransformSelection] =
+    useState<PixelSelection | null>(null);
 
   const activeLayer = getActiveLayer(layerStack);
   const activeLayerBuffer = activeLayer.buffer;
@@ -110,6 +131,9 @@ export function useCanvasInteraction({
     sessionRef.current = IDLE_SESSION;
     lastStrokeAnchorRef.current = null;
     setIsRightClickSampling(false);
+    setIsSelectionInteractionActive(false);
+    setTransformHudText(null);
+    setLiveTransformSelection(null);
   }, [layerStack.activeLayerId, layerStack.width, layerStack.height]);
 
   const {
@@ -134,45 +158,69 @@ export function useCanvasInteraction({
     zoom,
   });
 
-  // Live Shift toggling snaps/unsnaps aspect ratio during shape and marquee drags.
+  // Live Shift/Alt toggling snaps/unsnaps aspect ratio, 15-deg rotation, or center scaling during drags.
   useEffect(() => {
-    const handleShiftChange = (event: KeyboardEvent): void => {
+    const handleModifierChange = (event: KeyboardEvent): void => {
       const session = sessionRef.current;
-      if (event.key !== 'Shift') {
+      const isShift = event.key === 'Shift';
+      const isAlt = event.key === 'Alt';
+      if (!isShift && !isAlt) {
         return;
       }
-      const nextShift = event.type === 'keydown';
+      const pressed = event.type === 'keydown';
 
-      if (session.kind === 'shape' && session.shiftPressed !== nextShift) {
-        session.shiftPressed = nextShift;
+      if (isShift && session.kind === 'shape' && session.shiftPressed !== pressed) {
+        session.shiftPressed = pressed;
         renderShapeSession(session);
-      } else if (session.kind === 'marquee' && session.shiftPressed !== nextShift) {
-        session.shiftPressed = nextShift;
+      } else if (isShift && session.kind === 'marquee' && session.shiftPressed !== pressed) {
+        session.shiftPressed = pressed;
         renderMarqueeSession(session);
-      } else if (session.kind === 'gradient' && session.shiftPressed !== nextShift) {
+      } else if (isShift && session.kind === 'gradient' && session.shiftPressed !== pressed) {
         if (
           advanceGradientSession(
             session,
             session.end,
-            nextShift,
+            pressed,
             activeLayerAlphaLock,
             toolOptions,
           )
         ) {
           drawStackToCanvas(session.draftBuffer, null, null);
         }
+      } else if (session.kind === 'scale-selection') {
+        const nextShift = isShift ? pressed : session.shiftPressed;
+        const nextAlt = isAlt ? pressed : session.altPressed;
+        if (
+          advanceScaleSelectionSession(
+            session,
+            session.lastPointer,
+            nextShift,
+            nextAlt,
+          )
+        ) {
+          renderSelectionState(session.selection);
+          setLiveTransformSelection(session.selection);
+          setTransformHudText(session.hudText);
+        }
+      } else if (isShift && session.kind === 'rotate-selection') {
+        if (advanceRotateSelectionSession(session, session.lastPointer, pressed)) {
+          renderSelectionState(session.selection);
+          setLiveTransformSelection(session.selection);
+          setTransformHudText(session.hudText);
+        }
       }
     };
 
-    window.addEventListener('keydown', handleShiftChange);
-    window.addEventListener('keyup', handleShiftChange);
+    window.addEventListener('keydown', handleModifierChange);
+    window.addEventListener('keyup', handleModifierChange);
     return () => {
-      window.removeEventListener('keydown', handleShiftChange);
-      window.removeEventListener('keyup', handleShiftChange);
+      window.removeEventListener('keydown', handleModifierChange);
+      window.removeEventListener('keyup', handleModifierChange);
     };
   }, [
     renderShapeSession,
     renderMarqueeSession,
+    renderSelectionState,
     drawStackToCanvas,
     activeLayerAlphaLock,
     toolOptions,
@@ -196,6 +244,9 @@ export function useCanvasInteraction({
       const session = sessionRef.current;
       sessionRef.current = IDLE_SESSION;
       setIsRightClickSampling(false);
+      setIsSelectionInteractionActive(false);
+      setTransformHudText(null);
+      setLiveTransformSelection(null);
 
       switch (session.kind) {
         case 'idle':
@@ -229,7 +280,9 @@ export function useCanvasInteraction({
           onChangeSelection(nextSelection);
           return;
         }
-        case 'move-selection': {
+        case 'move-selection':
+        case 'scale-selection':
+        case 'rotate-selection': {
           if (cancel) {
             renderSelectionState(selection);
             return;
@@ -334,6 +387,7 @@ export function useCanvasInteraction({
           event.altKey,
         );
         sessionRef.current = moveSession;
+        setIsSelectionInteractionActive(true);
         renderSelectionState(moveSession.selection);
         return;
       }
@@ -361,6 +415,7 @@ export function useCanvasInteraction({
         event.shiftKey,
       );
       sessionRef.current = marqueeSession;
+      setIsSelectionInteractionActive(true);
       renderMarqueeSession(marqueeSession);
       return;
     }
@@ -620,6 +675,138 @@ export function useCanvasInteraction({
     finalizeInteraction(true);
   }, [finalizeInteraction]);
 
+  const handleTransformHandlePointerDown = (
+    handle: SelectionHandleId,
+    event: ReactPointerEvent<HTMLElement>,
+  ): void => {
+    if (event.button !== 0 || !isActiveLayerEditable || !selection) {
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    const floatPoint = clientPointToFloatGridPoint(
+      canvas,
+      layerStack,
+      event.clientX,
+      event.clientY,
+    );
+    if (!floatPoint) {
+      return;
+    }
+
+    const algorithm = toolOptions.transformAlgorithm ?? 'rotsprite';
+    if (handle === 'rotate') {
+      const rotateSession = startRotateSelectionSession(
+        activeLayerBuffer,
+        selection,
+        floatPoint,
+        algorithm,
+        event.shiftKey,
+      );
+      if (!rotateSession) {
+        return;
+      }
+      sessionRef.current = rotateSession;
+      setIsSelectionInteractionActive(true);
+      setLiveTransformSelection(rotateSession.selection);
+      setTransformHudText(rotateSession.hudText);
+      renderSelectionState(rotateSession.selection);
+      return;
+    }
+
+    const scaleSession = startScaleSelectionSession(
+      activeLayerBuffer,
+      selection,
+      handle,
+      floatPoint,
+      algorithm,
+      event.shiftKey,
+      event.altKey,
+    );
+    if (!scaleSession) {
+      return;
+    }
+    sessionRef.current = scaleSession;
+    setIsSelectionInteractionActive(true);
+    setLiveTransformSelection(scaleSession.selection);
+    setTransformHudText(scaleSession.hudText);
+    renderSelectionState(scaleSession.selection);
+  };
+
+  const handleTransformHandlePointerMove = (
+    event: ReactPointerEvent<HTMLElement>,
+  ): void => {
+    const session = sessionRef.current;
+    if (session.kind !== 'scale-selection' && session.kind !== 'rotate-selection') {
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+
+    const floatPoint = clientPointToFloatGridPoint(
+      canvas,
+      layerStack,
+      event.clientX,
+      event.clientY,
+    );
+    if (!floatPoint) {
+      return;
+    }
+
+    updateHover(
+      clientPointToGridPoint(canvas, layerStack, event.clientX, event.clientY),
+    );
+
+    if (session.kind === 'scale-selection') {
+      if (
+        advanceScaleSelectionSession(
+          session,
+          floatPoint,
+          event.shiftKey,
+          event.altKey,
+        )
+      ) {
+        renderSelectionState(session.selection);
+        setLiveTransformSelection(session.selection);
+        setTransformHudText(session.hudText);
+      }
+      return;
+    }
+
+    if (advanceRotateSelectionSession(session, floatPoint, event.shiftKey)) {
+      renderSelectionState(session.selection);
+      setLiveTransformSelection(session.selection);
+      setTransformHudText(session.hudText);
+    }
+  };
+
+  const handleTransformHandlePointerUp = (
+    event: ReactPointerEvent<HTMLElement>,
+  ): void => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    finalizeInteraction(false);
+  };
+
+  const handleTransformHandlePointerCancel = (
+    event: ReactPointerEvent<HTMLElement>,
+  ): void => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    finalizeInteraction(true);
+  };
+
   const handlePointerLeave = (): void => {
     if (sessionRef.current.kind === 'idle') {
       updateHover(null);
@@ -631,11 +818,18 @@ export function useCanvasInteraction({
     hasCanvasHoverOverlay,
     isActiveLayerEditable,
     isRightClickSampling,
+    isSelectionInteractionActive,
+    transformHudText,
+    liveTransformSelection,
     cancelActiveInteraction,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
     handlePointerLeave,
+    handleTransformHandlePointerDown,
+    handleTransformHandlePointerMove,
+    handleTransformHandlePointerUp,
+    handleTransformHandlePointerCancel,
   };
 }

@@ -219,7 +219,11 @@ export function useCanvasSurfaceRenderer({
       renderMarqueeSession(session);
       return;
     }
-    if (session.kind === 'move-selection') {
+    if (
+      session.kind === 'move-selection' ||
+      session.kind === 'scale-selection' ||
+      session.kind === 'rotate-selection'
+    ) {
       renderSelectionState(session.selection);
       return;
     }

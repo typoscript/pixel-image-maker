@@ -17,6 +17,7 @@ import type {
   CanvasToolOptions,
   DitherPattern,
   DrawingTool,
+  FreeTransformAlgorithm,
   GradientDitherMatrix,
   GradientType,
   HexColor,
@@ -39,6 +40,7 @@ export interface UseEditorToolStateResult {
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   contiguous: boolean;
+  transformAlgorithm: FreeTransformAlgorithm;
   gradientType: GradientType;
   gradientDither: GradientDitherMatrix;
   gradientToTransparent: boolean;
@@ -72,6 +74,8 @@ export interface UseEditorToolStateResult {
   cycleDitherPattern: () => void;
   toggleShadeHueShift: () => void;
   toggleContiguous: () => void;
+  setTransformAlgorithm: (algorithm: FreeTransformAlgorithm) => void;
+  toggleTransformAlgorithm: () => void;
   setGradientType: (type: GradientType) => void;
   setGradientDither: (matrix: GradientDitherMatrix) => void;
   toggleGradientToTransparent: () => void;
@@ -124,6 +128,8 @@ export function useEditorToolState(): UseEditorToolStateResult {
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
   const [contiguous, setContiguous] = useState<boolean>(true);
+  const [transformAlgorithm, setTransformAlgorithm] =
+    useState<FreeTransformAlgorithm>('rotsprite');
   const [gradientType, setGradientType] = useState<GradientType>('linear');
   const [gradientDither, setGradientDither] =
     useState<GradientDitherMatrix>('bayer4x4');
@@ -161,6 +167,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
       shapeFillMode,
       selectionShape,
       contiguous,
+      transformAlgorithm,
       gradientType,
       gradientDither,
       gradientToTransparent,
@@ -182,6 +189,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
       shapeFillMode,
       selectionShape,
       contiguous,
+      transformAlgorithm,
       gradientType,
       gradientDither,
       gradientToTransparent,
@@ -248,6 +256,12 @@ export function useEditorToolState(): UseEditorToolStateResult {
     setContiguous((prev) => !prev);
   }, []);
 
+  const toggleTransformAlgorithm = useCallback(() => {
+    setTransformAlgorithm((prev) =>
+      prev === 'rotsprite' ? 'nearest' : 'rotsprite',
+    );
+  }, []);
+
   const toggleGradientToTransparent = useCallback(() => {
     setGradientToTransparent((prev) => !prev);
   }, []);
@@ -289,6 +303,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     shapeFillMode,
     selectionShape,
     contiguous,
+    transformAlgorithm,
     gradientType,
     gradientDither,
     gradientToTransparent,
@@ -322,6 +337,8 @@ export function useEditorToolState(): UseEditorToolStateResult {
     cycleDitherPattern,
     toggleShadeHueShift,
     toggleContiguous,
+    setTransformAlgorithm,
+    toggleTransformAlgorithm,
     setGradientType,
     setGradientDither,
     toggleGradientToTransparent,

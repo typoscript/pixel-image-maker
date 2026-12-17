@@ -27,9 +27,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert), or Shift+Click to connect straight lines from your last stroke point. Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for ordered Dither (2x2 or 4x4 25%/50%/75% Bayer textures), use Gradient (F) to drag Linear/Radial 4x4 or 2x2 Bayer pixel gradients (FG to BG or FG to Clear; Shift snaps 45 deg), or press Y for Mirror Symmetry.',
   },
   {
-    title: 'Select, Transform, Crop & Auto Outline',
+    title: 'Select, Free Transform (RotSprite), Crop & Auto Outline',
     description:
-      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape; toggle Contiguous off for Global layer-wide color selection) or Flood Fill (G) in Contiguous or Global Fill mode. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs (plus external clipboard images). Flip or rotate selections or active layers with Shift+H / Shift+V / Shift+L / Shift+R, crop the whole canvas to a selection with Crop (Shift+K), drag/nudge pixels (Arrows: 1px, Shift+Arrows: 5px, Alt+Drag: duplicate), or press Auto Outline (O) for a 1px border.',
+      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape; toggle Contiguous off for Global layer-wide color selection) or Flood Fill (G) in Contiguous or Global Fill mode. Drag the 8 bounding-box handles around any active selection to scale cleanly (Shift: lock aspect, Alt: from center) or drag the top circular knob to rotate at any angle with RotSprite (8x Scale2x EPX; Shift: snap 15°), or press Shift+T to open the Free Transform dialog for precise scaling & rotation on a selection or entire layer. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs, Flip/Rotate 90° with Shift+H/V/L/R, crop to selection with Shift+K, nudge with Arrows, or apply Auto Outline (O).',
   },
   {
     title: 'Color Palettes, HSL Sliders & Adjustments',
@@ -97,6 +97,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Shift', '+', 'Click'], action: 'Connect straight line (Pen / Eraser / Shade)' },
       { keys: ['Shift', '+', 'H / V'], action: 'Flip selection or layer H / V' },
       { keys: ['Shift', '+', 'L / R'], action: 'Rotate selection or layer 90° CCW / CW' },
+      { keys: ['Shift', '+', 'T'], action: 'Free Transform (Scale & RotSprite Rotate)' },
       { keys: ['Shift', '+', 'K'], action: 'Crop canvas to active selection bounds' },
       { keys: ['Ctrl/Cmd', '+', 'U'], action: 'Adjust Hue / Saturation / Lightness (HSL)' },
       { keys: ['Arrows'], action: 'Nudge selection 1px (Shift: 5px)' },

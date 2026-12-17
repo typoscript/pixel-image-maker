@@ -5,6 +5,8 @@ import {
   advanceDragBoundsSession,
   advanceGradientSession,
   advanceMoveSelectionSession,
+  advanceRotateSelectionSession,
+  advanceScaleSelectionSession,
   advanceShadeSession,
   advanceStrokeSession,
   commitMarqueeSession,
@@ -12,6 +14,8 @@ import {
   startGradientSession,
   startMarqueeSession,
   startMoveSelectionSession,
+  startRotateSelectionSession,
+  startScaleSelectionSession,
   startShadeSession,
   startStrokeSession,
 } from '../canvasInteractionSessions';
@@ -214,5 +218,46 @@ describe('canvasInteractionSessions', () => {
     expect(getPixel(session.draftBuffer, 15, 0)).toBe('#0000ff');
     // Base buffer remains untouched until commit
     expect(getPixel(base, 0, 0)).toBeNull();
+  });
+
+  it('scales and rotates selections non-destructively via scale-selection and rotate-selection sessions', () => {
+    let buffer = createPixelBuffer(16, 16);
+    for (let y = 4; y <= 7; y += 1) {
+      for (let x = 4; x <= 7; x += 1) {
+        buffer = setPixel(buffer, x, y, '#6366f1');
+      }
+    }
+
+    const marquee = startMarqueeSession('rectangle', { x: 4, y: 4 }, false);
+    advanceDragBoundsSession(marquee, { x: 7, y: 7 }, false);
+    const selection = commitMarqueeSession(marquee, { width: 16, height: 16 })!;
+
+    const scaleSession = startScaleSelectionSession(
+      buffer,
+      selection,
+      'se',
+      { x: 8, y: 8 },
+      'rotsprite',
+      false,
+      false,
+    )!;
+    expect(scaleSession.kind).toBe('scale-selection');
+    expect(advanceScaleSelectionSession(scaleSession, { x: 12, y: 12 }, true, false)).toBe(true);
+    expect(scaleSession.selection.transform?.scaleX).toBeCloseTo(2, 5);
+    expect(scaleSession.selection.transform?.scaleY).toBeCloseTo(2, 5);
+    expect(scaleSession.hudText).toContain('8x8');
+
+    const rotateSession = startRotateSelectionSession(
+      buffer,
+      scaleSession.selection,
+      { x: 8, y: 0 },
+      'rotsprite',
+      true,
+    )!;
+    expect(rotateSession.kind).toBe('rotate-selection');
+    // Drag pointer to the right of center (8, 8) -> +90° snapped
+    expect(advanceRotateSelectionSession(rotateSession, { x: 16, y: 8 }, true)).toBe(true);
+    expect(rotateSession.selection.transform?.angleDeg).toBe(90);
+    expect(rotateSession.hudText).toContain('90°');
   });
 });

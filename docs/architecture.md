@@ -29,6 +29,7 @@ pixel-image-maker/
 │   │   ├── CanvasSplitStage.tsx   # Single & multi-pane (up to 8) drag-to-split canvas stage
 │   │   ├── DocumentTabBar.tsx     # Horizontal multi-canvas document tabs above the canvas
 │   │   ├── ExportModal.tsx        # Modal dialog for PNG/SVG/WebP/JPG/ICO & Sprite Sheet export
+│   │   ├── FreeTransformModal.tsx # Modal for live Nearest-Neighbor scaling & RotSprite arbitrary-angle rotation
 │   │   ├── HelpModal.tsx          # Interactive Quick Guide and Keyboard Shortcuts reference modal
 │   │   ├── icons.tsx              # Reusable inline SVG icon components shared across bars & panels
 │   │   ├── ImportModal.tsx        # Modal dialog for uploading and downsampling images to pixel art
@@ -39,6 +40,7 @@ pixel-image-maker/
 │   │   ├── PalettePanel.tsx       # Favorite color slots (1-9), color picker, and swatch palette UI
 │   │   ├── PixelCanvas.tsx        # Single-<canvas> multi-layer interactive drawing viewport
 │   │   ├── ReferenceOverlayModal.tsx # Modal for loading/configuring tracing reference image guides
+│   │   ├── SelectionTransformOverlay.tsx # Interactive on-canvas selection scale & RotSprite rotate handles
 │   │   ├── SizeSelector.tsx       # Preset and custom grid dimension controls (8x8 to 100x100)
 │   │   ├── SplitPaneView.tsx      # Individual split pane with draggable header & drop overlays
 │   │   ├── StatusBar.tsx          # Bottom status bar showing size, layer, tool, cursor & hints
@@ -63,6 +65,7 @@ pixel-image-maker/
 │   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
 │   │   ├── exporters.ts           # Unified raster export facade (PNG/WebP/JPG) & browser downloads
 │   │   ├── exportTransforms.ts    # Transparent-border trim, uniform padding & multi-tab sprite sheet packing
+│   │   ├── freeTransform.ts       # Nearest-Neighbor scaling & RotSprite (8x Scale2x EPX) arbitrary-angle rotation
 │   │   ├── gifExporter.ts         # Pure TS Animated GIF89a LZW encoder with transparency & NETSCAPE2.0 looping
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
 │   │   ├── icoExporter.ts         # Multi-size favicon `.ico` binary packer & square frame renderer
@@ -155,6 +158,8 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Expands single points and pixel arrays across horizontal, vertical, or 4-way quadrant mirror axes (`getSymmetricPoints`, `expandPointsWithSymmetry`, `getNextSymmetryMode`) for mirrored strokes, flood fills, and shape previews/commits.
 - **`src/engine/transform.ts`**
   - Performs drift-free horizontal/vertical flips and 90-degree clockwise/counter-clockwise rotations on both full `PixelBuffer` layers (`transformPixelBuffer`) and active `PixelSelection` masks (`transformSelection`, lifting static selections into editable floating pixels), plus cyclic tile wrap-around offset shifts (`wrapOffsetPixelBuffer`).
+- **`src/engine/freeTransform.ts`**
+  - Implements crisp Nearest-Neighbor pixel-art scaling, Xenowhirl-style **RotSprite** arbitrary-angle rotation (3-pass `8x` Scale2x / EPX upscaling with lazy caching for 60fps interactive drags), direct Nearest-Neighbor arbitrary-angle rotation, lossless orthogonal fast paths at `0° / 90° / 180° / 270°`, non-destructive `PixelSelection` transform state (`applyFreeTransformToSelection`), whole-layer transforms (`applyFreeTransformToBuffer`), and interactive handle scaling/rotation geometry (`computeHandleScale`, `computeHandleRotationAngle`).
 - **`src/engine/outline.ts`**
   - Generates a 1px outer border (`applyAutoOutline`) around opaque pixels in either `4-way` (cardinal neighbors) or `8-way` (including diagonals) mode across the whole layer or scoped to an active selection mask without overwriting existing opaque pixels.
 - **`src/engine/paletteTools.ts`**
@@ -229,6 +234,8 @@ React components own presentation, user input events, and view state, delegating
 - **`src/components/SizeSelector.tsx`**: Provides quick presets (`8x8`, `16x16`, `32x32`, `64x64`, `100x100`), validated custom width/height inputs (`8`–`100`), and resize anchor selection (`Top-Left` / `Center`).
 - **`src/components/PalettePanel.tsx`** (`src/components/palette/`): Coordinates `FavoriteColorsSection` (9 slots `1`-`9`), `DualColorSection` (FG/BG overlapping slots, `X` swap, Black/White reset, `#RRGGBB` input), `HslSlidersSection`, reusable `SwatchGrid` instances (Recent, Curated Presets / Live Canvas Colors, Custom Swatches), and `ColorReplaceSection`.
 - **`src/components/AdjustColorModal.tsx`**: Live-preview Hue / Saturation / Lightness batch adjustment dialog (`Ctrl/Cmd+U` or `HSL` button) scoped to the active selection or active layer.
+- **`src/components/FreeTransformModal.tsx`**: Live-preview pixel-art scaling (`25%`–`400%` with Lock Aspect) and arbitrary-angle rotation (`-180°` to `+180°`, **RotSprite** 8x EPX vs. **Nearest-Neighbor**) dialog (`Shift+T` or `Transform` button) scoped to the active selection or active layer.
+- **`src/components/SelectionTransformOverlay.tsx`**: Interactive on-canvas selection bounding-box overlay with 8 scale handles (`Shift` aspect lock, `Alt` scale from center), a top rotation knob (`Shift` 15° snap), and a live dimension/angle HUD badge.
 - **`src/components/ReferenceOverlayModal.tsx`**: Modal for loading and configuring non-destructive tracing reference image overlays (`Behind Pixels` or `Above Pixels`, opacity, fit mode, and visibility toggle — always excluded from exports).
 - **`src/components/PixelCanvas.tsx`**: Mounts a single `<canvas>` element, displays custom tool cursors and hover pixel indicator, and delegates pointer interactions to `useCanvasInteraction`.
 - **`src/components/CanvasSplitStage.tsx`**: Coordinates single view and recursive multi-pane drag-to-split layout trees up to 8 unique panes with compact styling at 5+ panes.

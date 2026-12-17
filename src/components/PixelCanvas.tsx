@@ -7,6 +7,7 @@ import { useCanvasInteraction } from '../hooks/useCanvasInteraction';
 import { useCanvasPan } from '../hooks/useCanvasPan';
 import { useCanvasTouchGestures } from '../hooks/useCanvasTouchGestures';
 import { useCanvasWheelZoom } from '../hooks/useCanvasWheelZoom';
+import { SelectionTransformOverlay } from './SelectionTransformOverlay';
 import type {
   CanvasToolOptions,
   GridPoint,
@@ -70,12 +71,19 @@ export function PixelCanvas({
     hasCanvasHoverOverlay,
     isActiveLayerEditable,
     isRightClickSampling,
+    isSelectionInteractionActive,
+    transformHudText,
+    liveTransformSelection,
     cancelActiveInteraction,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
     handlePointerLeave,
+    handleTransformHandlePointerDown,
+    handleTransformHandlePointerMove,
+    handleTransformHandlePointerUp,
+    handleTransformHandlePointerCancel,
   } = useCanvasInteraction({
     canvasRef,
     layerStack,
@@ -113,10 +121,20 @@ export function PixelCanvas({
       hoverPoint &&
       isPointInSelection(selection, hoverPoint),
   );
+  const activeOverlaySelection = liveTransformSelection ?? selection;
+  const shouldRenderTransformOverlay = Boolean(
+    toolOptions.activeTool === 'select' &&
+      isActiveLayerEditable &&
+      activeOverlaySelection &&
+      !isSpacePressed &&
+      !isPanning &&
+      !isTouchGesturing,
+  );
   const shouldRenderDomHoverBox = Boolean(
     hoverPoint &&
       !hasCanvasHoverOverlay &&
       !isHoveringSelection &&
+      !isSelectionInteractionActive &&
       !isSpacePressed &&
       !isPanning &&
       !isTouchGesturing,
@@ -241,6 +259,20 @@ export function PixelCanvas({
           onPointerLeave={handlePointerLeave}
           onContextMenu={(event) => event.preventDefault()}
         />
+        {shouldRenderTransformOverlay && activeOverlaySelection && (
+          <SelectionTransformOverlay
+            selection={activeOverlaySelection}
+            pixelScale={pixelScale}
+            zoom={zoom}
+            algorithm={toolOptions.transformAlgorithm ?? 'rotsprite'}
+            hudText={transformHudText}
+            hideHandles={isSelectionInteractionActive && transformHudText === null}
+            onHandlePointerDown={handleTransformHandlePointerDown}
+            onHandlePointerMove={handleTransformHandlePointerMove}
+            onHandlePointerUp={handleTransformHandlePointerUp}
+            onHandlePointerCancel={handleTransformHandlePointerCancel}
+          />
+        )}
         {hoverRect && (
           <div
             className="canvas-hover-box"

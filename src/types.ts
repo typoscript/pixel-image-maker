@@ -133,6 +133,27 @@ export type SymmetryMode = 'none' | 'horizontal' | 'vertical' | 'both';
 export type TransformAction = 'flip-h' | 'flip-v' | 'rotate-cw' | 'rotate-ccw';
 
 /**
+ * Resampling algorithm used for pixel-art scaling and arbitrary-angle rotation.
+ * - `'rotsprite'`: 8x Scale2x (EPX) upscaling before inverse rotation/scaling for clean pixel-art edges.
+ * - `'nearest'`: Direct nearest-neighbor sampling.
+ */
+export type FreeTransformAlgorithm = 'rotsprite' | 'nearest';
+
+/**
+ * Interactive bounding-box handle identifier for scaling or rotating an active selection.
+ */
+export type SelectionHandleId =
+  | 'nw'
+  | 'n'
+  | 'ne'
+  | 'e'
+  | 'se'
+  | 's'
+  | 'sw'
+  | 'w'
+  | 'rotate';
+
+/**
  * Placement mode for an optional tracing reference image overlay on the canvas.
  */
 export type ReferenceOverlayPlacement = 'behind' | 'above';
@@ -183,6 +204,8 @@ export interface CanvasToolOptions {
   selectionShape: SelectionShape;
   /** When `true` (default), Flood Fill and Magic Wand match 4-connected neighbors only; `false` matches globally across the active layer. */
   contiguous?: boolean;
+  /** Resampling algorithm used when dragging selection scale/rotate handles (defaults to `'rotsprite'`). */
+  transformAlgorithm?: FreeTransformAlgorithm;
   /** Geometry of the Pixel Dither Gradient tool (`'linear'` or `'radial'`). */
   gradientType?: GradientType;
   /** Ordered dithering matrix for the Pixel Dither Gradient tool (`'bayer4x4'`, `'bayer2x2'`, or `'none'`). */
@@ -330,6 +353,46 @@ export interface CanvasPreviewOverlay {
 }
 
 /**
+ * Immutable original pixel snapshot captured before scaling or rotating a selection,
+ * enabling lossless non-destructive re-sampling across repeated handle drags or angle tweaks.
+ */
+export interface SelectionTransformSource {
+  /** Tight source bounding-box width in grid pixels. */
+  width: number;
+  /** Tight source bounding-box height in grid pixels. */
+  height: number;
+  /** Row-major pixel colors (`width * height`, `null` for transparent cells). */
+  pixels: readonly PixelColor[];
+  /** Row-major selection mask (`1` = inside selection, `0` = outside). */
+  mask: Uint8Array;
+  /** Optional lazy-cached 8x Scale2x (EPX) palette-indexed color table for fast 60fps RotSprite drags. */
+  cachedRotSpritePalette?: readonly PixelColor[];
+  /** Optional lazy-cached 8x Scale2x (EPX) color indices (`(width * 8) * (height * 8)`). */
+  cachedRotSpriteIndices?: Int32Array;
+  /** Optional lazy-cached 8x Scale2x (EPX) selection mask (`(width * 8) * (height * 8)`). */
+  cachedRotSpriteMask?: Uint8Array;
+}
+
+/**
+ * Non-destructive free-transform parameters attached to a lifted `PixelSelection`.
+ */
+export interface SelectionTransformState {
+  source: SelectionTransformSource;
+  /** Center X coordinate in grid-space (floating-point center of the bounding box). */
+  centerX: number;
+  /** Center Y coordinate in grid-space (floating-point center of the bounding box). */
+  centerY: number;
+  /** Horizontal scale factor (`> 0`, e.g. `1` = 100%). */
+  scaleX: number;
+  /** Vertical scale factor (`> 0`, e.g. `1` = 100%). */
+  scaleY: number;
+  /** Clockwise rotation angle in degrees (`-180..180`). */
+  angleDeg: number;
+  /** Active resampling algorithm (`'rotsprite'` or `'nearest'`). */
+  algorithm: FreeTransformAlgorithm;
+}
+
+/**
  * Active marquee pixel selection and optional lifted floating pixels being moved.
  */
 export interface PixelSelection {
@@ -342,6 +405,8 @@ export interface PixelSelection {
   floatingPixels: PixelColor[] | null;
   /** Active layer buffer with the original selection cut (or intact on Alt-duplicate). */
   baseLayerBuffer: PixelBuffer | null;
+  /** Optional non-destructive Scale/RotSprite transform state anchored to the original lifted pixels. */
+  transform?: SelectionTransformState | null;
 }
 
 /**

@@ -315,6 +315,18 @@ export function CropIcon() {
   );
 }
 
+export function FreeTransformIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="6" y="6" width="12" height="12" strokeDasharray="3 2" />
+      <rect x="3" y="3" width="4" height="4" fill="currentColor" stroke="none" />
+      <rect x="17" y="3" width="4" height="4" fill="currentColor" stroke="none" />
+      <rect x="3" y="17" width="4" height="4" fill="currentColor" stroke="none" />
+      <rect x="17" y="17" width="4" height="4" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function OnionSkinIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

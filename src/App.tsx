@@ -3,6 +3,7 @@ import { AdjustColorModal } from './components/AdjustColorModal';
 import { CanvasSplitStage } from './components/CanvasSplitStage';
 import { DocumentTabBar } from './components/DocumentTabBar';
 import { ExportModal } from './components/ExportModal';
+import { FreeTransformModal } from './components/FreeTransformModal';
 import { HelpModal } from './components/HelpModal';
 import { ImportModal } from './components/ImportModal';
 import { LayersPanel } from './components/LayersPanel';
@@ -14,6 +15,7 @@ import { StatusBar } from './components/StatusBar';
 import { ToolOptionsBar } from './components/ToolOptionsBar';
 import { Toolbar } from './components/Toolbar';
 import { DEFAULT_SWATCHES, ZOOM_STEPS } from './constants/editor';
+import { applyFreeTransformToSelection } from './engine/freeTransform';
 import { canRedo, canUndo } from './engine/history';
 import { compositeLayers } from './engine/layers';
 import { extractPaletteFromBuffer } from './engine/paletteTools';
@@ -43,7 +45,13 @@ import type {
   PixelSelection,
 } from './types';
 
-type ActiveModal = 'import' | 'export' | 'help' | 'adjust-color' | 'reference';
+type ActiveModal =
+  | 'import'
+  | 'export'
+  | 'help'
+  | 'adjust-color'
+  | 'free-transform'
+  | 'reference';
 
 const COLOR_PAINTING_TOOLS: ReadonlySet<DrawingTool> = new Set([
   'pencil',
@@ -311,6 +319,47 @@ export function App() {
     [commitActiveLayerBuffer, showNotice, selection],
   );
 
+  const handleOpenFreeTransform = useCallback(() => {
+    if (!activeLayer.visible) {
+      showNotice('error', 'Unhide the active layer before transforming.');
+      return;
+    }
+    setActiveModal('free-transform');
+  }, [activeLayer.visible, showNotice]);
+
+  const handleApplyFreeTransformToSelection = useCallback(
+    (nextSelection: PixelSelection, summary: string) => {
+      activateSelectTool();
+      setSelection(nextSelection);
+      showNotice('info', summary);
+    },
+    [activateSelectTool, showNotice],
+  );
+
+  const handleApplyFreeTransformToLayer = useCallback(
+    (nextBuffer: PixelBuffer, summary: string) => {
+      commitActiveLayerBuffer(nextBuffer);
+      showNotice('info', summary);
+    },
+    [commitActiveLayerBuffer, showNotice],
+  );
+
+  const handleToggleTransformAlgorithm = useCallback(() => {
+    const nextAlgorithm =
+      tools.transformAlgorithm === 'rotsprite' ? 'nearest' : 'rotsprite';
+    tools.setTransformAlgorithm(nextAlgorithm);
+    if (selection?.transform) {
+      setSelection(
+        applyFreeTransformToSelection(activeLayer.buffer, selection, {
+          scaleX: selection.transform.scaleX,
+          scaleY: selection.transform.scaleY,
+          angleDeg: selection.transform.angleDeg,
+          algorithm: nextAlgorithm,
+        }),
+      );
+    }
+  }, [tools, selection, activeLayer.buffer]);
+
   const layerActions = useMemo(
     () => ({
       select: withSelectionFlush(selectActiveLayer),
@@ -433,6 +482,7 @@ export function App() {
     onCropToSelection: edits.cropToSelectionAction,
     onApplyAutoOutline: edits.applyAutoOutlineAction,
     onTransform: edits.transformAction,
+    onOpenFreeTransform: handleOpenFreeTransform,
     onSwapColors: tools.swapColors,
     onCycleSymmetryMode: tools.cycleSymmetryMode,
     onDecreaseBrushSize: tools.decreaseBrushSize,
@@ -535,6 +585,7 @@ export function App() {
         shapeFillMode={tools.shapeFillMode}
         selectionShape={tools.selectionShape}
         contiguous={tools.contiguous}
+        transformAlgorithm={tools.transformAlgorithm}
         gradientType={tools.gradientType}
         gradientDither={tools.gradientDither}
         gradientToTransparent={tools.gradientToTransparent}
@@ -555,11 +606,13 @@ export function App() {
         onChangeShapeFillMode={tools.setShapeFillMode}
         onChangeSelectionShape={tools.setSelectionShape}
         onToggleContiguous={tools.toggleContiguous}
+        onToggleTransformAlgorithm={handleToggleTransformAlgorithm}
         onChangeGradientType={tools.setGradientType}
         onChangeGradientDither={tools.setGradientDither}
         onToggleGradientToTransparent={tools.toggleGradientToTransparent}
         onCycleSymmetryMode={tools.cycleSymmetryMode}
         onTransform={edits.transformAction}
+        onOpenFreeTransform={handleOpenFreeTransform}
         onCropToSelection={edits.cropToSelectionAction}
         onOpenAdjustColor={handleOpenAdjustColor}
         onChangeOutlineColor={tools.setOutlineColor}
@@ -813,6 +866,17 @@ export function App() {
         maskPoints={selection ? getTranslatedSelectionPoints(selection) : null}
         onClose={closeModal}
         onApply={handleApplyHslAdjustment}
+      />
+
+      <FreeTransformModal
+        isOpen={activeModal === 'free-transform'}
+        layerStack={activeStack}
+        selection={selection}
+        defaultAlgorithm={tools.transformAlgorithm}
+        onClose={closeModal}
+        onChangeDefaultAlgorithm={tools.setTransformAlgorithm}
+        onApplyToSelection={handleApplyFreeTransformToSelection}
+        onApplyToLayer={handleApplyFreeTransformToLayer}
       />
 
       <ReferenceOverlayModal

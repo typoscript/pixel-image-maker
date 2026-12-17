@@ -29,6 +29,7 @@ import { clonePixelBuffer, createPixelBuffer } from './pixelBuffer';
 
 export type { CanvasRect } from './canvasCoordinates';
 export {
+  clientPointToFloatGridPoint,
   clientPointToGridPoint,
   clientPointToUnclampedGridPoint,
   getCanvasDimensions,

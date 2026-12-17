@@ -1,4 +1,5 @@
 import { TOOL_LABELS } from '../constants/editor';
+import { getUnclippedSelectionBounds } from '../engine/freeTransform';
 import type {
   DitherPattern,
   DrawingTool,
@@ -221,10 +222,18 @@ export function StatusBar({
         )}
         <span className="status-hints">
           {selection
-            ? `Selected ${selection.basePoints.length} px · Shift+K Crop · Shift+H/V/L/R Flip/Rotate · Enter apply · Esc cancel`
+            ? (() => {
+                const bounds = getUnclippedSelectionBounds(selection);
+                const sizeText = bounds ? `${bounds.width}x${bounds.height}` : `${selection.basePoints.length} px`;
+                const angleText =
+                  selection.transform && Math.round(selection.transform.angleDeg) !== 0
+                    ? ` · ${Math.round(selection.transform.angleDeg)}°`
+                    : '';
+                return `Selected ${sizeText}${angleText} · Drag handles to Scale/Rotate · Shift+T Free Transform · Shift+K Crop · Enter apply · Esc cancel`;
+              })()
             : activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade'
               ? 'Shift+Click Line · Right-Click Eyedropper · Space+Drag Pan · ? Help'
-              : 'Right-Click Eyedropper · Space+Drag Pan · Ctrl+C/X/V Copy/Paste · ? Help'}
+              : 'Right-Click Eyedropper · Space+Drag Pan · Shift+T Transform · ? Help'}
         </span>
       </div>
     </footer>

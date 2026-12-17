@@ -11,6 +11,7 @@ import {
   CropIcon,
   FlipHorizontalIcon,
   FlipVerticalIcon,
+  FreeTransformIcon,
   HslIcon,
   MirrorIcon,
   RotateCcwIcon,
@@ -41,6 +42,7 @@ export interface CanvasTransformControlsProps {
   hasSelection: boolean;
   onCycleSymmetryMode: () => void;
   onTransform: (action: TransformAction) => void;
+  onOpenFreeTransform: () => void;
   onCropToSelection: () => void;
   onOpenAdjustColor: () => void;
   onChangeOutlineColor: (color: HexColor) => void;
@@ -62,6 +64,7 @@ export function CanvasTransformControls({
   hasSelection,
   onCycleSymmetryMode,
   onTransform,
+  onOpenFreeTransform,
   onCropToSelection,
   onOpenAdjustColor,
   onChangeOutlineColor,
@@ -126,6 +129,17 @@ export function CanvasTransformControls({
           onClick={() => onTransform('rotate-cw')}
         >
           <RotateCwIcon />
+        </button>
+        <button
+          type="button"
+          className="toolbar-btn"
+          disabled={!canTransform}
+          title={`Scale & Arbitrary-Angle Rotate (RotSprite) for ${scopeLabel} (Shift+T)`}
+          aria-label="Free Transform Scale and Rotate"
+          onClick={onOpenFreeTransform}
+        >
+          <FreeTransformIcon />
+          <span>Transform</span>
         </button>
         <button
           type="button"

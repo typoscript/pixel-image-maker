@@ -2,6 +2,7 @@ import { TOOL_DEFINITIONS } from '../constants/toolDefinitions';
 import type {
   DitherPattern,
   DrawingTool,
+  FreeTransformAlgorithm,
   GradientDitherMatrix,
   GradientType,
   HexColor,
@@ -26,6 +27,7 @@ export interface ToolOptionsBarProps {
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   contiguous: boolean;
+  transformAlgorithm: FreeTransformAlgorithm;
   gradientType: GradientType;
   gradientDither: GradientDitherMatrix;
   gradientToTransparent: boolean;
@@ -46,11 +48,13 @@ export interface ToolOptionsBarProps {
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
   onToggleContiguous: () => void;
+  onToggleTransformAlgorithm: () => void;
   onChangeGradientType: (type: GradientType) => void;
   onChangeGradientDither: (matrix: GradientDitherMatrix) => void;
   onToggleGradientToTransparent: () => void;
   onCycleSymmetryMode: () => void;
   onTransform: (action: TransformAction) => void;
+  onOpenFreeTransform: () => void;
   onCropToSelection: () => void;
   onOpenAdjustColor: () => void;
   onChangeOutlineColor: (color: HexColor) => void;
@@ -74,6 +78,7 @@ export function ToolOptionsBar({
   shapeFillMode,
   selectionShape,
   contiguous,
+  transformAlgorithm,
   gradientType,
   gradientDither,
   gradientToTransparent,
@@ -94,11 +99,13 @@ export function ToolOptionsBar({
   onChangeShapeFillMode,
   onChangeSelectionShape,
   onToggleContiguous,
+  onToggleTransformAlgorithm,
   onChangeGradientType,
   onChangeGradientDither,
   onToggleGradientToTransparent,
   onCycleSymmetryMode,
   onTransform,
+  onOpenFreeTransform,
   onCropToSelection,
   onOpenAdjustColor,
   onChangeOutlineColor,
@@ -139,6 +146,7 @@ export function ToolOptionsBar({
           shapeFillMode={shapeFillMode}
           selectionShape={selectionShape}
           contiguous={contiguous}
+          transformAlgorithm={transformAlgorithm}
           gradientType={gradientType}
           gradientDither={gradientDither}
           gradientToTransparent={gradientToTransparent}
@@ -151,6 +159,7 @@ export function ToolOptionsBar({
           onChangeShapeFillMode={onChangeShapeFillMode}
           onChangeSelectionShape={onChangeSelectionShape}
           onToggleContiguous={onToggleContiguous}
+          onToggleTransformAlgorithm={onToggleTransformAlgorithm}
           onChangeGradientType={onChangeGradientType}
           onChangeGradientDither={onChangeGradientDither}
           onToggleGradientToTransparent={onToggleGradientToTransparent}
@@ -167,6 +176,7 @@ export function ToolOptionsBar({
         hasSelection={hasSelection}
         onCycleSymmetryMode={onCycleSymmetryMode}
         onTransform={onTransform}
+        onOpenFreeTransform={onOpenFreeTransform}
         onCropToSelection={onCropToSelection}
         onOpenAdjustColor={onOpenAdjustColor}
         onChangeOutlineColor={onChangeOutlineColor}

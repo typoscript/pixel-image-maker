@@ -2,6 +2,7 @@ import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../../types';
 import type {
   DitherPattern,
   DrawingTool,
+  FreeTransformAlgorithm,
   GradientDitherMatrix,
   GradientType,
   SelectionShape,
@@ -36,6 +37,7 @@ export interface ContextualToolOptionsProps {
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   contiguous: boolean;
+  transformAlgorithm: FreeTransformAlgorithm;
   gradientType: GradientType;
   gradientDither: GradientDitherMatrix;
   gradientToTransparent: boolean;
@@ -48,6 +50,7 @@ export interface ContextualToolOptionsProps {
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
   onToggleContiguous: () => void;
+  onToggleTransformAlgorithm: () => void;
   onChangeGradientType: (type: GradientType) => void;
   onChangeGradientDither: (matrix: GradientDitherMatrix) => void;
   onToggleGradientToTransparent: () => void;
@@ -69,6 +72,7 @@ export function ContextualToolOptions({
   shapeFillMode,
   selectionShape,
   contiguous,
+  transformAlgorithm,
   gradientType,
   gradientDither,
   gradientToTransparent,
@@ -81,6 +85,7 @@ export function ContextualToolOptions({
   onChangeShapeFillMode,
   onChangeSelectionShape,
   onToggleContiguous,
+  onToggleTransformAlgorithm,
   onChangeGradientType,
   onChangeGradientDither,
   onToggleGradientToTransparent,
@@ -355,6 +360,19 @@ export function ContextualToolOptions({
               <span>{contiguous ? 'Contiguous' : 'Global'}</span>
             </button>
           )}
+          <button
+            type="button"
+            className={`toolbar-btn toolbar-toggle-pill ${transformAlgorithm === 'rotsprite' ? 'is-active' : ''}`}
+            aria-pressed={transformAlgorithm === 'rotsprite'}
+            title={
+              transformAlgorithm === 'rotsprite'
+                ? 'Rotation Mode: RotSprite (8x Scale2x EPX for crisp pixel-art angles) - Click for Nearest-Neighbor'
+                : 'Rotation Mode: Nearest-Neighbor (raw rotation) - Click for RotSprite'
+            }
+            onClick={onToggleTransformAlgorithm}
+          >
+            <span>{transformAlgorithm === 'rotsprite' ? 'RotSprite' : 'Nearest'}</span>
+          </button>
         </div>
       )}
 

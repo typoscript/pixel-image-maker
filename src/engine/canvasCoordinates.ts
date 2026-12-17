@@ -43,6 +43,26 @@ export function getCanvasDimensions(
 }
 
 /**
+ * Maps client pointer coordinates on the canvas element to unclamped floating-point
+ * grid coordinates (useful for smooth selection scale & rotation handle dragging).
+ */
+export function clientPointToFloatGridPoint(
+  canvas: HTMLCanvasElement,
+  dimensions: GridDimensions,
+  clientX: number,
+  clientY: number,
+): GridPoint | null {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return null;
+  }
+  return {
+    x: ((clientX - rect.left) / rect.width) * dimensions.width,
+    y: ((clientY - rect.top) / rect.height) * dimensions.height,
+  };
+}
+
+/**
  * Maps client pointer coordinates on the canvas element to unclamped integer grid coordinates.
  * Useful when dragging floating selections past canvas edges.
  */
