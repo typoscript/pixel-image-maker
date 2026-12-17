@@ -15,6 +15,7 @@ import { ToolOptionsBar } from './components/ToolOptionsBar';
 import { Toolbar } from './components/Toolbar';
 import { DEFAULT_SWATCHES, ZOOM_STEPS } from './constants/editor';
 import { canRedo, canUndo } from './engine/history';
+import { compositeLayers } from './engine/layers';
 import { extractPaletteFromBuffer } from './engine/paletteTools';
 import { getPixel } from './engine/pixelBuffer';
 import { getTranslatedSelectionPoints } from './engine/selection';
@@ -30,6 +31,7 @@ import { useSplitView } from './hooks/useSplitView';
 import { useStatusNotice } from './hooks/useStatusNotice';
 import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
 import type {
+  CanvasOnionSkinOverlay,
   DrawingTool,
   GridDimensions,
   GridPoint,
@@ -340,10 +342,47 @@ export function App() {
     onNotify: showNotice,
   });
 
-  const { togglePreviewTiled } = preferences;
+  const { togglePreviewTiled, toggleAnimationPlaying } = preferences;
   const handleTogglePreviewTiled = useCallback(() => {
     togglePreviewTiled(Math.max(activeStack.width, activeStack.height));
   }, [togglePreviewTiled, activeStack.width, activeStack.height]);
+
+  const handleToggleAnimationPlaying = useCallback(() => {
+    if (workspace.documents.length > 1) {
+      toggleAnimationPlaying();
+    }
+  }, [workspace.documents.length, toggleAnimationPlaying]);
+
+  const onionSkinOverlay = useMemo<CanvasOnionSkinOverlay | null>(() => {
+    if (!tools.onionSkinEnabled || workspace.documents.length <= 1) {
+      return null;
+    }
+    const activeIndex = workspace.documents.findIndex(
+      (doc) => doc.id === activeDocument.id,
+    );
+    if (activeIndex === -1) {
+      return null;
+    }
+    const prevDoc = workspace.documents[activeIndex - 1];
+    const nextDoc = workspace.documents[activeIndex + 1];
+    const previousBuffer = prevDoc ? compositeLayers(prevDoc.history.present) : null;
+    const nextBuffer = nextDoc ? compositeLayers(nextDoc.history.present) : null;
+    if (!previousBuffer && !nextBuffer) {
+      return null;
+    }
+    return {
+      previousBuffer,
+      nextBuffer,
+    };
+  }, [tools.onionSkinEnabled, workspace.documents, activeDocument.id]);
+
+  const canvasToolOptions = useMemo(
+    () =>
+      onionSkinOverlay
+        ? { ...tools.toolOptions, onionSkinOverlay }
+        : tools.toolOptions,
+    [tools.toolOptions, onionSkinOverlay],
+  );
 
   useEditorShortcuts({
     disabled: isAnyModalOpen,
@@ -357,6 +396,8 @@ export function App() {
     onPreviewZoomOut: preferences.previewZoomOut,
     onPreviewZoomReset: preferences.previewZoomReset,
     onTogglePreviewTiled: handleTogglePreviewTiled,
+    onToggleOnionSkin: tools.toggleOnionSkin,
+    onToggleAnimationPlaying: handleToggleAnimationPlaying,
     onSelectTool: handleSelectTool,
     onSelectAll: edits.selectAll,
     onCopy: pixelClipboard.copySelection,
@@ -417,6 +458,8 @@ export function App() {
           canPaste={activeLayer.visible && pixelClipboard.hasClipboard}
           showGrid={tools.showGrid}
           majorGridInterval={tools.majorGridInterval}
+          onionSkinEnabled={tools.onionSkinEnabled}
+          canUseOnionSkin={workspace.documents.length > 1}
           hasReferenceOverlay={tools.referenceOverlay !== null}
           isReferenceOverlayVisible={Boolean(tools.referenceOverlay?.visible)}
           canUndo={canUndo(activeDocument.history)}
@@ -428,6 +471,7 @@ export function App() {
           onToggleSidebar={preferences.toggleSidebar}
           onToggleGrid={tools.toggleGrid}
           onCycleMajorGrid={tools.cycleMajorGridInterval}
+          onToggleOnionSkin={tools.toggleOnionSkin}
           onOpenReferenceOverlay={() => setIsReferenceOpen(true)}
           onToggleReferenceOverlayVisibility={tools.toggleReferenceVisibility}
           onUndo={handleUndo}
@@ -501,7 +545,7 @@ export function App() {
             activeCompositedBuffer={compositedBuffer}
             splitLayout={splitView.splitLayout}
             draggingTabId={splitView.draggingTabId}
-            toolOptions={tools.toolOptions}
+            toolOptions={canvasToolOptions}
             selection={selection}
             onFocusPane={splitView.focusPane}
             onAssignPaneDocument={splitView.assignPaneDocument}
@@ -543,13 +587,21 @@ export function App() {
           <div className="app-sidebar">
             <LivePreviewPanel
               buffer={compositedBuffer}
+              documents={workspace.documents}
+              activeDocumentId={activeDocument.id}
               scale={preferences.previewScale}
               isTiled={preferences.isPreviewTiled}
+              animationFps={preferences.animationFps}
+              isAnimationPlaying={preferences.isAnimationPlaying}
               canWrapLayer={activeLayer.visible}
               onChangeScale={preferences.setPreviewScale}
               onZoomIn={preferences.previewZoomIn}
               onZoomOut={preferences.previewZoomOut}
               onToggleTiled={handleTogglePreviewTiled}
+              onChangeAnimationFps={preferences.setAnimationFps}
+              onToggleAnimationPlaying={handleToggleAnimationPlaying}
+              onStopAnimation={preferences.stopAnimation}
+              onSelectDocument={splitView.selectDocument}
               onWrapOffset={edits.wrapOffsetAction}
             />
             <SizeSelector
@@ -612,6 +664,7 @@ export function App() {
         buffer={compositedBuffer}
         documentName={activeDocument.name}
         documents={workspace.documents}
+        initialAnimationFps={preferences.animationFps}
         onClose={() => setIsExportOpen(false)}
       />
 

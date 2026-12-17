@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_ANIMATION_FPS,
   DEFAULT_ICO_SIZES,
+  clampAnimationFps,
   computeOptimizedSvgRects,
   downloadPixelBuffer,
   exportBufferToIcoPreviewDataUrl,
@@ -8,6 +10,9 @@ import {
   exportBufferToPngDataUrl,
   exportBufferToSvgString,
   exportBufferToWebpDataUrl,
+  exportFramesToGifBlob,
+  exportFramesToGifDataUrl,
+  normalizeAnimationFrames,
   svgStringToDataUrl,
   triggerBlobDownload,
 } from '../engine/exporters';
@@ -22,6 +27,7 @@ import { countOpaquePixels } from '../engine/pixelBuffer';
 import { useTransientCopy } from '../hooks/useTransientCopy';
 import type { CanvasDocument, ExportFormat, HexColor, PixelBuffer } from '../types';
 import { Modal } from './Modal';
+import { AnimatedGifOptionsSection } from './export/AnimatedGifOptionsSection';
 import { ExportFormatOptions } from './export/ExportFormatOptions';
 import { ExportMetaBox } from './export/ExportMetaBox';
 import { ExportPreviewPanel } from './export/ExportPreviewPanel';
@@ -39,26 +45,29 @@ export interface ExportModalProps {
   buffer: PixelBuffer;
   documentName?: string;
   documents?: readonly CanvasDocument[];
+  initialAnimationFps?: number;
   onClose: () => void;
 }
 
 /**
  * Modal dialog for previewing and downloading crisp PNG, optimized SVG,
- * WebP, JPG, and multi-size ICO (Favicon) exports, with optional transparent
- * border trimming, uniform padding, and multi-tab Sprite Sheet packing.
+ * WebP, JPG, multi-size ICO (Favicon), multi-tab Sprite Sheets (+ JSON metadata),
+ * and multi-tab Animated GIF exports, with optional transparent border trimming
+ * and uniform grid-pixel padding.
  */
 export function ExportModal({
   isOpen,
   buffer,
   documentName,
   documents = [],
+  initialAnimationFps = DEFAULT_ANIMATION_FPS,
   onClose,
 }: ExportModalProps) {
   const hasEditedFilenameRef = useRef<boolean>(false);
   const svgCopy = useTransientCopy();
   const jsonCopy = useTransientCopy();
 
-  const canExportSpriteSheet = documents.length > 1;
+  const canExportMultiTab = documents.length > 1;
 
   const [sourceMode, setSourceMode] = useState<ExportSourceMode>('active');
   const [format, setFormat] = useState<ExportFormat>('png');
@@ -70,6 +79,10 @@ export function ExportModal({
   const [sheetLayout, setSheetLayout] = useState<SpriteSheetLayout>('strip');
   const [sheetColumns, setSheetColumns] = useState<number>(2);
   const [sheetSpacing, setSheetSpacing] = useState<number>(0);
+  const [gifFps, setGifFps] = useState<number>(() =>
+    clampAnimationFps(initialAnimationFps),
+  );
+  const [gifLoopInfinite, setGifLoopInfinite] = useState<boolean>(true);
   const [useBackground, setUseBackground] = useState<boolean>(false);
   const [backgroundColor, setBackgroundColor] = useState<HexColor>('#ffffff');
   const [filename, setFilename] = useState<string>(() =>
@@ -87,7 +100,8 @@ export function ExportModal({
       resetSvgCopy();
       resetJsonCopy();
       setErrorMessage(null);
-      if (!canExportSpriteSheet) {
+      setGifFps(clampAnimationFps(initialAnimationFps));
+      if (!canExportMultiTab) {
         setSourceMode('active');
       } else {
         setSheetColumns((prev) =>
@@ -101,27 +115,40 @@ export function ExportModal({
       resetSvgCopy();
       resetJsonCopy();
     }
-  }, [isOpen, canExportSpriteSheet, documents.length, resetSvgCopy, resetJsonCopy]);
+  }, [
+    isOpen,
+    canExportMultiTab,
+    documents.length,
+    initialAnimationFps,
+    resetSvgCopy,
+    resetJsonCopy,
+  ]);
 
   const effectiveSourceMode: ExportSourceMode =
-    sourceMode === 'spritesheet' && canExportSpriteSheet ? 'spritesheet' : 'active';
+    (sourceMode === 'spritesheet' || sourceMode === 'gif') && canExportMultiTab
+      ? sourceMode
+      : 'active';
 
-  // Composite all open tabs only while modal is open in Sprite Sheet mode.
-  const spriteSheetFrames = useMemo(() => {
-    if (!isOpen || effectiveSourceMode !== 'spritesheet') {
+  const isSpriteSheet = effectiveSourceMode === 'spritesheet';
+  const isAnimatedGif = effectiveSourceMode === 'gif';
+  const isMultiTabExport = isSpriteSheet || isAnimatedGif;
+
+  // Composite all open tabs only while modal is open in Sprite Sheet or Animated GIF mode.
+  const multiTabFrames = useMemo(() => {
+    if (!isOpen || !isMultiTabExport) {
       return [];
     }
     return documents.map((doc) => ({
       name: doc.name,
       buffer: compositeLayers(doc.history.present),
     }));
-  }, [isOpen, effectiveSourceMode, documents]);
+  }, [isOpen, isMultiTabExport, documents]);
 
   const spriteSheetResult = useMemo(() => {
-    if (!isOpen || effectiveSourceMode !== 'spritesheet') {
+    if (!isOpen || !isSpriteSheet) {
       return null;
     }
-    return packSpriteSheet(spriteSheetFrames, {
+    return packSpriteSheet(multiTabFrames, {
       layout: sheetLayout,
       columns: sheetColumns,
       spacing: sheetSpacing,
@@ -130,8 +157,8 @@ export function ExportModal({
     });
   }, [
     isOpen,
-    effectiveSourceMode,
-    spriteSheetFrames,
+    isSpriteSheet,
+    multiTabFrames,
     sheetLayout,
     sheetColumns,
     sheetSpacing,
@@ -139,18 +166,38 @@ export function ExportModal({
     trimTransparent,
   ]);
 
+  const gifFrameBuffers = useMemo(
+    () => multiTabFrames.map((frame) => frame.buffer),
+    [multiTabFrames],
+  );
+
+  const normalizedGifInfo = useMemo(() => {
+    if (!isOpen || !isAnimatedGif || gifFrameBuffers.length === 0) {
+      return null;
+    }
+    return normalizeAnimationFrames(gifFrameBuffers, trimTransparent, padding);
+  }, [isOpen, isAnimatedGif, gifFrameBuffers, trimTransparent, padding]);
+
   const exportBuffer = useMemo<PixelBuffer>(() => {
     if (!isOpen) {
       return buffer;
     }
-    if (effectiveSourceMode === 'spritesheet' && spriteSheetResult) {
+    if (isSpriteSheet && spriteSheetResult) {
       return spriteSheetResult.buffer;
     }
     return trimAndPadPixelBuffer(buffer, {
       trimTransparent,
       padding,
     });
-  }, [isOpen, effectiveSourceMode, spriteSheetResult, buffer, trimTransparent, padding]);
+  }, [isOpen, isSpriteSheet, spriteSheetResult, buffer, trimTransparent, padding]);
+
+  const exportDimensions = useMemo(
+    () =>
+      isAnimatedGif && normalizedGifInfo
+        ? { width: normalizedGifInfo.width, height: normalizedGifInfo.height }
+        : { width: exportBuffer.width, height: exportBuffer.height },
+    [isAnimatedGif, normalizedGifInfo, exportBuffer.width, exportBuffer.height],
+  );
 
   // Keep auto-generated filename synced with active dimensions/mode unless user typed a custom name.
   useEffect(() => {
@@ -161,8 +208,8 @@ export function ExportModal({
       buildDefaultFilename(
         effectiveSourceMode,
         documentName,
-        exportBuffer.width,
-        exportBuffer.height,
+        exportDimensions.width,
+        exportDimensions.height,
         documents.length,
       ),
     );
@@ -170,37 +217,40 @@ export function ExportModal({
     isOpen,
     effectiveSourceMode,
     documentName,
-    exportBuffer.width,
-    exportBuffer.height,
+    exportDimensions.width,
+    exportDimensions.height,
     documents.length,
   ]);
 
-  const isSpriteSheet = effectiveSourceMode === 'spritesheet';
   const effectiveFormat: ExportFormat =
     isSpriteSheet && format === 'ico' ? 'png' : format;
-  const isJpeg = effectiveFormat === 'jpeg';
-  const isIco = effectiveFormat === 'ico';
-  const supportsQuality = effectiveFormat === 'webp' || effectiveFormat === 'jpeg';
+  const isJpeg = !isAnimatedGif && effectiveFormat === 'jpeg';
+  const isIco = !isAnimatedGif && effectiveFormat === 'ico';
+  const supportsQuality =
+    !isAnimatedGif && (effectiveFormat === 'webp' || effectiveFormat === 'jpeg');
   const quality = qualityPercent / 100;
   const effectiveBackground: HexColor | null =
     isJpeg || useBackground ? backgroundColor : null;
 
   const opaquePixelCount = useMemo(
-    () => (isOpen && effectiveFormat === 'svg' ? countOpaquePixels(exportBuffer) : 0),
-    [isOpen, effectiveFormat, exportBuffer],
+    () =>
+      isOpen && !isAnimatedGif && effectiveFormat === 'svg'
+        ? countOpaquePixels(exportBuffer)
+        : 0,
+    [isOpen, isAnimatedGif, effectiveFormat, exportBuffer],
   );
 
   // Compute merged SVG rectangles once and reuse across count badge, markup, and preview URL.
   const optimizedRects = useMemo(
     () =>
-      isOpen && effectiveFormat === 'svg'
+      isOpen && !isAnimatedGif && effectiveFormat === 'svg'
         ? computeOptimizedSvgRects(exportBuffer)
         : [],
-    [isOpen, effectiveFormat, exportBuffer],
+    [isOpen, isAnimatedGif, effectiveFormat, exportBuffer],
   );
 
   const svgMarkup = useMemo(() => {
-    if (!isOpen || effectiveFormat !== 'svg') {
+    if (!isOpen || isAnimatedGif || effectiveFormat !== 'svg') {
       return '';
     }
     return exportBufferToSvgString(
@@ -211,7 +261,15 @@ export function ExportModal({
       },
       optimizedRects,
     );
-  }, [isOpen, effectiveFormat, exportBuffer, scale, effectiveBackground, optimizedRects]);
+  }, [
+    isOpen,
+    isAnimatedGif,
+    effectiveFormat,
+    exportBuffer,
+    scale,
+    effectiveBackground,
+    optimizedRects,
+  ]);
 
   const spriteSheetJson = useMemo(() => {
     if (!isOpen || !spriteSheetResult) {
@@ -224,6 +282,26 @@ export function ExportModal({
     if (!isOpen) {
       return '';
     }
+    if (isAnimatedGif) {
+      if (gifFrameBuffers.length === 0) {
+        return '';
+      }
+      // Keep live GIF preview crisp & fast by capping preview scale so large 100x100 canvases stay responsive.
+      const longestSide = Math.max(exportDimensions.width, exportDimensions.height);
+      const previewScale = Math.max(
+        1,
+        Math.min(scale, Math.max(1, Math.floor(256 / Math.max(1, longestSide)))),
+      );
+      return exportFramesToGifDataUrl(gifFrameBuffers, {
+        scale: previewScale,
+        fps: gifFps,
+        backgroundColor: effectiveBackground,
+        loopCount: gifLoopInfinite ? 0 : 1,
+        trimEachFrame: trimTransparent,
+        padding,
+      });
+    }
+
     switch (effectiveFormat) {
       case 'svg':
         return svgStringToDataUrl(svgMarkup);
@@ -255,6 +333,14 @@ export function ExportModal({
     }
   }, [
     isOpen,
+    isAnimatedGif,
+    gifFrameBuffers,
+    exportDimensions.width,
+    exportDimensions.height,
+    gifFps,
+    gifLoopInfinite,
+    trimTransparent,
+    padding,
     effectiveFormat,
     exportBuffer,
     scale,
@@ -264,10 +350,10 @@ export function ExportModal({
     icoSizes,
   ]);
 
-  const outputWidth = exportBuffer.width * scale;
-  const outputHeight = exportBuffer.height * scale;
+  const outputWidth = exportDimensions.width * scale;
+  const outputHeight = exportDimensions.height * scale;
   const wasTrimmedOrPadded =
-    !isSpriteSheet &&
+    !isMultiTabExport &&
     (exportBuffer.width !== buffer.width || exportBuffer.height !== buffer.height);
 
   const handleChangeSourceMode = (nextMode: ExportSourceMode): void => {
@@ -296,14 +382,30 @@ export function ExportModal({
     setIsExporting(true);
     setErrorMessage(null);
     try {
-      await downloadPixelBuffer(exportBuffer, {
-        format: effectiveFormat,
-        scale,
-        backgroundColor: effectiveBackground,
-        filename,
-        quality,
-        icoSizes,
-      });
+      if (isAnimatedGif) {
+        const blob = exportFramesToGifBlob(gifFrameBuffers, {
+          scale,
+          fps: gifFps,
+          backgroundColor: effectiveBackground,
+          loopCount: gifLoopInfinite ? 0 : 1,
+          trimEachFrame: trimTransparent,
+          padding,
+        });
+        const trimmedName = filename.trim() || 'animation';
+        const gifFilename = trimmedName.toLowerCase().endsWith('.gif')
+          ? trimmedName
+          : `${trimmedName}.gif`;
+        triggerBlobDownload(blob, gifFilename);
+      } else {
+        await downloadPixelBuffer(exportBuffer, {
+          format: effectiveFormat,
+          scale,
+          backgroundColor: effectiveBackground,
+          filename,
+          quality,
+          icoSizes,
+        });
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Failed to export image file.',
@@ -318,13 +420,21 @@ export function ExportModal({
       return;
     }
     const base =
-      filename.trim().replace(/\.(png|svg|webp|jpe?g|ico|json)$/i, '') ||
+      filename.trim().replace(/\.(png|svg|webp|jpe?g|ico|gif|json)$/i, '') ||
       'sprite-sheet';
     const blob = new Blob([spriteSheetJson], {
       type: 'application/json;charset=utf-8',
     });
     triggerBlobDownload(blob, `${base}.json`);
   };
+
+  const downloadLabel = isExporting
+    ? 'Exporting...'
+    : isAnimatedGif
+      ? 'Download Animated GIF'
+      : isSpriteSheet
+        ? `Download Sheet ${FORMAT_LABELS[effectiveFormat]}`
+        : `Download ${FORMAT_LABELS[effectiveFormat]}`;
 
   return (
     <Modal
@@ -347,11 +457,7 @@ export function ExportModal({
               void handleDownload();
             }}
           >
-            {isExporting
-              ? 'Exporting...'
-              : isSpriteSheet
-                ? `Download Sheet ${FORMAT_LABELS[effectiveFormat]}`
-                : `Download ${FORMAT_LABELS[effectiveFormat]}`}
+            {downloadLabel}
           </button>
         </>
       }
@@ -364,8 +470,8 @@ export function ExportModal({
               <button
                 type="button"
                 role="tab"
-                aria-selected={!isSpriteSheet}
-                className={`segmented-btn ${!isSpriteSheet ? 'is-active' : ''}`}
+                aria-selected={effectiveSourceMode === 'active'}
+                className={`segmented-btn ${effectiveSourceMode === 'active' ? 'is-active' : ''}`}
                 onClick={() => handleChangeSourceMode('active')}
               >
                 Active Tab
@@ -374,46 +480,72 @@ export function ExportModal({
                 type="button"
                 role="tab"
                 aria-selected={isSpriteSheet}
-                disabled={!canExportSpriteSheet}
+                disabled={!canExportMultiTab}
                 title={
-                  canExportSpriteSheet
+                  canExportMultiTab
                     ? `Pack all ${documents.length} open canvas tabs into a single sprite sheet`
                     : 'Open 2 or more canvas tabs to export a combined sprite sheet'
                 }
                 className={`segmented-btn ${isSpriteSheet ? 'is-active' : ''}`}
                 onClick={() => handleChangeSourceMode('spritesheet')}
               >
-                Sprite Sheet ({Math.max(1, documents.length)})
+                Sheet ({Math.max(1, documents.length)})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isAnimatedGif}
+                disabled={!canExportMultiTab}
+                title={
+                  canExportMultiTab
+                    ? `Export all ${documents.length} open canvas tabs as an Animated GIF`
+                    : 'Open 2 or more canvas tabs to export an Animated GIF'
+                }
+                className={`segmented-btn ${isAnimatedGif ? 'is-active' : ''}`}
+                onClick={() => handleChangeSourceMode('gif')}
+              >
+                Anim GIF ({Math.max(1, documents.length)})
               </button>
             </div>
           </div>
 
-          <div className="field-group">
-            <span className="field-label">Format</span>
-            <div className="segmented-control" role="tablist" aria-label="Export Format">
-              {EXPORT_FORMAT_OPTIONS.map((option) => {
-                const disabledForSheet = isSpriteSheet && option.value === 'ico';
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="tab"
-                    disabled={disabledForSheet}
-                    title={
-                      disabledForSheet
-                        ? 'ICO format is available for single-tab exports'
-                        : undefined
-                    }
-                    aria-selected={effectiveFormat === option.value}
-                    className={`segmented-btn ${effectiveFormat === option.value ? 'is-active' : ''}`}
-                    onClick={() => setFormat(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
+          {!isAnimatedGif && (
+            <div className="field-group">
+              <span className="field-label">Format</span>
+              <div className="segmented-control" role="tablist" aria-label="Export Format">
+                {EXPORT_FORMAT_OPTIONS.map((option) => {
+                  const disabledForSheet = isSpriteSheet && option.value === 'ico';
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="tab"
+                      disabled={disabledForSheet}
+                      title={
+                        disabledForSheet
+                          ? 'ICO format is available for single-tab exports'
+                          : undefined
+                      }
+                      aria-selected={effectiveFormat === option.value}
+                      className={`segmented-btn ${effectiveFormat === option.value ? 'is-active' : ''}`}
+                      onClick={() => setFormat(option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
+
+          {isAnimatedGif && (
+            <AnimatedGifOptionsSection
+              fps={gifFps}
+              loopInfinite={gifLoopInfinite}
+              onChangeFps={(nextFps) => setGifFps(clampAnimationFps(nextFps))}
+              onChangeLoopInfinite={setGifLoopInfinite}
+            />
+          )}
 
           <div className="field-group">
             <div className="panel-header">
@@ -423,14 +555,14 @@ export function ExportModal({
                 className={`export-toggle-chip ${trimTransparent ? 'is-active' : ''}`}
                 aria-pressed={trimTransparent}
                 title={
-                  isSpriteSheet
-                    ? 'Crop transparent outer margins from every tab before packing'
+                  isMultiTabExport
+                    ? 'Crop transparent outer margins from every tab before centering'
                     : 'Automatically crop empty transparent borders around opaque pixels'
                 }
                 onClick={() => setTrimTransparent((prev) => !prev)}
               >
                 {trimTransparent ? '✓ ' : ''}
-                {isSpriteSheet ? 'Trim Each Frame' : 'Trim Transparent'}
+                {isMultiTabExport ? 'Trim Each Frame' : 'Trim Transparent'}
               </button>
             </div>
             <div className="padding-grid" role="group" aria-label="Export Padding">
@@ -492,17 +624,18 @@ export function ExportModal({
 
           <ExportMetaBox
             isSpriteSheet={isSpriteSheet}
+            isAnimatedGif={isAnimatedGif}
             isIco={isIco}
             effectiveFormat={effectiveFormat}
             sourceDimensions={{ width: buffer.width, height: buffer.height }}
-            exportDimensions={{
-              width: exportBuffer.width,
-              height: exportBuffer.height,
-            }}
+            exportDimensions={exportDimensions}
             outputWidth={outputWidth}
             outputHeight={outputHeight}
             wasTrimmedOrPadded={wasTrimmedOrPadded}
             spriteSheetResult={spriteSheetResult}
+            gifFrameCount={gifFrameBuffers.length}
+            gifFps={gifFps}
+            gifLoopInfinite={gifLoopInfinite}
             icoSizes={icoSizes}
             optimizedRectCount={optimizedRects.length}
             opaquePixelCount={opaquePixelCount}
@@ -511,6 +644,7 @@ export function ExportModal({
 
         <ExportPreviewPanel
           isSpriteSheet={isSpriteSheet}
+          isAnimatedGif={isAnimatedGif}
           effectiveFormat={effectiveFormat}
           previewUrl={previewUrl}
           spriteSheetJson={spriteSheetJson}

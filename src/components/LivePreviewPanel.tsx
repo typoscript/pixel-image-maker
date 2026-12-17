@@ -1,22 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_CHECKERBOARD_COLORS,
   renderPixelBufferToCanvas,
   renderTiledPixelBufferToCanvas,
 } from '../engine/canvasRenderer';
+import { MAX_ANIMATION_FPS, MIN_ANIMATION_FPS } from '../engine/gifExporter';
+import { compositeLayers } from '../engine/layers';
 import { useCanvasWheelZoom } from '../hooks/useCanvasWheelZoom';
 import { LIVE_PREVIEW_SCALES } from '../hooks/useEditorPreferences';
-import type { HexColor, LivePreviewScale, PixelBuffer } from '../types';
+import type {
+  CanvasDocument,
+  HexColor,
+  LivePreviewScale,
+  PixelBuffer,
+} from '../types';
 
 export interface LivePreviewPanelProps {
   buffer: PixelBuffer;
+  documents: readonly CanvasDocument[];
+  activeDocumentId: string;
   scale: LivePreviewScale;
   isTiled: boolean;
+  animationFps: number;
+  isAnimationPlaying: boolean;
   canWrapLayer?: boolean;
   onChangeScale: (scale: LivePreviewScale) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onToggleTiled: () => void;
+  onChangeAnimationFps: (fps: number) => void;
+  onToggleAnimationPlaying: () => void;
+  onStopAnimation: () => void;
+  onSelectDocument?: (documentId: string) => void;
   onWrapOffset?: (deltaX: number, deltaY: number) => void;
 }
 
@@ -36,25 +51,85 @@ const BACKGROUND_OPTIONS: readonly {
  * Compact sidebar Live Preview panel rendering the composited canvas at crisp
  * integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds,
  * supporting keyboard zoom (`Alt + +/-/0`), Ctrl/Cmd+Wheel zoom, `3x3` seamless
- * tilemap preview (`Alt+T`), and cyclic wrap-offset tools.
+ * tilemap preview (`Alt+T`), multi-tab frame animation playback (`Alt+P`), and
+ * cyclic wrap-offset tools.
  */
 export function LivePreviewPanel({
   buffer,
+  documents,
+  activeDocumentId,
   scale,
   isTiled,
+  animationFps,
+  isAnimationPlaying,
   canWrapLayer = true,
   onChangeScale,
   onZoomIn,
   onZoomOut,
   onToggleTiled,
+  onChangeAnimationFps,
+  onToggleAnimationPlaying,
+  onStopAnimation,
+  onSelectDocument,
   onWrapOffset,
 }: LivePreviewPanelProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [background, setBackground] = useState<PreviewBackground>('checker');
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  const [playFrameIndex, setPlayFrameIndex] = useState<number>(0);
 
   useCanvasWheelZoom(stageRef, onZoomIn, onZoomOut);
+
+  const canAnimate = documents.length > 1;
+  const activeTabIndex = Math.max(
+    0,
+    documents.findIndex((doc) => doc.id === activeDocumentId),
+  );
+  const effectivePlaying = isAnimationPlaying && canAnimate && !isCollapsed;
+
+  // Automatically stop playback if tabs drop below 2.
+  useEffect(() => {
+    if (!canAnimate && isAnimationPlaying) {
+      onStopAnimation();
+    }
+  }, [canAnimate, isAnimationPlaying, onStopAnimation]);
+
+  // Sync playhead to the active tab whenever playback starts or stops.
+  useEffect(() => {
+    if (!effectivePlaying) {
+      setPlayFrameIndex(activeTabIndex);
+    }
+  }, [effectivePlaying, activeTabIndex]);
+
+  // Composite all tab frames only while multi-tab animation playback is running.
+  const animationFrames = useMemo<PixelBuffer[]>(() => {
+    if (!effectivePlaying) {
+      return [];
+    }
+    return documents.map((doc) =>
+      doc.id === activeDocumentId ? buffer : compositeLayers(doc.history.present),
+    );
+  }, [effectivePlaying, documents, activeDocumentId, buffer]);
+
+  useEffect(() => {
+    if (!effectivePlaying || animationFrames.length <= 1) {
+      return;
+    }
+    const intervalMs = Math.max(33, Math.round(1000 / Math.max(1, animationFps)));
+    const timer = window.setInterval(() => {
+      setPlayFrameIndex((prev) => (prev + 1) % animationFrames.length);
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [effectivePlaying, animationFrames.length, animationFps]);
+
+  const clampedFrameIndex =
+    animationFrames.length > 0 ? playFrameIndex % animationFrames.length : 0;
+  const displayBuffer =
+    effectivePlaying && animationFrames[clampedFrameIndex]
+      ? animationFrames[clampedFrameIndex]!
+      : buffer;
 
   const selectedBg =
     BACKGROUND_OPTIONS.find((item) => item.id === background) ??
@@ -80,15 +155,21 @@ export function LivePreviewPanel({
     };
 
     if (isTiled) {
-      renderTiledPixelBufferToCanvas(ctx, buffer, renderOptions, 3, 3);
+      renderTiledPixelBufferToCanvas(ctx, displayBuffer, renderOptions, 3, 3);
     } else {
-      renderPixelBufferToCanvas(ctx, buffer, renderOptions);
+      renderPixelBufferToCanvas(ctx, displayBuffer, renderOptions);
     }
-  }, [buffer, scale, isTiled, selectedBg, isCollapsed]);
+  }, [displayBuffer, scale, isTiled, selectedBg, isCollapsed]);
 
   const tileMultiplier = isTiled ? 3 : 1;
-  const renderedWidth = buffer.width * tileMultiplier * scale;
-  const renderedHeight = buffer.height * tileMultiplier * scale;
+  const renderedWidth = displayBuffer.width * tileMultiplier * scale;
+  const renderedHeight = displayBuffer.height * tileMultiplier * scale;
+  const currentFrameNumber = effectivePlaying
+    ? clampedFrameIndex + 1
+    : activeTabIndex + 1;
+  const currentFrameDoc = effectivePlaying
+    ? documents[clampedFrameIndex]
+    : documents[activeTabIndex];
 
   return (
     <section className="panel-card" aria-label="Live Preview">
@@ -96,9 +177,11 @@ export function LivePreviewPanel({
         <h2 className="panel-title">Live Preview</h2>
         <div className="preview-header-actions">
           <span className="panel-badge">
-            {isTiled
-              ? `3x3 · ${renderedWidth}x${renderedHeight}`
-              : `${renderedWidth}x${renderedHeight}`}
+            {effectivePlaying
+              ? `F${currentFrameNumber}/${documents.length} · ${animationFps}fps`
+              : isTiled
+                ? `3x3 · ${renderedWidth}x${renderedHeight}`
+                : `${renderedWidth}x${renderedHeight}`}
           </span>
           <button
             type="button"
@@ -119,9 +202,11 @@ export function LivePreviewPanel({
             className={`live-preview-stage is-bg-${background}`}
             title="Ctrl/Cmd+Wheel or Alt++/- to zoom Live Preview"
             aria-label={
-              isTiled
-                ? `3x3 seamless tile preview at ${scale}x scale`
-                : `Live preview at ${scale}x scale`
+              effectivePlaying
+                ? `Playing animation frame ${currentFrameNumber} of ${documents.length} at ${animationFps} FPS`
+                : isTiled
+                  ? `3x3 seamless tile preview at ${scale}x scale`
+                  : `Live preview at ${scale}x scale`
             }
           >
             <canvas
@@ -182,6 +267,72 @@ export function LivePreviewPanel({
               ))}
             </div>
           </div>
+
+          {canAnimate && (
+            <div
+              className="preview-anim-bar"
+              role="group"
+              aria-label="Frame Animation Playback"
+            >
+              <button
+                type="button"
+                className={`preview-anim-play-btn ${effectivePlaying ? 'is-active' : ''}`}
+                aria-pressed={effectivePlaying}
+                title={
+                  effectivePlaying
+                    ? 'Pause tab animation preview (Alt+P)'
+                    : `Play all ${documents.length} tabs as an animation loop (Alt+P)`
+                }
+                onClick={onToggleAnimationPlaying}
+              >
+                {effectivePlaying ? '⏸ Pause' : '▶ Play'}
+              </button>
+
+              <button
+                type="button"
+                className="preview-anim-frame-btn"
+                title={
+                  currentFrameDoc
+                    ? `Frame ${currentFrameNumber}/${documents.length}: ${currentFrameDoc.name} (Click to jump to frame)`
+                    : `Frame ${currentFrameNumber}/${documents.length}`
+                }
+                onClick={() => {
+                  if (currentFrameDoc && onSelectDocument) {
+                    onStopAnimation();
+                    onSelectDocument(currentFrameDoc.id);
+                  }
+                }}
+              >
+                {currentFrameNumber}/{documents.length}
+              </button>
+
+              <div className="preview-fps-stepper" aria-label="Animation FPS">
+                <button
+                  type="button"
+                  className="preview-fps-btn"
+                  disabled={animationFps <= MIN_ANIMATION_FPS}
+                  aria-label="Decrease Animation FPS"
+                  title="Decrease FPS"
+                  onClick={() => onChangeAnimationFps(animationFps - 1)}
+                >
+                  -
+                </button>
+                <span className="preview-fps-readout" title="Frames per second (1-30)">
+                  {animationFps}fps
+                </span>
+                <button
+                  type="button"
+                  className="preview-fps-btn"
+                  disabled={animationFps >= MAX_ANIMATION_FPS}
+                  aria-label="Increase Animation FPS"
+                  title="Increase FPS"
+                  onClick={() => onChangeAnimationFps(animationFps + 1)}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          )}
 
           {isTiled && onWrapOffset && (
             <div

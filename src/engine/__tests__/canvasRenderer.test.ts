@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { blendHexWithTint } from '../canvasOverlays';
 import {
   getCanvasDimensions,
   getEffectivePixelScale,
@@ -34,5 +35,11 @@ describe('canvasRenderer major grid guides and coordinate helpers', () => {
     expect(
       gridPointToCanvasRect({ x: 3, y: 4 }, { pixelScale: 10, zoom: 1 }),
     ).toEqual({ x: 30, y: 40, width: 10, height: 10 });
+  });
+
+  it('blends pixel colors cleanly toward onion-skin red/blue tints', () => {
+    expect(blendHexWithTint('#000000', [255, 0, 0], 0)).toBe('#000000');
+    expect(blendHexWithTint('#000000', [255, 0, 0], 1)).toBe('#ff0000');
+    expect(blendHexWithTint('#000000', [200, 100, 50], 0.5)).toBe('#643219');
   });
 });

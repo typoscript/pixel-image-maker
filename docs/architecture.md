@@ -61,6 +61,7 @@ pixel-image-maker/
 │   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
 │   │   ├── exporters.ts           # Unified raster export facade (PNG/WebP/JPG) & browser downloads
 │   │   ├── exportTransforms.ts    # Transparent-border trim, uniform padding & multi-tab sprite sheet packing
+│   │   ├── gifExporter.ts         # Pure TS Animated GIF89a LZW encoder with transparency & NETSCAPE2.0 looping
 │   │   ├── history.ts             # Immutable undo/redo snapshot stack (buffer & layer stack)
 │   │   ├── icoExporter.ts         # Multi-size favicon `.ico` binary packer & square frame renderer
 │   │   ├── imageImporter.ts       # Image downsampling, fit placement & alpha thresholding
@@ -166,14 +167,16 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
 - **`src/engine/history.ts`**
   - Manages immutable undo/redo snapshots for both `PixelBuffer` and multi-layer `LayerStack` states (`HistoryStack<T>`) with a configurable maximum stack depth (`DEFAULT_MAX_HISTORY_ENTRIES`).
 - **`src/engine/canvasCoordinates.ts`**: Computes crisp integer pixel scale and backing-store canvas dimensions (`getEffectivePixelScale`, `getCanvasDimensions`) and converts between DOM client coordinates and integer grid cells (`clientPointToGridPoint`, `clientPointToUnclampedGridPoint`, `gridPointToCanvasRect`).
-- **`src/engine/canvasOverlays.ts`**: Renders non-destructive overlays onto a 2D canvas context: shape previews, lifted floating selection pixels, dual-stroke dashed marquee outlines, 1px pixel grids, major tile subdivision guide lines (`4px` / `8px` / `16px`, `getMajorGridLinePositions`, `getNextMajorGridInterval`), mirror symmetry axis guides, and tracing reference images.
+- **`src/engine/canvasOverlays.ts`**: Renders non-destructive overlays onto a 2D canvas context: shape previews, lifted floating selection pixels, dual-stroke dashed marquee outlines, 1px pixel grids, major tile subdivision guide lines (`4px` / `8px` / `16px`, `getMajorGridLinePositions`, `getNextMajorGridInterval`), mirror symmetry axis guides, red/blue-tinted adjacent-frame Onion Skinning overlays (`drawOnionSkinOverlay`, `blendHexWithTint`), and tracing reference images.
 - **`src/engine/canvasRenderer.ts`**: Core surface renderer drawing the transparency checkerboard, run-length-batched pixel buffers, `3x3` seamless tiled previews (`renderTiledPixelBufferToCanvas`), and multi-layer stacks (`renderLayerStackToCanvas`) with `imageSmoothingEnabled = false`, while re-exporting public helpers from `canvasCoordinates.ts` and `canvasOverlays.ts`.
 - **`src/engine/svgExporter.ts`**
   - Computes optimized color rectangles (`computeOptimizedSvgRects`) by merging contiguous identical-color runs and excluding transparent pixels, and serializes clean SVG markup, Blobs, and Data URLs.
 - **`src/engine/icoExporter.ts`**
   - Renders crisp aspect-preserving square icon frames and packs standards-compliant multi-size `.ico` favicon binaries (`packPngBuffersToIcoBytes`, `exportBufferToIcoBlob`, `exportBufferToIcoPreviewDataUrl`).
+- **`src/engine/gifExporter.ts`**
+  - Pure TypeScript Animated GIF89a binary encoder (`encodeFramesToGifBytes`, `exportFramesToGifBlob`, `exportFramesToGifDataUrl`, `normalizeAnimationFrames`) supporting transparent backgrounds, disposal method 2, NETSCAPE2.0 infinite/single-play looping, variable-width LZW compression, and automatic median-cut quantization when frames exceed 255 opaque colors.
 - **`src/engine/exporters.ts`**
-  - Unified export facade rendering scaled PNG / WebP / JPEG blobs and Data URLs, triggering browser downloads (`triggerBlobDownload`, `downloadPixelBuffer`), and re-exporting `svgExporter.ts` and `icoExporter.ts`.
+  - Unified export facade rendering scaled PNG / WebP / JPEG blobs and Data URLs, triggering browser downloads (`triggerBlobDownload`, `downloadPixelBuffer`), and re-exporting `svgExporter.ts`, `icoExporter.ts`, and `gifExporter.ts`.
 - **`src/engine/exportTransforms.ts`**
   - Computes tight opaque bounding boxes (`getOpaqueBounds`), crops transparent outer margins and applies uniform grid-pixel padding (`trimAndPadPixelBuffer`), packs multiple open tabs into uniform-cell strip or grid sprite sheets (`packSpriteSheet`), and serializes scaled JSON frame metadata (`formatSpriteSheetMetadataJson`).
 - **`src/engine/imageImporter.ts`**
@@ -223,10 +226,10 @@ React components own presentation, user input events, and view state, delegating
 - **`src/utils/splitLayout.ts`**: Framework-agnostic pure tree utilities managing recursive multi-pane split layouts (same-axis flattening for equal splits, cross-axis nesting for `2x2` / `4x2` grids, duplicate-document prevention, drag-to-rearrange `movePaneInLayout`, max-8-pane cap, normalization on pane/tab close, and adjacent pane cycling).
 - **`src/components/DocumentTabBar.tsx`**: Renders open canvas tabs directly above the canvas stage with independent dimensions, inline double-click renaming, drag-and-drop tab reordering, drag-to-split support, close controls, and `+ New` canvas creation.
 - **`src/components/LayersPanel.tsx`**: Renders Photoshop-style layers top-to-bottom below the Color Palette with live mini-canvas thumbnails, drag-and-drop reordering, visibility toggles, `Alt+Click` Solo visibility, per-layer Alpha Lock toggles, inline renaming, opacity slider, duplicate, merge-down, flatten-visible, and delete controls.
-- **`src/components/LivePreviewPanel.tsx`**: Renders a collapsible real-time preview of the composited canvas at crisp integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds, with a `3x3` seamless tilemap toggle and cyclic `Wrap 50%` / `1px` edge-wrap controls in the right inspector sidebar.
+- **`src/components/LivePreviewPanel.tsx`**: Renders a collapsible real-time preview of the composited canvas at crisp integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds, with multi-tab frame animation playback (`Play`/`Pause`, `1–30 FPS`, clickable frame counter, `Alt+P`), a `3x3` seamless tilemap toggle, and cyclic `Wrap 50%` / `1px` edge-wrap controls in the right inspector sidebar.
 - **`src/components/ImportModal.tsx`** (`src/components/import/`): Coordinates drag-and-drop/file-picker upload (`ImportDropzone`), configuration controls (`ImportControlsPanel`: destination, target grid sizing `8x8`–`100x100` with aspect-ratio matching, fit/sampling/alpha/color-limit), and live pixel-art preview (`ImportPreviewPanel`).
 - **`src/components/HelpModal.tsx`**: Displays an interactive Quick Guide and categorized Keyboard Shortcuts reference modal (`?` button in the toolbar or `?` shortcut).
-- **`src/components/ExportModal.tsx`** (`src/components/export/`): Coordinates PNG, WebP, JPG, multi-size ICO, and optimized SVG exports with transparent-border trimming, uniform padding (`0–8px`), and multi-tab Sprite Sheet packing via `SpriteSheetOptionsSection`, `ExportFormatOptions`, `ExportMetaBox`, `ExportPreviewPanel`, and `exportModalUtils`.
+- **`src/components/ExportModal.tsx`** (`src/components/export/`): Coordinates PNG, WebP, JPG, multi-size ICO, optimized SVG, multi-tab Sprite Sheet packing, and multi-tab Animated GIF exports with transparent-border trimming and uniform padding (`0–8px`) via `SpriteSheetOptionsSection`, `AnimatedGifOptionsSection`, `ExportFormatOptions`, `ExportMetaBox`, `ExportPreviewPanel`, and `exportModalUtils`.
 
 ## Data Flow
 

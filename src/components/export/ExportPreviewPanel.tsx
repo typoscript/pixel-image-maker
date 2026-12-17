@@ -4,6 +4,7 @@ import { FORMAT_LABELS } from './exportModalUtils';
 
 export interface ExportPreviewPanelProps {
   isSpriteSheet: boolean;
+  isAnimatedGif: boolean;
   effectiveFormat: ExportFormat;
   previewUrl: string;
   spriteSheetJson: string;
@@ -16,11 +17,12 @@ export interface ExportPreviewPanelProps {
 }
 
 /**
- * Right-hand preview column of `ExportModal`, rendering the live image preview,
+ * Right-hand preview column of `ExportModal`, rendering the live image/GIF preview,
  * optional Sprite Sheet JSON metadata actions, and optimized SVG markup viewer.
  */
 export function ExportPreviewPanel({
   isSpriteSheet,
+  isAnimatedGif,
   effectiveFormat,
   previewUrl,
   spriteSheetJson,
@@ -31,13 +33,19 @@ export function ExportPreviewPanel({
   onCopyJson,
   onDownloadJson,
 }: ExportPreviewPanelProps) {
-  const previewTitle = isSpriteSheet
-    ? `Sprite Sheet ${FORMAT_LABELS[effectiveFormat]} Preview`
-    : effectiveFormat === 'svg'
-      ? 'Optimized SVG Preview'
-      : effectiveFormat === 'ico'
-        ? 'Favicon Square Preview'
-        : `${FORMAT_LABELS[effectiveFormat]} Preview`;
+  const previewTitle = isAnimatedGif
+    ? 'Animated GIF Preview'
+    : isSpriteSheet
+      ? `Sprite Sheet ${FORMAT_LABELS[effectiveFormat]} Preview`
+      : effectiveFormat === 'svg'
+        ? 'Optimized SVG Preview'
+        : effectiveFormat === 'ico'
+          ? 'Favicon Square Preview'
+          : `${FORMAT_LABELS[effectiveFormat]} Preview`;
+
+  const previewAlt = isAnimatedGif
+    ? 'Animated GIF export preview'
+    : `${FORMAT_LABELS[effectiveFormat]} export preview`;
 
   return (
     <div className="modal-preview-panel">
@@ -45,7 +53,7 @@ export function ExportPreviewPanel({
       <div className="export-preview-stage">
         <img
           src={previewUrl}
-          alt={`${FORMAT_LABELS[effectiveFormat]} export preview`}
+          alt={previewAlt}
           className="export-preview-img"
         />
       </div>
@@ -76,7 +84,7 @@ export function ExportPreviewPanel({
         </div>
       )}
 
-      {effectiveFormat === 'svg' && (
+      {!isAnimatedGif && effectiveFormat === 'svg' && (
         <>
           <div className="panel-header">
             <span className="field-label">SVG Markup</span>

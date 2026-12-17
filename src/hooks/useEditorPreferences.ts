@@ -3,6 +3,10 @@ import {
   EDITOR_THEME_STORAGE_KEY,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
 } from '../constants/editor';
+import {
+  DEFAULT_ANIMATION_FPS,
+  clampAnimationFps,
+} from '../engine/gifExporter';
 import type { EditorTheme, LivePreviewScale } from '../types';
 import {
   readLocalStorageItem,
@@ -25,6 +29,8 @@ export interface UseEditorPreferencesResult {
   isSidebarCollapsed: boolean;
   previewScale: LivePreviewScale;
   isPreviewTiled: boolean;
+  animationFps: number;
+  isAnimationPlaying: boolean;
   toggleTheme: () => void;
   toggleSidebar: () => void;
   setPreviewScale: (scale: LivePreviewScale) => void;
@@ -32,6 +38,9 @@ export interface UseEditorPreferencesResult {
   previewZoomOut: () => void;
   previewZoomReset: () => void;
   togglePreviewTiled: (canvasMaxSide?: number) => void;
+  setAnimationFps: (fps: number) => void;
+  toggleAnimationPlaying: () => void;
+  stopAnimation: () => void;
 }
 
 /**
@@ -45,6 +54,8 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
   );
   const [previewScale, setPreviewScale] = useState<LivePreviewScale>(2);
   const [isPreviewTiled, setIsPreviewTiled] = useState<boolean>(false);
+  const [animationFps, setAnimationFpsState] = useState<number>(DEFAULT_ANIMATION_FPS);
+  const [isAnimationPlaying, setIsAnimationPlaying] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -106,11 +117,25 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
     [previewScale],
   );
 
+  const setAnimationFps = useCallback((fps: number) => {
+    setAnimationFpsState(clampAnimationFps(fps));
+  }, []);
+
+  const toggleAnimationPlaying = useCallback(() => {
+    setIsAnimationPlaying((prev) => !prev);
+  }, []);
+
+  const stopAnimation = useCallback(() => {
+    setIsAnimationPlaying(false);
+  }, []);
+
   return {
     theme,
     isSidebarCollapsed,
     previewScale,
     isPreviewTiled,
+    animationFps,
+    isAnimationPlaying,
     toggleTheme,
     toggleSidebar,
     setPreviewScale,
@@ -118,5 +143,8 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
     previewZoomOut,
     previewZoomReset,
     togglePreviewTiled,
+    setAnimationFps,
+    toggleAnimationPlaying,
+    stopAnimation,
   };
 }

@@ -137,6 +137,17 @@ export interface CanvasReferenceOverlay {
 export type MajorGridInterval = 0 | 4 | 8 | 16;
 
 /**
+ * Non-destructive onion-skinning overlay showing adjacent animation frames
+ * (previous tab tinted red, next tab tinted blue) behind the active frame.
+ */
+export interface CanvasOnionSkinOverlay {
+  previousBuffer: PixelBuffer | null;
+  nextBuffer: PixelBuffer | null;
+  /** Base opacity applied to onion-skin ghost frames (`0.05..0.6`, defaults to `0.3`). */
+  opacity?: number;
+}
+
+/**
  * Shared editor tool and rendering options passed into canvas viewports.
  */
 export interface CanvasToolOptions {
@@ -153,6 +164,7 @@ export interface CanvasToolOptions {
   showGrid: boolean;
   majorGridInterval: MajorGridInterval;
   referenceOverlay?: CanvasReferenceOverlay | null;
+  onionSkinOverlay?: CanvasOnionSkinOverlay | null;
 }
 
 /**
@@ -335,6 +347,8 @@ export interface CanvasRenderOptions {
   symmetryMode?: SymmetryMode;
   /** Optional tracing reference image overlay rendered behind or above pixels. */
   referenceOverlay?: CanvasReferenceOverlay | null;
+  /** Optional onion-skinning overlay displaying adjacent animation frames behind pixels. */
+  onionSkinOverlay?: CanvasOnionSkinOverlay | null;
 }
 
 /**
@@ -367,6 +381,24 @@ export interface IcoExportOptions {
   sizes: readonly number[];
   /** Optional opaque background color, or `null` to preserve transparency. */
   backgroundColor: HexColor | null;
+}
+
+/**
+ * Options for animated multi-frame GIF89a export.
+ */
+export interface GifExportOptions {
+  /** Integer scale multiplier applied to each frame (`1..16`). */
+  scale: number;
+  /** Playback frame rate in frames per second (`1..30`). */
+  fps: number;
+  /** Optional opaque background color, or `null` to preserve transparency. */
+  backgroundColor: HexColor | null;
+  /** Number of animation repeats (`0` = infinite loop, `1` = play once). */
+  loopCount?: number;
+  /** Whether to trim transparent outer margins from each frame before centering. */
+  trimEachFrame?: boolean;
+  /** Uniform transparent grid-pixel padding around the frame bounds (`0..8`). */
+  padding?: number;
 }
 
 /**

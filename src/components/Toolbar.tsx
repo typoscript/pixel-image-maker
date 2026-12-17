@@ -7,6 +7,7 @@ import {
   FolderOpenIcon,
   GridIcon,
   MoonIcon,
+  OnionSkinIcon,
   PasteIcon,
   RedoIcon,
   SaveIcon,
@@ -24,6 +25,8 @@ export interface ToolbarProps {
   canPaste: boolean;
   showGrid: boolean;
   majorGridInterval: MajorGridInterval;
+  onionSkinEnabled: boolean;
+  canUseOnionSkin: boolean;
   hasReferenceOverlay: boolean;
   isReferenceOverlayVisible: boolean;
   canUndo: boolean;
@@ -35,6 +38,7 @@ export interface ToolbarProps {
   onToggleSidebar: () => void;
   onToggleGrid: () => void;
   onCycleMajorGrid: () => void;
+  onToggleOnionSkin: () => void;
   onOpenReferenceOverlay: () => void;
   onToggleReferenceOverlayVisibility: () => void;
   onUndo: () => void;
@@ -65,6 +69,8 @@ export function Toolbar({
   canPaste,
   showGrid,
   majorGridInterval,
+  onionSkinEnabled,
+  canUseOnionSkin,
   hasReferenceOverlay,
   isReferenceOverlayVisible,
   canUndo,
@@ -76,6 +82,7 @@ export function Toolbar({
   onToggleSidebar,
   onToggleGrid,
   onCycleMajorGrid,
+  onToggleOnionSkin,
   onOpenReferenceOverlay,
   onToggleReferenceOverlayVisibility,
   onUndo,
@@ -179,6 +186,21 @@ export function Toolbar({
           onClick={onCycleMajorGrid}
         >
           {majorGridInterval === 0 ? 'Sub: Off' : `${majorGridInterval}px`}
+        </button>
+
+        <button
+          type="button"
+          className={`toolbar-btn ${onionSkinEnabled ? 'is-active' : ''}`}
+          aria-pressed={onionSkinEnabled}
+          title={
+            canUseOnionSkin
+              ? 'Toggle Onion Skinning (Alt+O) - Shows previous tab (red) and next tab (blue) behind the active frame'
+              : 'Onion Skinning (Alt+O) - Open 2 or more canvas tabs to see adjacent animation frames behind the active canvas'
+          }
+          onClick={onToggleOnionSkin}
+        >
+          <OnionSkinIcon />
+          <span>Onion</span>
         </button>
 
         <button

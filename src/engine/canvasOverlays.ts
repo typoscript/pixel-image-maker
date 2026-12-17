@@ -5,14 +5,18 @@
  */
 
 import type {
+  CanvasOnionSkinOverlay,
   CanvasPreviewOverlay,
   CanvasReferenceOverlay,
   CanvasRenderOptions,
   CanvasSelectionOverlay,
   GridDimensions,
   GridPoint,
+  HexColor,
   MajorGridInterval,
+  PixelBuffer,
 } from '../types';
+import { parseHexRgb, rgbToHex } from './colorUtils';
 import { computeDrawPlacement } from './imageImporter';
 
 /** Default grid overlay stroke color. */
@@ -328,6 +332,128 @@ export function drawSymmetryGuides(
   ctx.setLineDash([6, 4]);
   strokeAxis();
   ctx.restore();
+}
+
+const DEFAULT_ONION_SKIN_OPACITY = 0.3;
+const ONION_PREV_TINT: readonly [number, number, number] = [239, 68, 68];
+const ONION_NEXT_TINT: readonly [number, number, number] = [59, 130, 246];
+const ONION_TINT_STRENGTH = 0.52;
+
+/**
+ * Blends a hex color toward a target RGB tint for readable onion-skin ghost frames.
+ */
+export function blendHexWithTint(
+  hex: HexColor,
+  tintRgb: readonly [number, number, number],
+  strength: number = ONION_TINT_STRENGTH,
+): HexColor {
+  const [r, g, b] = parseHexRgb(hex);
+  const t = Math.max(0, Math.min(1, strength));
+  const inv = 1 - t;
+  return rgbToHex(
+    Math.round(r * inv + tintRgb[0] * t),
+    Math.round(g * inv + tintRgb[1] * t),
+    Math.round(b * inv + tintRgb[2] * t),
+  );
+}
+
+function drawTintedGhostBuffer(
+  ctx: CanvasRenderingContext2D,
+  buffer: PixelBuffer,
+  targetWidth: number,
+  targetHeight: number,
+  cellSize: number,
+  tintRgb: readonly [number, number, number],
+  opacity: number,
+): void {
+  if (opacity <= 0) {
+    return;
+  }
+
+  const offsetX = Math.floor((targetWidth - buffer.width) / 2);
+  const offsetY = Math.floor((targetHeight - buffer.height) / 2);
+  const colorCache = new Map<HexColor, HexColor>();
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  let activeFill: string | null = null;
+
+  for (let y = 0; y < buffer.height; y += 1) {
+    const destY = y + offsetY;
+    if (destY < 0 || destY >= targetHeight) {
+      continue;
+    }
+    const rowOffset = y * buffer.width;
+    const py = destY * cellSize;
+
+    for (let x = 0; x < buffer.width; x += 1) {
+      const destX = x + offsetX;
+      if (destX < 0 || destX >= targetWidth) {
+        continue;
+      }
+      const pixel = buffer.pixels[rowOffset + x];
+      if (!pixel) {
+        continue;
+      }
+      let tinted = colorCache.get(pixel);
+      if (!tinted) {
+        tinted = blendHexWithTint(pixel, tintRgb, ONION_TINT_STRENGTH);
+        colorCache.set(pixel, tinted);
+      }
+      if (activeFill !== tinted) {
+        ctx.fillStyle = tinted;
+        activeFill = tinted;
+      }
+      ctx.fillRect(destX * cellSize, py, cellSize, cellSize);
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Renders semi-transparent previous (red-tinted) and next (blue-tinted) animation frames
+ * behind the active canvas layers for frame-by-frame animation reference.
+ */
+export function drawOnionSkinOverlay(
+  ctx: CanvasRenderingContext2D,
+  gridWidth: number,
+  gridHeight: number,
+  cellSize: number,
+  onionSkinOverlay: CanvasOnionSkinOverlay | null | undefined,
+): void {
+  if (!onionSkinOverlay) {
+    return;
+  }
+
+  const rawOpacity = onionSkinOverlay.opacity ?? DEFAULT_ONION_SKIN_OPACITY;
+  const baseOpacity = Number.isFinite(rawOpacity)
+    ? Math.max(0.05, Math.min(0.6, rawOpacity))
+    : DEFAULT_ONION_SKIN_OPACITY;
+
+  if (onionSkinOverlay.previousBuffer) {
+    drawTintedGhostBuffer(
+      ctx,
+      onionSkinOverlay.previousBuffer,
+      gridWidth,
+      gridHeight,
+      cellSize,
+      ONION_PREV_TINT,
+      baseOpacity,
+    );
+  }
+
+  if (onionSkinOverlay.nextBuffer) {
+    drawTintedGhostBuffer(
+      ctx,
+      onionSkinOverlay.nextBuffer,
+      gridWidth,
+      gridHeight,
+      cellSize,
+      ONION_NEXT_TINT,
+      baseOpacity * 0.85,
+    );
+  }
 }
 
 export function drawReferenceOverlay(

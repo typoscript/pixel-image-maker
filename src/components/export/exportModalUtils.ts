@@ -1,6 +1,6 @@
 import type { ExportFormat } from '../../types';
 
-export type ExportSourceMode = 'active' | 'spritesheet';
+export type ExportSourceMode = 'active' | 'spritesheet' | 'gif';
 
 export const EXPORT_FORMAT_OPTIONS: readonly {
   value: ExportFormat;
@@ -17,6 +17,7 @@ export const EXPORT_SCALES: readonly number[] = [1, 4, 8, 16];
 export const PADDING_CHOICES: readonly number[] = [0, 1, 2, 4, 8];
 export const SPACING_CHOICES: readonly number[] = [0, 1, 2, 4];
 export const ICO_SIZE_CHOICES: readonly number[] = [16, 32, 48, 64];
+export const GIF_FPS_PRESETS: readonly number[] = [4, 8, 12, 16, 24];
 
 export const FORMAT_LABELS: Record<ExportFormat, string> = {
   png: 'PNG',
@@ -47,6 +48,9 @@ export function buildDefaultFilename(
 ): string {
   if (sourceMode === 'spritesheet') {
     return `sprite-sheet-${frameCount}frames-${width}x${height}`;
+  }
+  if (sourceMode === 'gif') {
+    return `animation-${frameCount}frames-${width}x${height}`;
   }
   const base = sanitizeFilenameBase(documentName, 'pixel-art');
   return `${base}-${width}x${height}`;

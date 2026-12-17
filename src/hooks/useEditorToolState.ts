@@ -41,6 +41,7 @@ export interface UseEditorToolStateResult {
   recentColors: readonly HexColor[];
   showGrid: boolean;
   majorGridInterval: MajorGridInterval;
+  onionSkinEnabled: boolean;
   referenceOverlay: CanvasReferenceOverlay | null;
   toolOptions: CanvasToolOptions;
   setActiveTool: (tool: DrawingTool) => void;
@@ -64,6 +65,7 @@ export interface UseEditorToolStateResult {
   toggleOutlineConnectivity: () => void;
   toggleGrid: () => void;
   cycleMajorGridInterval: () => void;
+  toggleOnionSkin: () => void;
   toggleReferenceVisibility: () => void;
 }
 
@@ -118,6 +120,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [majorGridInterval, setMajorGridInterval] =
     useState<MajorGridInterval>(0);
+  const [onionSkinEnabled, setOnionSkinEnabled] = useState<boolean>(false);
   const [referenceOverlay, setReferenceOverlay] =
     useState<CanvasReferenceOverlay | null>(null);
 
@@ -220,6 +223,10 @@ export function useEditorToolState(): UseEditorToolStateResult {
     setMajorGridInterval((prev) => getNextMajorGridInterval(prev));
   }, []);
 
+  const toggleOnionSkin = useCallback(() => {
+    setOnionSkinEnabled((prev) => !prev);
+  }, []);
+
   const toggleReferenceVisibility = useCallback(() => {
     setReferenceOverlay((prev) =>
       prev ? { ...prev, visible: !prev.visible } : null,
@@ -243,6 +250,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     recentColors,
     showGrid,
     majorGridInterval,
+    onionSkinEnabled,
     referenceOverlay,
     toolOptions,
     setActiveTool,
@@ -266,6 +274,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     toggleOutlineConnectivity,
     toggleGrid,
     cycleMajorGridInterval,
+    toggleOnionSkin,
     toggleReferenceVisibility,
   };
 }

@@ -306,6 +306,15 @@ export function AutoOutlineIcon() {
   );
 }
 
+export function OnionSkinIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="9.5" cy="12" r="6" strokeDasharray="3 2" opacity="0.7" />
+      <circle cx="14.5" cy="12" r="6" />
+    </svg>
+  );
+}
+
 export function ChevronDownIcon({ className }: { className?: string }) {
   return (
     <svg

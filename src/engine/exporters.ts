@@ -13,6 +13,17 @@ import type {
   RasterExportOptions,
 } from '../types';
 import {
+  DEFAULT_ANIMATION_FPS,
+  MAX_ANIMATION_FPS,
+  MIN_ANIMATION_FPS,
+  clampAnimationFps,
+  encodeFramesToGifBytes,
+  exportFramesToGifBlob,
+  exportFramesToGifDataUrl,
+  fpsToGifDelayCentiseconds,
+  normalizeAnimationFrames,
+} from './gifExporter';
+import {
   DEFAULT_ICO_SIZES,
   exportBufferToIcoBlob,
   exportBufferToIcoPreviewDataUrl,
@@ -29,13 +40,22 @@ import {
 } from './svgExporter';
 
 export {
+  DEFAULT_ANIMATION_FPS,
   DEFAULT_ICO_SIZES,
+  MAX_ANIMATION_FPS,
+  MIN_ANIMATION_FPS,
+  clampAnimationFps,
   computeOptimizedSvgRects,
+  encodeFramesToGifBytes,
   exportBufferToIcoBlob,
   exportBufferToIcoPreviewDataUrl,
   exportBufferToSvgBlob,
   exportBufferToSvgDataUrl,
   exportBufferToSvgString,
+  exportFramesToGifBlob,
+  exportFramesToGifDataUrl,
+  fpsToGifDelayCentiseconds,
+  normalizeAnimationFrames,
   packPngBuffersToIcoBytes,
   svgStringToDataUrl,
 };

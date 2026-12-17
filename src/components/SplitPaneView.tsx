@@ -320,6 +320,14 @@ export function SplitPaneView({
     }
   }
 
+  const paneToolOptions = useMemo(
+    () =>
+      isActivePane || !toolOptions.onionSkinOverlay
+        ? toolOptions
+        : { ...toolOptions, onionSkinOverlay: null },
+    [isActivePane, toolOptions],
+  );
+
   return (
     <div
       className={`split-pane ${isActivePane ? 'is-active' : ''} ${
@@ -397,7 +405,7 @@ export function SplitPaneView({
       <PixelCanvas
         layerStack={stack}
         compositedBuffer={compositedBuffer}
-        toolOptions={toolOptions}
+        toolOptions={paneToolOptions}
         selection={isActivePane ? selection : null}
         pixelScale={basePixelScale}
         zoom={zoom}

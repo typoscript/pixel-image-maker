@@ -37,9 +37,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Manage Foreground & Background color slots (press X to swap, right-click any swatch to set Background) alongside an automatic Recent Colors strip. Pick colors via Hex, native picker, live H/S/L sliders, classic pixel palettes (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy), or live Canvas Colors. Use Replace to swap colors, press Ctrl/Cmd+U (or HSL) to batch-adjust Hue/Saturation/Lightness, or click Trace to load a semi-transparent reference image guide.',
   },
   {
-    title: 'Live Preview & 3x3 Seamless Tiles',
+    title: 'Live Preview, Frame Animation & Onion Skinning',
     description:
-      'Inspect your sprite at crisp 1x/2x/4x scale over Checkerboard, Dark, or Light backgrounds in the top-right Live Preview panel. Enable 3x3 to preview repeating tiles seamlessly and use Wrap 50% or 1px wrap arrows to bring outer tile seams into the center for effortless touch-ups.',
+      'Inspect your sprite at crisp 1x/2x/4x scale over Checkerboard, Dark, or Light backgrounds in the Live Preview panel. With 2+ tabs open, press Play (Alt+P) to loop tabs as animation frames with adjustable FPS (1-30), and toggle Onion Skinning (Alt+O) to see previous (red) and next (blue) frames behind the active canvas. Enable 3x3 for seamless tiles and Wrap 50% / 1px arrows for tile edges.',
   },
   {
     title: 'Layers Panel, Drag Reorder & Alpha Lock',
@@ -54,7 +54,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Auto-Save, Project Files & Export',
     description:
-      'Your workspace tabs, layers, and split layout auto-save locally in IndexedDB so refreshes restore your session. Use Save (Ctrl/Cmd+S) and Open for portable .pim.json project files, Import for external images, or Export for PNG, SVG, WebP, JPG, and multi-size ICO — with optional Trim Transparent borders, Padding (0-8px), and multi-tab Sprite Sheet packing (+ JSON frame metadata).',
+      'Your workspace tabs, layers, and split layout auto-save locally in IndexedDB so refreshes restore your session. Use Save (Ctrl/Cmd+S) and Open for portable .pim.json project files, Import for external images, or Export for PNG, SVG, WebP, JPG, multi-size ICO, multi-tab Sprite Sheets (+ JSON metadata), and Animated GIFs (with transparent background, FPS & loop controls) — all with optional Trim Transparent and Padding (0-8px).',
   },
 ];
 
@@ -106,6 +106,8 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl/Cmd', '+', 'Wheel'], action: 'Zoom canvas (or 2-finger pinch)' },
       { keys: ['Alt', '+', '+ / - / 0'], action: 'Zoom Live Preview in / out / 1x' },
       { keys: ['Alt', '+', 'T'], action: 'Toggle Live Preview 3x3 Tile mode' },
+      { keys: ['Alt', '+', 'P'], action: 'Play / Pause tab animation preview' },
+      { keys: ['Alt', '+', 'O'], action: 'Toggle Onion Skinning (prev/next tabs)' },
       { keys: ['Space', '+', 'Drag'], action: 'Pan canvas (Middle-Click or 2-finger drag)' },
       { keys: ["'"], action: 'Cycle Major Tile Grid guide (Off / 4 / 8 / 16px)' },
     ],

@@ -8,6 +8,7 @@ import type { CanvasRenderOptions, LayerStack, PixelBuffer } from '../types';
 import { getEffectivePixelScale } from './canvasCoordinates';
 import {
   drawGridOverlay,
+  drawOnionSkinOverlay,
   drawPreviewOverlay,
   drawReferenceOverlay,
   drawSelectionFloatingPixels,
@@ -199,6 +200,13 @@ export function renderLayerStackToCanvas(
     cellSize,
     options.referenceOverlay,
     'behind',
+  );
+  drawOnionSkinOverlay(
+    ctx,
+    stack.width,
+    stack.height,
+    cellSize,
+    options.onionSkinOverlay,
   );
 
   for (const layer of stack.layers) {

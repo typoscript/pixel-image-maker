@@ -13,6 +13,8 @@ export interface UseEditorShortcutsOptions {
   onPreviewZoomOut: () => void;
   onPreviewZoomReset: () => void;
   onTogglePreviewTiled: () => void;
+  onToggleOnionSkin: () => void;
+  onToggleAnimationPlaying: () => void;
   onSelectTool: (tool: DrawingTool) => void;
   onSelectAll: () => void;
   onCopy: () => void;
@@ -183,6 +185,16 @@ function handleAltModifierShortcut(
   if (!event.shiftKey && (key === 't' || event.code === 'KeyT')) {
     event.preventDefault();
     options.onTogglePreviewTiled();
+    return;
+  }
+  if (!event.shiftKey && (key === 'o' || event.code === 'KeyO')) {
+    event.preventDefault();
+    options.onToggleOnionSkin();
+    return;
+  }
+  if (!event.shiftKey && (key === 'p' || event.code === 'KeyP')) {
+    event.preventDefault();
+    options.onToggleAnimationPlaying();
     return;
   }
 

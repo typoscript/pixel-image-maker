@@ -1,8 +1,10 @@
 import type { SpriteSheetResult } from '../../engine/exportTransforms';
+import { fpsToGifDelayCentiseconds } from '../../engine/gifExporter';
 import type { ExportFormat, GridDimensions } from '../../types';
 
 export interface ExportMetaBoxProps {
   isSpriteSheet: boolean;
+  isAnimatedGif: boolean;
   isIco: boolean;
   effectiveFormat: ExportFormat;
   sourceDimensions: GridDimensions;
@@ -11,6 +13,9 @@ export interface ExportMetaBoxProps {
   outputHeight: number;
   wasTrimmedOrPadded: boolean;
   spriteSheetResult: SpriteSheetResult | null;
+  gifFrameCount: number;
+  gifFps: number;
+  gifLoopInfinite: boolean;
   icoSizes: readonly number[];
   optimizedRectCount: number;
   opaquePixelCount: number;
@@ -18,10 +23,11 @@ export interface ExportMetaBoxProps {
 
 /**
  * Compact summary card displaying output grid dimensions, sprite sheet cell layout,
- * scaled output resolution, and SVG optimization metrics.
+ * animation timing, scaled output resolution, and SVG optimization metrics.
  */
 export function ExportMetaBox({
   isSpriteSheet,
+  isAnimatedGif,
   isIco,
   effectiveFormat,
   sourceDimensions,
@@ -30,14 +36,25 @@ export function ExportMetaBox({
   outputHeight,
   wasTrimmedOrPadded,
   spriteSheetResult,
+  gifFrameCount,
+  gifFps,
+  gifLoopInfinite,
   icoSizes,
   optimizedRectCount,
   opaquePixelCount,
 }: ExportMetaBoxProps) {
+  const frameDelayMs = fpsToGifDelayCentiseconds(gifFps) * 10;
+
   return (
     <div className="export-meta-box">
       <div className="export-meta-row">
-        <span>{isSpriteSheet ? 'Sheet Grid' : 'Grid Size'}</span>
+        <span>
+          {isSpriteSheet
+            ? 'Sheet Grid'
+            : isAnimatedGif
+              ? 'Frame Grid'
+              : 'Grid Size'}
+        </span>
         <span className="status-mono">
           {exportDimensions.width}x{exportDimensions.height}
           {wasTrimmedOrPadded
@@ -55,6 +72,15 @@ export function ExportMetaBox({
           </span>
         </div>
       )}
+      {isAnimatedGif && (
+        <div className="export-meta-row">
+          <span>Animation</span>
+          <span className="status-mono">
+            {gifFrameCount} frames · {gifFps}fps ({frameDelayMs}ms) ·{' '}
+            {gifLoopInfinite ? 'Loop' : 'Once'}
+          </span>
+        </div>
+      )}
       <div className="export-meta-row">
         <span>{isIco ? 'ICO Frames' : 'Output Resolution'}</span>
         <span className="status-mono">
@@ -63,7 +89,7 @@ export function ExportMetaBox({
             : `${outputWidth}x${outputHeight} px`}
         </span>
       </div>
-      {effectiveFormat === 'svg' && (
+      {!isAnimatedGif && effectiveFormat === 'svg' && (
         <div className="export-meta-row">
           <span>Merged SVG Rects</span>
           <span className="status-mono">

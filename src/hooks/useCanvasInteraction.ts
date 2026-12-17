@@ -99,6 +99,7 @@ export function useCanvasInteraction({
     showGrid,
     majorGridInterval,
     referenceOverlay,
+    onionSkinOverlay,
   } = toolOptions;
 
   const sessionRef = useRef<InteractionSession>(IDLE_SESSION);
@@ -134,6 +135,7 @@ export function useCanvasInteraction({
           majorGridInterval,
           symmetryMode,
           referenceOverlay,
+          onionSkinOverlay,
           previewOverlay,
           selectionOverlay,
         },
@@ -149,6 +151,7 @@ export function useCanvasInteraction({
       majorGridInterval,
       symmetryMode,
       referenceOverlay,
+      onionSkinOverlay,
     ],
   );
 
