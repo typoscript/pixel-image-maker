@@ -52,6 +52,7 @@ export interface ImportModalProps {
     frames: readonly PixelBuffer[],
     sourceFilename: string,
     detectedFps?: number,
+    frameDurationsMs?: readonly (number | undefined)[],
   ) => void;
 }
 
@@ -513,7 +514,18 @@ export function ImportModal({
       importMode === 'gif-frames'
         ? sourceImage.gifAnimation?.estimatedFps
         : undefined;
-    onImportFrames(multiFrames, sourceImage.filename, detectedFps);
+
+    let frameDurationsMs: readonly (number | undefined)[] | undefined;
+    if (importMode === 'gif-frames' && sourceImage.gifAnimation) {
+      const delays = sourceImage.gifAnimation.frames.map((frame) => frame.delayMs);
+      const firstDelay = delays[0];
+      const hasVariableTiming = delays.some((delay) => delay !== firstDelay);
+      if (hasVariableTiming) {
+        frameDurationsMs = delays;
+      }
+    }
+
+    onImportFrames(multiFrames, sourceImage.filename, detectedFps, frameDurationsMs);
     onClose();
   };
 

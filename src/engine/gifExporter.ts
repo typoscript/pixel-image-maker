@@ -4,7 +4,16 @@
  * Zero React or DOM dependencies for core encoding (`encodeFramesToGifBytes`).
  */
 
-import type { GifExportOptions, HexColor, PixelBuffer } from '../types';
+import {
+  MAX_FRAME_DURATION_MS,
+  MIN_FRAME_DURATION_MS,
+} from '../types';
+import type {
+  AnimationDirection,
+  GifExportOptions,
+  HexColor,
+  PixelBuffer,
+} from '../types';
 import { buildQuantizedHexLookup } from './colorQuantizer';
 import type { WeightedColorEntry } from './colorQuantizer';
 import { normalizeHexColor, parseHexRgb } from './colorUtils';
@@ -30,12 +39,86 @@ export function clampAnimationFps(fps: number): number {
 }
 
 /**
+ * Clamps a custom per-frame duration in milliseconds into `[20, 5000]`.
+ */
+export function clampFrameDurationMs(durationMs: number): number {
+  if (!Number.isFinite(durationMs)) {
+    return Math.round(1000 / DEFAULT_ANIMATION_FPS);
+  }
+  return Math.max(
+    MIN_FRAME_DURATION_MS,
+    Math.min(MAX_FRAME_DURATION_MS, Math.round(durationMs)),
+  );
+}
+
+/**
  * Converts FPS into a GIF Graphic Control Extension delay in centiseconds (`1/100s`).
  * Minimum is 2cs (20ms) because browsers clamp 0-1cs delays to 100ms.
  */
 export function fpsToGifDelayCentiseconds(fps: number): number {
   const clamped = clampAnimationFps(fps);
   return Math.max(2, Math.round(100 / clamped));
+}
+
+/**
+ * Converts a frame duration in milliseconds into GIF centiseconds (`>= 2`).
+ */
+export function msToGifDelayCentiseconds(durationMs: number): number {
+  return Math.max(2, Math.round(clampFrameDurationMs(durationMs) / 10));
+}
+
+/**
+ * Resolves the effective duration in milliseconds for a single frame, preferring
+ * an explicit `customDurationMs` override and falling back to the global `fallbackFps`.
+ */
+export function getEffectiveFrameDurationMs(
+  customDurationMs: number | undefined,
+  fallbackFps: number,
+): number {
+  if (customDurationMs !== undefined && Number.isFinite(customDurationMs)) {
+    return clampFrameDurationMs(customDurationMs);
+  }
+  return Math.max(
+    MIN_FRAME_DURATION_MS,
+    Math.round(1000 / clampAnimationFps(fallbackFps)),
+  );
+}
+
+/**
+ * Builds the ordered frame-index playback sequence for `forward`, `reverse`, or `ping-pong`.
+ * For `ping-pong` with 3+ frames, endpoints are not duplicated on turnaround (e.g. 4 frames -> `[0, 1, 2, 3, 2, 1]`).
+ */
+export function buildPlaybackSequenceIndices(
+  frameCount: number,
+  direction: AnimationDirection = 'forward',
+): number[] {
+  if (frameCount <= 0) {
+    return [];
+  }
+  if (frameCount === 1) {
+    return [0];
+  }
+
+  if (direction === 'reverse') {
+    const indices: number[] = [];
+    for (let i = frameCount - 1; i >= 0; i -= 1) {
+      indices.push(i);
+    }
+    return indices;
+  }
+
+  const indices: number[] = [];
+  for (let i = 0; i < frameCount; i += 1) {
+    indices.push(i);
+  }
+
+  if (direction === 'ping-pong' && frameCount >= 3) {
+    for (let i = frameCount - 2; i >= 1; i -= 1) {
+      indices.push(i);
+    }
+  }
+
+  return indices;
 }
 
 interface NormalizedAnimationFrames {
@@ -368,7 +451,8 @@ export function encodeFramesToGifBytes(
   }
 
   const scale = normalizeExportScale(options.scale);
-  const delayCs = fpsToGifDelayCentiseconds(options.fps);
+  const fallbackDelayCs = fpsToGifDelayCentiseconds(options.fps);
+  const direction: AnimationDirection = options.direction ?? 'forward';
   const loopCount =
     options.loopCount !== undefined && Number.isFinite(options.loopCount)
       ? Math.max(0, Math.min(65535, Math.trunc(options.loopCount)))
@@ -378,6 +462,10 @@ export function encodeFramesToGifBytes(
     frames,
     Boolean(options.trimEachFrame),
     options.padding ?? 0,
+  );
+  const sequenceIndices = buildPlaybackSequenceIndices(
+    normalized.frames.length,
+    direction,
   );
   const canvasWidth = normalized.width * scale;
   const canvasHeight = normalized.height * scale;
@@ -406,7 +494,7 @@ export function encodeFramesToGifBytes(
   }
 
   // 4. NETSCAPE2.0 Looping Application Extension (for multi-frame animations)
-  if (normalized.frames.length > 1) {
+  if (sequenceIndices.length > 1) {
     bytes.push(
       0x21, 0xff, 0x0b,
       0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30, // "NETSCAPE2.0"
@@ -420,10 +508,20 @@ export function encodeFramesToGifBytes(
   // Disposal method 2 (restore to background) prevents transparent frame smearing.
   const gcePacked = (2 << 2) | (palette.hasTransparency ? 1 : 0);
 
-  for (const frame of normalized.frames) {
+  for (const frameIndex of sequenceIndices) {
+    const frame = normalized.frames[frameIndex];
+    if (!frame) {
+      continue;
+    }
+    const customMs = options.frameDurationsMs?.[frameIndex];
+    const frameDelayCs =
+      customMs !== undefined && Number.isFinite(customMs)
+        ? msToGifDelayCentiseconds(customMs)
+        : fallbackDelayCs;
+
     // Graphic Control Extension
     bytes.push(0x21, 0xf9, 0x04, gcePacked);
-    pushUint16LE(bytes, delayCs);
+    pushUint16LE(bytes, frameDelayCs);
     bytes.push(palette.transparentIndex, 0x00);
 
     // Image Descriptor

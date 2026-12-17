@@ -35,6 +35,7 @@ describe('projectStorage', () => {
       name: 'Hero Sprite',
       history: createLayerHistoryState(stack1),
       zoomIndex: 4,
+      frameDurationMs: 240,
     };
     const doc2: CanvasDocument = {
       id: 'doc-2',
@@ -53,6 +54,8 @@ describe('projectStorage', () => {
     expect(parsed.data.activeDocumentId).toBe('doc-1');
     expect(parsed.data.documents).toHaveLength(2);
     expect(parsed.data.documents[0]?.name).toBe('Hero Sprite');
+    expect(parsed.data.documents[0]?.frameDurationMs).toBe(240);
+    expect(parsed.data.documents[1]?.frameDurationMs).toBeUndefined();
     expect(parsed.data.documents[0]?.history.present.layers).toHaveLength(2);
     expect(
       getPixel(parsed.data.documents[0]!.history.present.layers[0]!.buffer, 3, 4),

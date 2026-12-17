@@ -33,6 +33,7 @@ import {
   renameDocumentInWorkspace,
   reorderDocumentsInWorkspace,
   restoreWorkspaceState,
+  setDocumentFrameDurationInWorkspace,
   stepActiveDocumentInWorkspace,
   stepDocumentZoom,
   stripFileExtension,
@@ -65,6 +66,10 @@ export interface UseWorkspaceDocumentsResult extends UseWorkspaceLayerActionsRes
   ) => string;
   closeDocument: (documentId: string) => void;
   renameDocument: (documentId: string, nextName: string) => void;
+  setDocumentFrameDuration: (
+    documentId: string,
+    durationMs: number | undefined,
+  ) => void;
   reorderDocuments: (
     sourceDocumentId: string,
     targetDocumentId: string,
@@ -80,6 +85,7 @@ export interface UseWorkspaceDocumentsResult extends UseWorkspaceLayerActionsRes
   importFrameBuffers: (
     frames: readonly PixelBuffer[],
     sourceFilename: string,
+    frameDurationsMs?: readonly (number | undefined)[],
   ) => string | null;
   undo: () => void;
   redo: () => void;
@@ -257,6 +263,15 @@ export function useWorkspaceDocuments(
     setWorkspace((prev) => renameDocumentInWorkspace(prev, documentId, nextName));
   }, []);
 
+  const setDocumentFrameDuration = useCallback(
+    (documentId: string, durationMs: number | undefined) => {
+      setWorkspace((prev) =>
+        setDocumentFrameDurationInWorkspace(prev, documentId, durationMs),
+      );
+    },
+    [],
+  );
+
   const reorderDocuments = useCallback(
     (
       sourceDocumentId: string,
@@ -330,7 +345,11 @@ export function useWorkspaceDocuments(
   );
 
   const importFrameBuffers = useCallback(
-    (frames: readonly PixelBuffer[], sourceFilename: string): string | null => {
+    (
+      frames: readonly PixelBuffer[],
+      sourceFilename: string,
+      frameDurationsMs?: readonly (number | undefined)[],
+    ): string | null => {
       if (frames.length === 0) {
         return null;
       }
@@ -340,7 +359,13 @@ export function useWorkspaceDocuments(
       const firstId = `doc-${startNum}`;
 
       setWorkspace((prev) =>
-        appendImportedFrameTabsInWorkspace(prev, frames, sourceFilename, startNum).state,
+        appendImportedFrameTabsInWorkspace(
+          prev,
+          frames,
+          sourceFilename,
+          startNum,
+          frameDurationsMs,
+        ).state,
       );
       onDocumentContextChange?.();
       return firstId;
@@ -439,6 +464,7 @@ export function useWorkspaceDocuments(
     duplicateDocument,
     closeDocument,
     renameDocument,
+    setDocumentFrameDuration,
     reorderDocuments,
     commitActiveLayerBuffer,
     commitLayerBufferForDocument,

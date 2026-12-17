@@ -4,16 +4,30 @@ import {
   renderPixelBufferToCanvas,
   renderTiledPixelBufferToCanvas,
 } from '../engine/canvasRenderer';
-import { MAX_ANIMATION_FPS, MIN_ANIMATION_FPS } from '../engine/gifExporter';
+import {
+  MAX_ANIMATION_FPS,
+  MIN_ANIMATION_FPS,
+  buildPlaybackSequenceIndices,
+  clampFrameDurationMs,
+  getEffectiveFrameDurationMs,
+} from '../engine/gifExporter';
 import { compositeLayers } from '../engine/layers';
 import { useCanvasWheelZoom } from '../hooks/useCanvasWheelZoom';
 import { LIVE_PREVIEW_SCALES } from '../hooks/useEditorPreferences';
+import { MAX_FRAME_DURATION_MS, MIN_FRAME_DURATION_MS } from '../types';
 import type {
+  AnimationDirection,
   CanvasDocument,
   HexColor,
   LivePreviewScale,
   PixelBuffer,
 } from '../types';
+
+const DIRECTION_LABELS: Record<AnimationDirection, { icon: string; name: string }> = {
+  forward: { icon: '→', name: 'Forward' },
+  reverse: { icon: '←', name: 'Reverse' },
+  'ping-pong': { icon: '⇄', name: 'Ping-Pong' },
+};
 
 export interface LivePreviewPanelProps {
   buffer: PixelBuffer;
@@ -22,6 +36,7 @@ export interface LivePreviewPanelProps {
   scale: LivePreviewScale;
   isTiled: boolean;
   animationFps: number;
+  animationDirection: AnimationDirection;
   isAnimationPlaying: boolean;
   canWrapLayer?: boolean;
   onChangeScale: (scale: LivePreviewScale) => void;
@@ -29,9 +44,14 @@ export interface LivePreviewPanelProps {
   onZoomOut: () => void;
   onToggleTiled: () => void;
   onChangeAnimationFps: (fps: number) => void;
+  onCycleAnimationDirection: () => void;
   onToggleAnimationPlaying: () => void;
   onStopAnimation: () => void;
   onSelectDocument?: (documentId: string) => void;
+  onChangeDocumentFrameDuration?: (
+    documentId: string,
+    durationMs: number | undefined,
+  ) => void;
   onWrapOffset?: (deltaX: number, deltaY: number) => void;
 }
 
@@ -61,6 +81,7 @@ export function LivePreviewPanel({
   scale,
   isTiled,
   animationFps,
+  animationDirection,
   isAnimationPlaying,
   canWrapLayer = true,
   onChangeScale,
@@ -68,16 +89,18 @@ export function LivePreviewPanel({
   onZoomOut,
   onToggleTiled,
   onChangeAnimationFps,
+  onCycleAnimationDirection,
   onToggleAnimationPlaying,
   onStopAnimation,
   onSelectDocument,
+  onChangeDocumentFrameDuration,
   onWrapOffset,
 }: LivePreviewPanelProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [background, setBackground] = useState<PreviewBackground>('checker');
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
-  const [playFrameIndex, setPlayFrameIndex] = useState<number>(0);
+  const [playStepIndex, setPlayStepIndex] = useState<number>(0);
 
   useCanvasWheelZoom(stageRef, onZoomIn, onZoomOut);
 
@@ -88,6 +111,11 @@ export function LivePreviewPanel({
   );
   const effectivePlaying = isAnimationPlaying && canAnimate && !isCollapsed;
 
+  const playbackSequence = useMemo(
+    () => buildPlaybackSequenceIndices(documents.length, animationDirection),
+    [documents.length, animationDirection],
+  );
+
   // Automatically stop playback if tabs drop below 2.
   useEffect(() => {
     if (!canAnimate && isAnimationPlaying) {
@@ -95,12 +123,13 @@ export function LivePreviewPanel({
     }
   }, [canAnimate, isAnimationPlaying, onStopAnimation]);
 
-  // Sync playhead to the active tab whenever playback starts or stops.
+  // Sync playhead to the active tab whenever playback stops or sequence changes.
   useEffect(() => {
     if (!effectivePlaying) {
-      setPlayFrameIndex(activeTabIndex);
+      const seqPos = playbackSequence.indexOf(activeTabIndex);
+      setPlayStepIndex(seqPos >= 0 ? seqPos : 0);
     }
-  }, [effectivePlaying, activeTabIndex]);
+  }, [effectivePlaying, activeTabIndex, playbackSequence]);
 
   // Composite all tab frames only while multi-tab animation playback is running.
   const animationFrames = useMemo<PixelBuffer[]>(() => {
@@ -112,20 +141,36 @@ export function LivePreviewPanel({
     );
   }, [effectivePlaying, documents, activeDocumentId, buffer]);
 
+  const safeStepIndex =
+    playbackSequence.length > 0 ? playStepIndex % playbackSequence.length : 0;
+  const playingDocIndex = playbackSequence[safeStepIndex] ?? 0;
+
   useEffect(() => {
-    if (!effectivePlaying || animationFrames.length <= 1) {
+    if (!effectivePlaying || playbackSequence.length <= 1) {
       return;
     }
-    const intervalMs = Math.max(33, Math.round(1000 / Math.max(1, animationFps)));
-    const timer = window.setInterval(() => {
-      setPlayFrameIndex((prev) => (prev + 1) % animationFrames.length);
-    }, intervalMs);
+    const currentDoc = documents[playingDocIndex];
+    const delayMs = getEffectiveFrameDurationMs(
+      currentDoc?.frameDurationMs,
+      animationFps,
+    );
+    const timer = window.setTimeout(() => {
+      setPlayStepIndex((prev) => (prev + 1) % playbackSequence.length);
+    }, delayMs);
 
-    return () => window.clearInterval(timer);
-  }, [effectivePlaying, animationFrames.length, animationFps]);
+    return () => window.clearTimeout(timer);
+  }, [
+    effectivePlaying,
+    playbackSequence.length,
+    playingDocIndex,
+    documents,
+    animationFps,
+  ]);
 
   const clampedFrameIndex =
-    animationFrames.length > 0 ? playFrameIndex % animationFrames.length : 0;
+    animationFrames.length > 0
+      ? Math.min(playingDocIndex, animationFrames.length - 1)
+      : 0;
   const displayBuffer =
     effectivePlaying && animationFrames[clampedFrameIndex]
       ? animationFrames[clampedFrameIndex]!
@@ -167,9 +212,14 @@ export function LivePreviewPanel({
   const currentFrameNumber = effectivePlaying
     ? clampedFrameIndex + 1
     : activeTabIndex + 1;
-  const currentFrameDoc = effectivePlaying
-    ? documents[clampedFrameIndex]
-    : documents[activeTabIndex];
+
+  const activeDoc = documents[activeTabIndex];
+  const activeFrameEffectiveMs = getEffectiveFrameDurationMs(
+    activeDoc?.frameDurationMs,
+    animationFps,
+  );
+  const hasActiveCustomDuration = activeDoc?.frameDurationMs !== undefined;
+  const dirInfo = DIRECTION_LABELS[animationDirection];
 
   const minScale = LIVE_PREVIEW_SCALES[0] ?? 1;
   const maxScale = LIVE_PREVIEW_SCALES[LIVE_PREVIEW_SCALES.length - 1] ?? 8;
@@ -299,68 +349,166 @@ export function LivePreviewPanel({
           </div>
 
           {canAnimate && (
-            <div
-              className="preview-anim-bar"
-              role="group"
-              aria-label="Frame Animation Playback"
-            >
-              <button
-                type="button"
-                className={`preview-anim-play-btn ${effectivePlaying ? 'is-active' : ''}`}
-                aria-pressed={effectivePlaying}
-                title={
-                  effectivePlaying
-                    ? 'Pause tab animation preview (Alt+P)'
-                    : `Play all ${documents.length} tabs as an animation loop (Alt+P)`
-                }
-                onClick={onToggleAnimationPlaying}
+            <div className="preview-timeline-section">
+              <div
+                className="preview-anim-bar"
+                role="group"
+                aria-label="Frame Animation Playback"
               >
-                {effectivePlaying ? '⏸ Pause' : '▶ Play'}
-              </button>
-
-              <button
-                type="button"
-                className="preview-anim-frame-btn"
-                title={
-                  currentFrameDoc
-                    ? `Frame ${currentFrameNumber}/${documents.length}: ${currentFrameDoc.name} (Click to jump to frame)`
-                    : `Frame ${currentFrameNumber}/${documents.length}`
-                }
-                onClick={() => {
-                  if (currentFrameDoc && onSelectDocument) {
-                    onStopAnimation();
-                    onSelectDocument(currentFrameDoc.id);
+                <button
+                  type="button"
+                  className={`preview-anim-play-btn ${effectivePlaying ? 'is-active' : ''}`}
+                  aria-pressed={effectivePlaying}
+                  title={
+                    effectivePlaying
+                      ? 'Pause tab animation preview (Alt+P)'
+                      : `Play all ${documents.length} tabs as an animation loop (Alt+P)`
                   }
-                }}
-              >
-                {currentFrameNumber}/{documents.length}
-              </button>
+                  onClick={onToggleAnimationPlaying}
+                >
+                  {effectivePlaying ? '⏸ Pause' : '▶ Play'}
+                </button>
 
-              <div className="preview-fps-stepper" aria-label="Animation FPS">
                 <button
                   type="button"
-                  className="preview-fps-btn"
-                  disabled={animationFps <= MIN_ANIMATION_FPS}
-                  aria-label="Decrease Animation FPS"
-                  title="Decrease FPS"
-                  onClick={() => onChangeAnimationFps(animationFps - 1)}
+                  className={`preview-anim-dir-btn ${animationDirection !== 'forward' ? 'is-active' : ''}`}
+                  title={`Playback Direction: ${dirInfo.name} - Click to cycle (Forward -> Reverse -> Ping-Pong)`}
+                  aria-label={`Animation direction ${dirInfo.name}, click to cycle`}
+                  onClick={onCycleAnimationDirection}
                 >
-                  -
+                  {dirInfo.icon}
                 </button>
-                <span className="preview-fps-readout" title="Frames per second (1-30)">
-                  {animationFps}fps
-                </span>
-                <button
-                  type="button"
-                  className="preview-fps-btn"
-                  disabled={animationFps >= MAX_ANIMATION_FPS}
-                  aria-label="Increase Animation FPS"
-                  title="Increase FPS"
-                  onClick={() => onChangeAnimationFps(animationFps + 1)}
-                >
-                  +
-                </button>
+
+                <div className="preview-fps-stepper" aria-label="Animation FPS">
+                  <button
+                    type="button"
+                    className="preview-fps-btn"
+                    disabled={animationFps <= MIN_ANIMATION_FPS}
+                    aria-label="Decrease Animation FPS"
+                    title="Decrease global FPS"
+                    onClick={() => onChangeAnimationFps(animationFps - 1)}
+                  >
+                    -
+                  </button>
+                  <span className="preview-fps-readout" title="Global default FPS (1-30)">
+                    {animationFps}fps
+                  </span>
+                  <button
+                    type="button"
+                    className="preview-fps-btn"
+                    disabled={animationFps >= MAX_ANIMATION_FPS}
+                    aria-label="Increase Animation FPS"
+                    title="Increase global FPS"
+                    onClick={() => onChangeAnimationFps(animationFps + 1)}
+                  >
+                    +
+                  </button>
+                </div>
               </div>
+
+              <div className="preview-timeline-strip" role="listbox" aria-label="Animation Frames">
+                {documents.map((doc, idx) => {
+                  const isCurrentPlayhead = effectivePlaying
+                    ? idx === clampedFrameIndex
+                    : doc.id === activeDocumentId;
+                  const hasCustomMs = doc.frameDurationMs !== undefined;
+                  const effectiveMs = getEffectiveFrameDurationMs(
+                    doc.frameDurationMs,
+                    animationFps,
+                  );
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isCurrentPlayhead}
+                      className={`preview-frame-chip ${isCurrentPlayhead ? 'is-active' : ''} ${
+                        hasCustomMs ? 'has-custom-delay' : ''
+                      }`.trim()}
+                      title={`Frame ${idx + 1}: ${doc.name} (${effectiveMs}ms${hasCustomMs ? ' custom' : ' auto'})`}
+                      onClick={() => {
+                        if (onSelectDocument) {
+                          onStopAnimation();
+                          onSelectDocument(doc.id);
+                        }
+                      }}
+                    >
+                      <span className="preview-frame-chip-num">F{idx + 1}</span>
+                      {hasCustomMs && (
+                        <span className="preview-frame-chip-ms">{doc.frameDurationMs}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeDoc && onChangeDocumentFrameDuration && (
+                <div
+                  className="preview-frame-duration-row"
+                  role="group"
+                  aria-label="Active Frame Duration"
+                >
+                  <span className="preview-duration-label" title={`Frame duration for ${activeDoc.name}`}>
+                    F{activeTabIndex + 1} Delay
+                  </span>
+                  <div className="preview-duration-controls">
+                    <button
+                      type="button"
+                      className="preview-fps-btn"
+                      disabled={activeFrameEffectiveMs <= MIN_FRAME_DURATION_MS}
+                      aria-label="Decrease Active Frame Delay"
+                      title="Decrease delay by 20ms (Shift: 100ms)"
+                      onClick={(event) => {
+                        const step = event.shiftKey ? 100 : 20;
+                        onChangeDocumentFrameDuration(
+                          activeDoc.id,
+                          clampFrameDurationMs(activeFrameEffectiveMs - step),
+                        );
+                      }}
+                    >
+                      -
+                    </button>
+                    <span
+                      className={`preview-duration-readout ${hasActiveCustomDuration ? 'is-custom' : ''}`}
+                      title={
+                        hasActiveCustomDuration
+                          ? `Custom override (${activeFrameEffectiveMs}ms)`
+                          : `Auto from ${animationFps} FPS (${activeFrameEffectiveMs}ms)`
+                      }
+                    >
+                      {activeFrameEffectiveMs}ms
+                    </span>
+                    <button
+                      type="button"
+                      className="preview-fps-btn"
+                      disabled={activeFrameEffectiveMs >= MAX_FRAME_DURATION_MS}
+                      aria-label="Increase Active Frame Delay"
+                      title="Increase delay by 20ms (Shift: 100ms)"
+                      onClick={(event) => {
+                        const step = event.shiftKey ? 100 : 20;
+                        onChangeDocumentFrameDuration(
+                          activeDoc.id,
+                          clampFrameDurationMs(activeFrameEffectiveMs + step),
+                        );
+                      }}
+                    >
+                      +
+                    </button>
+                    {hasActiveCustomDuration && (
+                      <button
+                        type="button"
+                        className="preview-duration-reset-btn"
+                        title="Reset frame delay to global FPS"
+                        onClick={() =>
+                          onChangeDocumentFrameDuration(activeDoc.id, undefined)
+                        }
+                      >
+                        Auto
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

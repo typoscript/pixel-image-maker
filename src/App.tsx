@@ -309,19 +309,23 @@ export function App() {
       frames: readonly PixelBuffer[],
       sourceFilename: string,
       detectedFps?: number,
+      frameDurationsMs?: readonly (number | undefined)[],
     ) => {
       setSelection(null);
-      const firstId = importFrameBuffers(frames, sourceFilename);
+      const firstId = importFrameBuffers(frames, sourceFilename, frameDurationsMs);
       if (firstId) {
         syncCreatedDocument(firstId);
       }
       if (detectedFps !== undefined) {
         preferences.setAnimationFps(detectedFps);
       }
+      const hasCustomDelays = Boolean(
+        frameDurationsMs?.some((delay) => delay !== undefined),
+      );
       showNotice(
         'info',
         detectedFps !== undefined
-          ? `Imported ${frames.length} GIF frames as tabs (${detectedFps} FPS) · Press Alt+P to preview`
+          ? `Imported ${frames.length} GIF frames (${hasCustomDelays ? 'per-frame timing' : `${detectedFps} FPS`}) · Press Alt+P to preview`
           : `Imported ${frames.length} sprite sheet frames as tabs · Press Alt+P to preview`,
       );
     },
@@ -770,6 +774,7 @@ export function App() {
               scale={preferences.previewScale}
               isTiled={preferences.isPreviewTiled}
               animationFps={preferences.animationFps}
+              animationDirection={preferences.animationDirection}
               isAnimationPlaying={preferences.isAnimationPlaying}
               canWrapLayer={activeLayer.visible}
               onChangeScale={preferences.setPreviewScale}
@@ -777,9 +782,11 @@ export function App() {
               onZoomOut={preferences.previewZoomOut}
               onToggleTiled={handleTogglePreviewTiled}
               onChangeAnimationFps={preferences.setAnimationFps}
+              onCycleAnimationDirection={preferences.cycleAnimationDirection}
               onToggleAnimationPlaying={handleToggleAnimationPlaying}
               onStopAnimation={preferences.stopAnimation}
               onSelectDocument={splitView.selectDocument}
+              onChangeDocumentFrameDuration={workspace.setDocumentFrameDuration}
               onWrapOffset={edits.wrapOffsetAction}
             />
             <SizeSelector
@@ -911,6 +918,7 @@ export function App() {
         documentName={activeDocument.name}
         documents={workspace.documents}
         initialAnimationFps={preferences.animationFps}
+        initialAnimationDirection={preferences.animationDirection}
         onClose={closeModal}
       />
 

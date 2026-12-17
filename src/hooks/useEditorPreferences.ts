@@ -7,7 +7,11 @@ import {
   DEFAULT_ANIMATION_FPS,
   clampAnimationFps,
 } from '../engine/gifExporter';
-import type { EditorTheme, LivePreviewScale } from '../types';
+import type {
+  AnimationDirection,
+  EditorTheme,
+  LivePreviewScale,
+} from '../types';
 import {
   readLocalStorageItem,
   writeLocalStorageItem,
@@ -41,6 +45,7 @@ export interface UseEditorPreferencesResult {
   previewScale: LivePreviewScale;
   isPreviewTiled: boolean;
   animationFps: number;
+  animationDirection: AnimationDirection;
   isAnimationPlaying: boolean;
   toggleTheme: () => void;
   toggleSidebar: () => void;
@@ -52,6 +57,8 @@ export interface UseEditorPreferencesResult {
   previewZoomReset: () => void;
   togglePreviewTiled: (canvasMaxSide?: number) => void;
   setAnimationFps: (fps: number) => void;
+  setAnimationDirection: (direction: AnimationDirection) => void;
+  cycleAnimationDirection: () => void;
   toggleAnimationPlaying: () => void;
   stopAnimation: () => void;
 }
@@ -73,6 +80,8 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
   const [previewScale, setPreviewScale] = useState<LivePreviewScale>(2);
   const [isPreviewTiled, setIsPreviewTiled] = useState<boolean>(false);
   const [animationFps, setAnimationFpsState] = useState<number>(DEFAULT_ANIMATION_FPS);
+  const [animationDirection, setAnimationDirection] =
+    useState<AnimationDirection>('forward');
   const [isAnimationPlaying, setIsAnimationPlaying] = useState<boolean>(false);
 
   useEffect(() => {
@@ -180,6 +189,12 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
     setAnimationFpsState(clampAnimationFps(fps));
   }, []);
 
+  const cycleAnimationDirection = useCallback(() => {
+    setAnimationDirection((prev) =>
+      prev === 'forward' ? 'reverse' : prev === 'reverse' ? 'ping-pong' : 'forward',
+    );
+  }, []);
+
   const toggleAnimationPlaying = useCallback(() => {
     setIsAnimationPlaying((prev) => !prev);
   }, []);
@@ -196,6 +211,7 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
     previewScale,
     isPreviewTiled,
     animationFps,
+    animationDirection,
     isAnimationPlaying,
     toggleTheme,
     toggleSidebar,
@@ -207,6 +223,8 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
     previewZoomReset,
     togglePreviewTiled,
     setAnimationFps,
+    setAnimationDirection,
+    cycleAnimationDirection,
     toggleAnimationPlaying,
     stopAnimation,
   };

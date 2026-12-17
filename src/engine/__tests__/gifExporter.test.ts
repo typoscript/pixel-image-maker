@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ANIMATION_FPS,
+  buildPlaybackSequenceIndices,
   clampAnimationFps,
   encodeFramesToGifBytes,
   exportFramesToGifDataUrl,
   fpsToGifDelayCentiseconds,
+  getEffectiveFrameDurationMs,
   normalizeAnimationFrames,
 } from '../gifExporter';
+import { decodeGifBytes } from '../gifImporter';
 import { createPixelBuffer, getPixel, setPixel } from '../pixelBuffer';
 
 /**
@@ -215,5 +218,31 @@ describe('gifExporter', () => {
       backgroundColor: '#ffffff',
     });
     expect(dataUrl.startsWith('data:image/gif;base64,')).toBe(true);
+  });
+
+  it('supports Forward, Reverse, and Ping-Pong sequences with per-frame custom delays', () => {
+    expect(buildPlaybackSequenceIndices(4, 'forward')).toEqual([0, 1, 2, 3]);
+    expect(buildPlaybackSequenceIndices(4, 'reverse')).toEqual([3, 2, 1, 0]);
+    expect(buildPlaybackSequenceIndices(4, 'ping-pong')).toEqual([0, 1, 2, 3, 2, 1]);
+    expect(buildPlaybackSequenceIndices(2, 'ping-pong')).toEqual([0, 1]);
+
+    expect(getEffectiveFrameDurationMs(undefined, 10)).toBe(100);
+    expect(getEffectiveFrameDurationMs(350, 10)).toBe(350);
+
+    const f1 = setPixel(createPixelBuffer(8, 8), 0, 0, '#ff0000');
+    const f2 = setPixel(createPixelBuffer(8, 8), 1, 0, '#00ff00');
+    const f3 = setPixel(createPixelBuffer(8, 8), 2, 0, '#0000ff');
+
+    // Ping-pong 3 frames -> sequence [0, 1, 2, 1] with per-frame delays [100ms, 250ms, 400ms]
+    const bytes = encodeFramesToGifBytes([f1, f2, f3], {
+      scale: 1,
+      fps: 10,
+      direction: 'ping-pong',
+      frameDurationsMs: [undefined, 250, 400],
+      backgroundColor: null,
+    });
+    const decoded = decodeGifBytes(bytes);
+    expect(decoded.frames).toHaveLength(4);
+    expect(decoded.frames.map((frame) => frame.delayMs)).toEqual([100, 250, 400, 250]);
   });
 });

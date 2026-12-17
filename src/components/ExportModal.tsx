@@ -1,6 +1,10 @@
 import { DEFAULT_ANIMATION_FPS } from '../engine/exporters';
 import { useExportModalState } from '../hooks/useExportModalState';
-import type { CanvasDocument, PixelBuffer } from '../types';
+import type {
+  AnimationDirection,
+  CanvasDocument,
+  PixelBuffer,
+} from '../types';
 import { Modal } from './Modal';
 import { AnimatedGifOptionsSection } from './export/AnimatedGifOptionsSection';
 import { ExportFormatOptions } from './export/ExportFormatOptions';
@@ -15,6 +19,7 @@ export interface ExportModalProps {
   documentName?: string;
   documents?: readonly CanvasDocument[];
   initialAnimationFps?: number;
+  initialAnimationDirection?: AnimationDirection;
   onClose: () => void;
 }
 
@@ -30,6 +35,7 @@ export function ExportModal({
   documentName,
   documents = [],
   initialAnimationFps = DEFAULT_ANIMATION_FPS,
+  initialAnimationDirection = 'forward',
   onClose,
 }: ExportModalProps) {
   const state = useExportModalState({
@@ -38,6 +44,7 @@ export function ExportModal({
     documentName,
     documents,
     initialAnimationFps,
+    initialAnimationDirection,
   });
 
   return (
@@ -146,8 +153,12 @@ export function ExportModal({
           {state.isAnimatedGif && (
             <AnimatedGifOptionsSection
               fps={state.gifFps}
+              direction={state.gifDirection}
               loopInfinite={state.gifLoopInfinite}
+              customTimingFrameCount={state.gifCustomTimingCount}
+              totalLoopDurationMs={state.gifTotalDurationMs}
               onChangeFps={state.setGifFps}
+              onChangeDirection={state.setGifDirection}
               onChangeLoopInfinite={state.setGifLoopInfinite}
             />
           )}

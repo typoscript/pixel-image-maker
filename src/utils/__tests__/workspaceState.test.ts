@@ -11,6 +11,7 @@ import {
   renameDocumentInWorkspace,
   reorderDocumentsInWorkspace,
   restoreWorkspaceState,
+  setDocumentFrameDurationInWorkspace,
   stepActiveDocumentInWorkspace,
   stepDocumentZoom,
 } from '../workspaceState';
@@ -116,10 +117,19 @@ describe('workspaceState', () => {
       [f1, f2],
       'walk_cycle.gif',
       2,
+      [120, 340],
     );
     expect(result.firstCreatedId).toBe('doc-2');
     expect(result.nextDocNumber).toBe(4);
     expect(result.state.activeDocumentId).toBe('doc-2');
+    expect(result.state.documents[1]?.frameDurationMs).toBe(120);
+    expect(result.state.documents[2]?.frameDurationMs).toBe(340);
+
+    // Updating and clearing per-frame duration
+    const updated = setDocumentFrameDurationInWorkspace(result.state, 'doc-2', 500);
+    expect(updated.documents[1]?.frameDurationMs).toBe(500);
+    const cleared = setDocumentFrameDurationInWorkspace(updated, 'doc-2', undefined);
+    expect(cleared.documents[1]?.frameDurationMs).toBeUndefined();
     expect(result.state.documents.map((doc) => doc.name)).toEqual([
       'Canvas 1',
       'walk_cycle 1',

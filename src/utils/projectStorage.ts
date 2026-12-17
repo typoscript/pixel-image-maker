@@ -9,8 +9,10 @@ import { triggerBlobDownload } from '../engine/exporters';
 import { createLayerHistoryState } from '../engine/history';
 import {
   LAYER_BLEND_MODES,
+  MAX_FRAME_DURATION_MS,
   MAX_GRID_SIZE,
   MAX_SPLIT_PANES,
+  MIN_FRAME_DURATION_MS,
   MIN_GRID_SIZE,
 } from '../types';
 import type {
@@ -45,6 +47,7 @@ export interface SerializedDocument {
   height: number;
   activeLayerId: string;
   zoomIndex: number;
+  frameDurationMs?: number;
   layers: SerializedLayer[];
 }
 
@@ -103,6 +106,16 @@ function clampZoomIndex(value: unknown): number {
     return DEFAULT_ZOOM_INDEX;
   }
   return Math.max(0, Math.min(ZOOM_STEPS.length - 1, Math.round(value)));
+}
+
+function parseOptionalFrameDurationMs(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return undefined;
+  }
+  return Math.max(
+    MIN_FRAME_DURATION_MS,
+    Math.min(MAX_FRAME_DURATION_MS, Math.round(value)),
+  );
 }
 
 function sanitizeSplitNode(
@@ -235,6 +248,9 @@ export function serializeWorkspaceToProject(
       height: stack.height,
       activeLayerId: stack.activeLayerId,
       zoomIndex: doc.zoomIndex,
+      ...(doc.frameDurationMs !== undefined
+        ? { frameDurationMs: doc.frameDurationMs }
+        : {}),
       layers: stack.layers.map((layer) => ({
         id: layer.id,
         name: layer.name,
@@ -390,11 +406,13 @@ export function parseProjectData(raw: unknown): ParseProjectResult {
       activeLayerId,
     };
 
+    const frameDurationMs = parseOptionalFrameDurationMs(rawDoc.frameDurationMs);
     restoredDocs.push({
       id: docId,
       name: docName,
       history: createLayerHistoryState(stack),
       zoomIndex: clampZoomIndex(rawDoc.zoomIndex),
+      ...(frameDurationMs !== undefined ? { frameDurationMs } : {}),
     });
   }
 

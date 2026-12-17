@@ -313,6 +313,17 @@ export interface LayerStack {
 export type LayerHistoryState = HistoryStack<LayerStack>;
 
 /**
+ * Supported multi-tab animation playback and GIF export directions.
+ */
+export type AnimationDirection = 'forward' | 'reverse' | 'ping-pong';
+
+/** Minimum per-frame custom animation duration in milliseconds (`20ms` = 2 GIF centiseconds). */
+export const MIN_FRAME_DURATION_MS = 20;
+
+/** Maximum per-frame custom animation duration in milliseconds (`5000ms`). */
+export const MAX_FRAME_DURATION_MS = 5000;
+
+/**
  * Independent canvas document opened in a workspace tab.
  */
 export interface CanvasDocument {
@@ -320,6 +331,8 @@ export interface CanvasDocument {
   name: string;
   history: LayerHistoryState;
   zoomIndex: number;
+  /** Optional per-frame animation duration override in milliseconds (`20..5000`, `undefined` uses global FPS). */
+  frameDurationMs?: number;
 }
 
 /** Maximum number of simultaneous split canvas panes allowed in the viewport. */
@@ -556,7 +569,7 @@ export interface IcoExportOptions {
 export interface GifExportOptions {
   /** Integer scale multiplier applied to each frame (`1..16`). */
   scale: number;
-  /** Playback frame rate in frames per second (`1..30`). */
+  /** Playback frame rate in frames per second (`1..30`) used for frames without custom `frameDurationsMs`. */
   fps: number;
   /** Optional opaque background color, or `null` to preserve transparency. */
   backgroundColor: HexColor | null;
@@ -566,6 +579,10 @@ export interface GifExportOptions {
   trimEachFrame?: boolean;
   /** Uniform transparent grid-pixel padding around the frame bounds (`0..8`). */
   padding?: number;
+  /** Playback sequence direction (`'forward'`, `'reverse'`, or `'ping-pong'`, defaults to `'forward'`). */
+  direction?: AnimationDirection;
+  /** Optional per-frame duration overrides in milliseconds aligned 1:1 with `frames` (`undefined` uses `fps`). */
+  frameDurationsMs?: readonly (number | undefined)[];
 }
 
 /**

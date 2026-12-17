@@ -5,6 +5,7 @@
  */
 
 import { DEFAULT_ZOOM_INDEX, ZOOM_STEPS } from '../constants/editor';
+import { clampFrameDurationMs } from '../engine/gifExporter';
 import { createLayerHistoryState } from '../engine/history';
 import {
   addLayer,
@@ -37,6 +38,7 @@ export function createCanvasDocument(
   height: number = 16,
   initialBuffer?: PixelBuffer,
   initialLayerName: string = 'Layer 1',
+  frameDurationMs?: number,
 ): CanvasDocument {
   const stack = createLayerStack(width, height, initialLayerName, initialBuffer);
   return {
@@ -44,6 +46,9 @@ export function createCanvasDocument(
     name,
     history: createLayerHistoryState(stack),
     zoomIndex: DEFAULT_ZOOM_INDEX,
+    ...(frameDurationMs !== undefined
+      ? { frameDurationMs: clampFrameDurationMs(frameDurationMs) }
+      : {}),
   };
 }
 
@@ -188,6 +193,9 @@ export function duplicateDocumentInWorkspace(
     name: duplicateName,
     history: createLayerHistoryState(clonedStack),
     zoomIndex: sourceDoc.zoomIndex,
+    ...(sourceDoc.frameDurationMs !== undefined
+      ? { frameDurationMs: sourceDoc.frameDurationMs }
+      : {}),
   };
 
   const nextDocuments = [
@@ -242,6 +250,36 @@ export function renameDocumentInWorkspace(
   return updateDocumentInWorkspace(state, documentId, (doc) =>
     doc.name === trimmed ? doc : { ...doc, name: trimmed },
   );
+}
+
+/**
+ * Sets or clears (`undefined`) a custom per-frame animation duration (in ms) on a document tab.
+ */
+export function setDocumentFrameDurationInWorkspace(
+  state: WorkspaceState,
+  documentId: string,
+  durationMs: number | undefined,
+): WorkspaceState {
+  const normalized =
+    durationMs !== undefined ? clampFrameDurationMs(durationMs) : undefined;
+  return updateDocumentInWorkspace(state, documentId, (doc) => {
+    if (doc.frameDurationMs === normalized) {
+      return doc;
+    }
+    if (normalized === undefined) {
+      const nextDoc: CanvasDocument = {
+        id: doc.id,
+        name: doc.name,
+        history: doc.history,
+        zoomIndex: doc.zoomIndex,
+      };
+      return nextDoc;
+    }
+    return {
+      ...doc,
+      frameDurationMs: normalized,
+    };
+  });
 }
 
 export function reorderDocumentsInWorkspace(
@@ -332,6 +370,7 @@ export function appendImportedFrameTabsInWorkspace(
   frames: readonly PixelBuffer[],
   sourceFilename: string,
   startingDocNumber: number,
+  frameDurationsMs?: readonly (number | undefined)[],
 ): { state: WorkspaceState; firstCreatedId: string | null; nextDocNumber: number } {
   if (frames.length === 0) {
     return { state, firstCreatedId: null, nextDocNumber: startingDocNumber };
@@ -360,7 +399,15 @@ export function appendImportedFrameTabsInWorkspace(
     docNum += 1;
 
     createdDocs.push(
-      createCanvasDocument(id, tabName, buffer.width, buffer.height, buffer, 'Layer 1'),
+      createCanvasDocument(
+        id,
+        tabName,
+        buffer.width,
+        buffer.height,
+        buffer,
+        'Layer 1',
+        frameDurationsMs?.[i],
+      ),
     );
   }
 

@@ -7,6 +7,7 @@ import type { ExportSourceMode } from '../components/export/exportModalUtils';
 import {
   DEFAULT_ANIMATION_FPS,
   DEFAULT_ICO_SIZES,
+  buildPlaybackSequenceIndices,
   clampAnimationFps,
   computeOptimizedSvgRects,
   downloadPixelBuffer,
@@ -17,6 +18,7 @@ import {
   exportBufferToWebpDataUrl,
   exportFramesToGifBlob,
   exportFramesToGifDataUrl,
+  getEffectiveFrameDurationMs,
   normalizeAnimationFrames,
   svgStringToDataUrl,
   triggerBlobDownload,
@@ -33,6 +35,7 @@ import type {
 import { compositeLayers } from '../engine/layers';
 import { countOpaquePixels } from '../engine/pixelBuffer';
 import type {
+  AnimationDirection,
   CanvasDocument,
   ExportFormat,
   GridDimensions,
@@ -50,6 +53,7 @@ export interface UseExportModalStateOptions {
   documentName?: string;
   documents: readonly CanvasDocument[];
   initialAnimationFps?: number;
+  initialAnimationDirection?: AnimationDirection;
 }
 
 export interface UseExportModalStateResult {
@@ -71,7 +75,10 @@ export interface UseExportModalStateResult {
   sheetColumns: number;
   sheetSpacing: number;
   gifFps: number;
+  gifDirection: AnimationDirection;
   gifLoopInfinite: boolean;
+  gifCustomTimingCount: number;
+  gifTotalDurationMs: number;
   useBackground: boolean;
   backgroundColor: HexColor;
   filename: string;
@@ -100,6 +107,7 @@ export interface UseExportModalStateResult {
   setSheetColumns: (nextColumns: number) => void;
   setSheetSpacing: (nextSpacing: number) => void;
   setGifFps: (nextFps: number) => void;
+  setGifDirection: (nextDirection: AnimationDirection) => void;
   setGifLoopInfinite: (loopInfinite: boolean) => void;
   setUseBackground: (useBg: boolean) => void;
   setBackgroundColor: (nextColor: HexColor) => void;
@@ -123,6 +131,7 @@ export function useExportModalState({
   documentName,
   documents,
   initialAnimationFps = DEFAULT_ANIMATION_FPS,
+  initialAnimationDirection = 'forward',
 }: UseExportModalStateOptions): UseExportModalStateResult {
   const hasEditedFilenameRef = useRef<boolean>(false);
   const svgCopy = useTransientCopy();
@@ -142,6 +151,9 @@ export function useExportModalState({
   const [sheetSpacing, setSheetSpacing] = useState<number>(0);
   const [gifFps, setGifFpsState] = useState<number>(() =>
     clampAnimationFps(initialAnimationFps),
+  );
+  const [gifDirection, setGifDirection] = useState<AnimationDirection>(
+    initialAnimationDirection,
   );
   const [gifLoopInfinite, setGifLoopInfinite] = useState<boolean>(true);
   const [useBackground, setUseBackground] = useState<boolean>(false);
@@ -164,6 +176,7 @@ export function useExportModalState({
       resetJsonCopy();
       setErrorMessage(null);
       setGifFpsState(clampAnimationFps(initialAnimationFps));
+      setGifDirection(initialAnimationDirection);
       if (!canExportMultiTab) {
         setSourceMode('active');
       } else {
@@ -186,6 +199,7 @@ export function useExportModalState({
     canExportMultiTab,
     documents.length,
     initialAnimationFps,
+    initialAnimationDirection,
     resetSvgCopy,
     resetJsonCopy,
   ]);
@@ -235,6 +249,31 @@ export function useExportModalState({
   const gifFrameBuffers = useMemo(
     () => multiTabFrames.map((frame) => frame.buffer),
     [multiTabFrames],
+  );
+
+  const gifFrameDurationsMs = useMemo(
+    () => documents.map((doc) => doc.frameDurationMs),
+    [documents],
+  );
+
+  const gifCustomTimingCount = useMemo(
+    () => gifFrameDurationsMs.filter((ms) => ms !== undefined).length,
+    [gifFrameDurationsMs],
+  );
+
+  const gifSequenceIndices = useMemo(
+    () => buildPlaybackSequenceIndices(gifFrameBuffers.length, gifDirection),
+    [gifFrameBuffers.length, gifDirection],
+  );
+
+  const gifTotalDurationMs = useMemo(
+    () =>
+      gifSequenceIndices.reduce(
+        (sum, idx) =>
+          sum + getEffectiveFrameDurationMs(gifFrameDurationsMs[idx], gifFps),
+        0,
+      ),
+    [gifSequenceIndices, gifFrameDurationsMs, gifFps],
   );
 
   const normalizedGifInfo = useMemo(() => {
@@ -361,6 +400,8 @@ export function useExportModalState({
       const nextUrl = exportFramesToGifDataUrl(gifFrameBuffers, {
         scale: previewScale,
         fps: gifFps,
+        direction: gifDirection,
+        frameDurationsMs: gifFrameDurationsMs,
         backgroundColor: effectiveBackground,
         loopCount: gifLoopInfinite ? 0 : 1,
         trimEachFrame: trimTransparent,
@@ -385,6 +426,8 @@ export function useExportModalState({
     exportDimensions.height,
     scale,
     gifFps,
+    gifDirection,
+    gifFrameDurationsMs,
     effectiveBackground,
     gifLoopInfinite,
     trimTransparent,
@@ -487,6 +530,8 @@ export function useExportModalState({
         const blob = exportFramesToGifBlob(gifFrameBuffers, {
           scale,
           fps: gifFps,
+          direction: gifDirection,
+          frameDurationsMs: gifFrameDurationsMs,
           backgroundColor: effectiveBackground,
           loopCount: gifLoopInfinite ? 0 : 1,
           trimEachFrame: trimTransparent,
@@ -564,7 +609,10 @@ export function useExportModalState({
     sheetColumns,
     sheetSpacing,
     gifFps,
+    gifDirection,
     gifLoopInfinite,
+    gifCustomTimingCount,
+    gifTotalDurationMs,
     useBackground,
     backgroundColor,
     filename,
@@ -575,7 +623,7 @@ export function useExportModalState({
     outputHeight,
     wasTrimmedOrPadded,
     spriteSheetResult,
-    gifFrameCount: gifFrameBuffers.length,
+    gifFrameCount: gifSequenceIndices.length,
     optimizedRectCount: optimizedRects.length,
     opaquePixelCount,
     previewUrl,
@@ -593,6 +641,7 @@ export function useExportModalState({
     setSheetColumns,
     setSheetSpacing,
     setGifFps,
+    setGifDirection,
     setGifLoopInfinite,
     setUseBackground,
     setBackgroundColor,

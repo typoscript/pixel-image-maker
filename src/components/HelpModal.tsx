@@ -37,9 +37,9 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
       'Manage Foreground & Background color slots (press X to swap, right-click any swatch to set Background) alongside an automatic Recent Colors strip. Pick colors via Hex, native picker, live H/S/L sliders, classic pixel palettes (PICO-8, Sweetie 16, Endesga 32, NES, Game Boy), or live Canvas Colors. Open Ramp in the palette bar to generate Hue-Shifted Shade Ramps (3-9 steps), FG-to-BG blends (HSL Arc or RGB), and Color Harmonies (Comp, Analog, Triad, Split, Tetrad) with Pin/Sync and 1-click Save to Custom Swatches. Use Replace to swap colors, press Ctrl/Cmd+U (or HSL) to batch-adjust Hue/Saturation/Lightness, or click Trace to load a reference guide.',
   },
   {
-    title: 'Live Preview, Frame Animation & Onion Skinning',
+    title: 'Live Preview, Animation Timeline & Onion Skinning',
     description:
-      'Inspect your sprite at crisp 1x/2x/4x/8x scale using the in-preview +/- zoom buttons, presets, or Alt++/- over Checkerboard, Dark, or Light backgrounds in the Live Preview panel. With 2+ tabs open, press Play (Alt+P) to loop tabs as animation frames with adjustable FPS (1-30), and toggle Onion Skinning (Alt+O) to see previous (red) and next (blue) frames behind the active canvas. Enable 3x3 for seamless tiles and Wrap 50% / 1px arrows for tile edges.',
+      'Inspect your sprite at crisp 1x/2x/4x/8x scale using the in-preview +/- zoom buttons, presets, or Alt++/- over Checkerboard, Dark, or Light backgrounds in the Live Preview panel. With 2+ tabs open, press Play (Alt+P) to preview tabs as an animation loop with Forward, Reverse, or Ping-Pong playback, adjustable global FPS (1-30), clickable frame timeline chips, and per-frame delay overrides (20-5000ms, Shift+Click +/- for 100ms steps, persisted in .pim.json and exported to Animated GIFs). Toggle Onion Skinning (Alt+O) to see previous (red) and next (blue) frames behind the canvas, or enable 3x3 for seamless tiles.',
   },
   {
     title: 'Layers Panel, Blend Modes & Alpha Lock',
