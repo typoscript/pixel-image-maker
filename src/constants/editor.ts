@@ -73,10 +73,17 @@ export const TOOL_LABELS: Record<DrawingTool, string> = {
 };
 
 /**
- * Computes a comfortable default integer cell size (`4..40` px) so grids from
- * `8x8` up to `100x100` fit cleanly around a ~512px canvas stage at 100% zoom.
+ * Computes a comfortable default integer cell size so grids from `8x8` up to `100x100`
+ * fit cleanly inside the available stage (`~512px` on desktop, auto-fitted on mobile/tablet)
+ * at 100% zoom while always preserving crisp integer scaling.
  */
-export function computeBasePixelScale(width: number, height: number): number {
+export function computeBasePixelScale(
+  width: number,
+  height: number,
+  targetStageSize: number = 512,
+): number {
   const longestSide = Math.max(width, height);
-  return Math.max(4, Math.min(40, Math.floor(512 / longestSide)));
+  const clampedTarget = Math.max(128, Math.min(512, Math.floor(targetStageSize)));
+  const minScale = clampedTarget >= 512 ? 4 : 1;
+  return Math.max(minScale, Math.min(40, Math.floor(clampedTarget / longestSide)));
 }

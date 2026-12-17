@@ -3,7 +3,11 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  height: 100dvh;
   min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 100vw;
+  overflow: hidden;
   background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.08), transparent 45%),
     var(--bg-app);
 }

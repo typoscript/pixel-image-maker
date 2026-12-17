@@ -15,6 +15,15 @@ import {
 
 export const LIVE_PREVIEW_SCALES: readonly LivePreviewScale[] = [1, 2, 4];
 
+const COMPACT_VIEWPORT_QUERY = '(max-width: 900px)';
+
+function getInitialCompactViewport(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia(COMPACT_VIEWPORT_QUERY).matches;
+}
+
 function loadSavedTheme(): EditorTheme {
   const saved = readLocalStorageItem(EDITOR_THEME_STORAGE_KEY);
   return saved === 'light' || saved === 'dark' ? saved : 'dark';
@@ -26,13 +35,17 @@ function loadSavedSidebarCollapsed(): boolean {
 
 export interface UseEditorPreferencesResult {
   theme: EditorTheme;
+  isCompactViewport: boolean;
   isSidebarCollapsed: boolean;
+  isMobileDrawerOpen: boolean;
   previewScale: LivePreviewScale;
   isPreviewTiled: boolean;
   animationFps: number;
   isAnimationPlaying: boolean;
   toggleTheme: () => void;
   toggleSidebar: () => void;
+  openMobileDrawer: () => void;
+  closeMobileDrawer: () => void;
   setPreviewScale: (scale: LivePreviewScale) => void;
   previewZoomIn: () => void;
   previewZoomOut: () => void;
@@ -45,17 +58,38 @@ export interface UseEditorPreferencesResult {
 
 /**
  * Persists UI preferences (`dark`/`light` editor theme and right inspector sidebar
- * collapsed state) in `localStorage` and synchronizes `data-theme` on `<html>`.
+ * collapsed state) in `localStorage`, tracks compact mobile/tablet drawer state,
+ * and synchronizes `data-theme` on `<html>`.
  */
 export function useEditorPreferences(): UseEditorPreferencesResult {
   const [theme, setTheme] = useState<EditorTheme>(loadSavedTheme);
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(
+    getInitialCompactViewport,
+  );
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(
     loadSavedSidebarCollapsed,
   );
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
   const [previewScale, setPreviewScale] = useState<LivePreviewScale>(2);
   const [isPreviewTiled, setIsPreviewTiled] = useState<boolean>(false);
   const [animationFps, setAnimationFpsState] = useState<number>(DEFAULT_ANIMATION_FPS);
   const [isAnimationPlaying, setIsAnimationPlaying] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mediaQuery = window.matchMedia(COMPACT_VIEWPORT_QUERY);
+    const handleChange = (event: MediaQueryListEvent): void => {
+      setIsCompactViewport(event.matches);
+      if (!event.matches) {
+        setIsMobileDrawerOpen(false);
+      }
+    };
+    setIsCompactViewport(mediaQuery.matches);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -76,8 +110,33 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
   }, []);
 
   const toggleSidebar = useCallback(() => {
+    if (isCompactViewport) {
+      setIsMobileDrawerOpen((prev) => !prev);
+      return;
+    }
     setIsSidebarCollapsed((prev) => !prev);
+  }, [isCompactViewport]);
+
+  const openMobileDrawer = useCallback(() => {
+    setIsMobileDrawerOpen(true);
   }, []);
+
+  const closeMobileDrawer = useCallback(() => {
+    setIsMobileDrawerOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileDrawerOpen || typeof window === 'undefined') {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setIsMobileDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileDrawerOpen]);
 
   const previewZoomIn = useCallback(() => {
     setPreviewScale((prev) => {
@@ -131,13 +190,17 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
 
   return {
     theme,
+    isCompactViewport,
     isSidebarCollapsed,
+    isMobileDrawerOpen,
     previewScale,
     isPreviewTiled,
     animationFps,
     isAnimationPlaying,
     toggleTheme,
     toggleSidebar,
+    openMobileDrawer,
+    closeMobileDrawer,
     setPreviewScale,
     previewZoomIn,
     previewZoomOut,

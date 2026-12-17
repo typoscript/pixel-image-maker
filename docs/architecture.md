@@ -106,6 +106,7 @@ pixel-image-maker/
 │   │   ├── modals.css             # Shared modal shell, Export, Import, and Help dialog styles
 │   │   ├── palette.css            # Favorite slots, FG/BG widget, HSL sliders, swatches & Color Replace
 │   │   ├── panels.css             # Size Selector and Live Preview inspector panel styles
+│   │   ├── responsive.css         # Mobile/tablet horizontal scroll toolbars, slide-over drawer & quick dock
 │   │   └── tokens.css             # Dark & Light theme CSS variables, base resets, and shared form primitives
 │   ├── utils/
 │   │   ├── __tests__/             # Vitest unit tests for storage, split layout, workspace & touch gestures
@@ -196,7 +197,7 @@ React components own presentation, user input events, and view state, delegating
 - **`src/App.tsx`**: Top-level layout and state coordinator connecting `src/engine/`, `src/hooks/`, and `src/components/`.
 - **`src/constants/editor.ts`**: Stores default palettes, favorite defaults, zoom steps, tool labels, and base pixel-scale calculation.
 - **`src/constants/toolCursors.ts`**: Generates high-contrast 24x24 inline SVG cursors with accurate hotspots for each drawing and shape tool (including outline vs. filled badges for Rectangle and Ellipse).
-- **`src/index.css` & `src/styles/*`**: Organizes dark/light theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), Size Selector & Live Preview panels (`panels.css`), Color Palette/Favorites/HSL/Replace (`palette.css`), Layers inspector (`layers.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and responsive breakpoints.
+- **`src/index.css` & `src/styles/*`**: Organizes dark/light theme design tokens (`tokens.css`), shell/toolbar/grid layout (`layout.css`), Size Selector & Live Preview panels (`panels.css`), Color Palette/Favorites/HSL/Replace (`palette.css`), Layers inspector (`layers.css`), tab bar & canvas stage (`canvas.css`), modal dialogs (`modals.css`), and mobile/tablet responsive drawer, horizontal scroll rails, and quick dock styles (`responsive.css`).
 - **`src/hooks/canvasInteractionSessions.ts`**: Pure TypeScript pointer-session union types and stroke/shade/shape/marquee/move-selection/wand transition helpers shared by `useCanvasInteraction.ts`.
 - **`src/hooks/useCanvasInteraction.ts`**: Owns the discriminated-union `InteractionSession` pointer state machine (`idle` / `sample` / `stroke` / `shade` / `shape` / `marquee` / `move-selection`), `Shift+Click` straight-line continuation from the last stroke anchor (Pen/Eraser/Shade), instant Right-Click eyedropper sampling from any tool, and Shift-key aspect-snap listeners, delegating surface rendering to `useCanvasSurfaceRenderer`.
 - **`src/hooks/useCanvasPan.ts`**: Enables smooth scroll-based canvas panning via `Space + Left-Drag` or Middle-Mouse-Button Drag across single and split-view viewports.

@@ -460,6 +460,13 @@ export function App() {
     ? getPixel(compositedBuffer, hoverPoint.x, hoverPoint.y)
     : null;
 
+  const isSidebarHidden = preferences.isCompactViewport
+    ? !preferences.isMobileDrawerOpen
+    : preferences.isSidebarCollapsed;
+  const shouldRenderSidebar = !isSidebarHidden;
+  const canUndoHistory = canUndo(activeDocument.history);
+  const canRedoHistory = canRedo(activeDocument.history);
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -470,7 +477,7 @@ export function App() {
             <span />
             <span />
           </div>
-          <div>
+          <div className="app-brand-text">
             <h1 className="app-title">Pixel Image Maker</h1>
             <p className="app-subtitle">Crisp Pixel Art &amp; Icon Editor</p>
           </div>
@@ -478,7 +485,7 @@ export function App() {
 
         <Toolbar
           theme={preferences.theme}
-          isSidebarCollapsed={preferences.isSidebarCollapsed}
+          isSidebarCollapsed={isSidebarHidden}
           canCopyCut={activeLayer.visible}
           canPaste={activeLayer.visible && pixelClipboard.hasClipboard}
           showGrid={tools.showGrid}
@@ -487,8 +494,8 @@ export function App() {
           canUseOnionSkin={workspace.documents.length > 1}
           hasReferenceOverlay={tools.referenceOverlay !== null}
           isReferenceOverlayVisible={Boolean(tools.referenceOverlay?.visible)}
-          canUndo={canUndo(activeDocument.history)}
-          canRedo={canRedo(activeDocument.history)}
+          canUndo={canUndoHistory}
+          canRedo={canRedoHistory}
           zoom={zoom}
           canZoomIn={activeDocument.zoomIndex < ZOOM_STEPS.length - 1}
           canZoomOut={activeDocument.zoomIndex > 0}
@@ -550,7 +557,7 @@ export function App() {
       />
 
       <div
-        className={`app-workspace ${preferences.isSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`.trim()}
+        className={`app-workspace ${isSidebarHidden ? 'is-sidebar-collapsed' : ''}`.trim()}
       >
         <main className="canvas-stage-column">
           <DocumentTabBar
@@ -610,8 +617,32 @@ export function App() {
           />
         </main>
 
-        {!preferences.isSidebarCollapsed && (
-          <div className="app-sidebar">
+        {preferences.isCompactViewport && preferences.isMobileDrawerOpen && (
+          <div
+            className="mobile-drawer-backdrop"
+            aria-hidden="true"
+            onClick={preferences.closeMobileDrawer}
+          />
+        )}
+
+        {shouldRenderSidebar && (
+          <aside
+            className={`app-sidebar ${preferences.isCompactViewport ? 'is-mobile-drawer' : ''}`.trim()}
+            aria-label="Editor Inspector Panels"
+          >
+            {preferences.isCompactViewport && (
+              <div className="mobile-drawer-header">
+                <span className="mobile-drawer-title">Inspector &amp; Palette</span>
+                <button
+                  type="button"
+                  className="mobile-drawer-close"
+                  aria-label="Close Inspector Panel"
+                  onClick={preferences.closeMobileDrawer}
+                >
+                  Done
+                </button>
+              </div>
+            )}
             <LivePreviewPanel
               buffer={compositedBuffer}
               documents={workspace.documents}
@@ -676,9 +707,73 @@ export function App() {
               onMergeLayerDown={layerActions.mergeDown}
               onFlattenLayers={layerActions.flatten}
             />
-          </div>
+          </aside>
         )}
       </div>
+
+      {preferences.isCompactViewport && (
+        <nav className="mobile-bottom-dock" aria-label="Quick Mobile Controls">
+          <div className="mobile-dock-group">
+            <button
+              type="button"
+              className="mobile-dock-color-btn"
+              aria-label={`Active color ${activeColor}, open Color Palette`}
+              onClick={preferences.openMobileDrawer}
+            >
+              <span
+                className="mobile-dock-swatch"
+                style={{ backgroundColor: activeColor }}
+                aria-hidden="true"
+              />
+              <span className="mobile-dock-hex">{activeColor.toUpperCase()}</span>
+            </button>
+            <button
+              type="button"
+              className="mobile-dock-btn"
+              title="Swap Foreground & Background Colors"
+              aria-label="Swap Foreground and Background Colors"
+              onClick={tools.swapColors}
+            >
+              <span
+                className="mobile-dock-swatch is-small"
+                style={{ backgroundColor: tools.secondaryColor }}
+                aria-hidden="true"
+              />
+              Swap
+            </button>
+          </div>
+
+          <div className="mobile-dock-group">
+            <button
+              type="button"
+              className="mobile-dock-btn"
+              disabled={!canUndoHistory}
+              aria-label="Undo"
+              onClick={handleUndo}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              className="mobile-dock-btn"
+              disabled={!canRedoHistory}
+              aria-label="Redo"
+              onClick={handleRedo}
+            >
+              Redo
+            </button>
+            <button
+              type="button"
+              className={`mobile-dock-btn is-accent ${preferences.isMobileDrawerOpen ? 'is-active' : ''}`}
+              aria-expanded={preferences.isMobileDrawerOpen}
+              aria-label="Toggle Inspector Panel (Palette, Size, Layers)"
+              onClick={preferences.toggleSidebar}
+            >
+              Panels ({activeStack.layers.length})
+            </button>
+          </div>
+        </nav>
+      )}
 
       <ImportModal
         isOpen={activeModal === 'import'}

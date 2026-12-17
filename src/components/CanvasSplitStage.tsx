@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, ReactNode } from 'react';
 import { ZOOM_STEPS, computeBasePixelScale } from '../constants/editor';
 import { MAX_SPLIT_PANES } from '../types';
@@ -84,8 +84,43 @@ export function CanvasSplitStage({
   onZoomDocumentIn,
   onZoomDocumentOut,
 }: CanvasSplitStageProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(
+    null,
+  );
   const [hoverTarget, setHoverTarget] = useState<StageHoverTarget | null>(null);
   const [draggingPaneId, setDraggingPaneId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const element = stageRef.current;
+    if (!element) {
+      return;
+    }
+
+    const updateSize = (): void => {
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        return;
+      }
+      const nextWidth = Math.round(rect.width);
+      const nextHeight = Math.round(rect.height);
+      setStageSize((prev) =>
+        prev && prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight },
+      );
+    };
+
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateSize);
+      return () => window.removeEventListener('resize', updateSize);
+    }
+
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!draggingTabId && !draggingPaneId) {
@@ -250,14 +285,27 @@ export function CanvasSplitStage({
 
   const singleStack = activeDocument.history.present;
   const singleZoom = ZOOM_STEPS[activeDocument.zoomIndex] ?? 1;
+  const singleTargetStageSize = useMemo(() => {
+    if (!stageSize) {
+      return 512;
+    }
+    const available = Math.min(stageSize.width - 24, stageSize.height - 24);
+    return Math.min(512, Math.max(128, available));
+  }, [stageSize]);
   const singleBasePixelScale = useMemo(
-    () => computeBasePixelScale(singleStack.width, singleStack.height),
-    [singleStack.width, singleStack.height],
+    () =>
+      computeBasePixelScale(
+        singleStack.width,
+        singleStack.height,
+        singleTargetStageSize,
+      ),
+    [singleStack.width, singleStack.height, singleTargetStageSize],
   );
   const isCompactLayout = paneCount >= 5;
 
   return (
     <div
+      ref={stageRef}
       className={`canvas-split-stage ${isCompactLayout ? 'is-compact' : ''}`}
       onDragOver={handleStageDragOver}
       onDragLeave={handleStageDragLeave}

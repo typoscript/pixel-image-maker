@@ -5,18 +5,4 @@
 @import './styles/layers.css';
 @import './styles/canvas.css';
 @import './styles/modals.css';
-
-@media (max-width: 900px) {
-  .app-workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .app-sidebar {
-    border-left: none;
-    border-top: 1px solid var(--border-subtle);
-  }
-
-  .modal-grid {
-    grid-template-columns: 1fr;
-  }
-}
+@import './styles/responsive.css';

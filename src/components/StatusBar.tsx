@@ -173,7 +173,7 @@ export function StatusBar({
             {saveStatusText}
           </span>
         )}
-        <span>
+        <span className="status-hints">
           {selection
             ? `Selected ${selection.basePoints.length} px · Shift+K Crop · Shift+H/V/L/R Flip/Rotate · Enter apply · Esc cancel`
             : activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade'
