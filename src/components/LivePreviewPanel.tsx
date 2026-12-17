@@ -49,10 +49,10 @@ const BACKGROUND_OPTIONS: readonly {
 
 /**
  * Compact sidebar Live Preview panel rendering the composited canvas at crisp
- * integer scales (`1x`, `2x`, `4x`) over Checkerboard, Dark, or Light backgrounds,
- * supporting keyboard zoom (`Alt + +/-/0`), Ctrl/Cmd+Wheel zoom, `3x3` seamless
- * tilemap preview (`Alt+T`), multi-tab frame animation playback (`Alt+P`), and
- * cyclic wrap-offset tools.
+ * integer scales (`1x`, `2x`, `4x`, `8x`) over Checkerboard, Dark, or Light backgrounds,
+ * with inline `+/-` zoom controls, keyboard zoom (`Alt + +/-/0`), Ctrl/Cmd+Wheel zoom,
+ * `3x3` seamless tilemap preview (`Alt+T`), multi-tab frame animation playback (`Alt+P`),
+ * and cyclic wrap-offset tools.
  */
 export function LivePreviewPanel({
   buffer,
@@ -171,6 +171,11 @@ export function LivePreviewPanel({
     ? documents[clampedFrameIndex]
     : documents[activeTabIndex];
 
+  const minScale = LIVE_PREVIEW_SCALES[0] ?? 1;
+  const maxScale = LIVE_PREVIEW_SCALES[LIVE_PREVIEW_SCALES.length - 1] ?? 8;
+  const canZoomOut = scale > minScale;
+  const canZoomIn = scale < maxScale;
+
   return (
     <section className="panel-card" aria-label="Live Preview">
       <div className="panel-header">
@@ -197,26 +202,64 @@ export function LivePreviewPanel({
 
       {!isCollapsed && (
         <>
-          <div
-            ref={stageRef}
-            className={`live-preview-stage is-bg-${background}`}
-            title="Ctrl/Cmd+Wheel or Alt++/- to zoom Live Preview"
-            aria-label={
-              effectivePlaying
-                ? `Playing animation frame ${currentFrameNumber} of ${documents.length} at ${animationFps} FPS`
-                : isTiled
-                  ? `3x3 seamless tile preview at ${scale}x scale`
-                  : `Live preview at ${scale}x scale`
-            }
-          >
-            <canvas
-              ref={canvasRef}
-              className="live-preview-canvas"
-              style={{
-                width: `${renderedWidth}px`,
-                height: `${renderedHeight}px`,
-              }}
-            />
+          <div className="live-preview-stage-wrap">
+            <div
+              ref={stageRef}
+              className={`live-preview-stage is-bg-${background}`}
+              title="Use +/- buttons, Ctrl/Cmd+Wheel, or Alt++/- to zoom Live Preview"
+              aria-label={
+                effectivePlaying
+                  ? `Playing animation frame ${currentFrameNumber} of ${documents.length} at ${animationFps} FPS`
+                  : isTiled
+                    ? `3x3 seamless tile preview at ${scale}x scale`
+                    : `Live preview at ${scale}x scale`
+              }
+            >
+              <canvas
+                ref={canvasRef}
+                className="live-preview-canvas"
+                style={{
+                  width: `${renderedWidth}px`,
+                  height: `${renderedHeight}px`,
+                }}
+              />
+            </div>
+
+            <div
+              className="live-preview-zoom-overlay"
+              role="group"
+              aria-label="Live Preview Zoom"
+            >
+              <button
+                type="button"
+                className="live-preview-zoom-btn"
+                disabled={!canZoomOut}
+                aria-label="Zoom Out Live Preview"
+                title="Zoom Out Live Preview (Alt+-)"
+                onClick={onZoomOut}
+              >
+                -
+              </button>
+              <button
+                type="button"
+                className="live-preview-zoom-readout"
+                aria-label={`Live Preview zoom ${scale}x, reset to 1x`}
+                title="Reset Live Preview Zoom to 1x (Alt+0)"
+                onClick={() => onChangeScale(minScale)}
+              >
+                {scale}x
+              </button>
+              <button
+                type="button"
+                className="live-preview-zoom-btn"
+                disabled={!canZoomIn}
+                aria-label="Zoom In Live Preview"
+                title="Zoom In Live Preview (Alt++)"
+                onClick={onZoomIn}
+              >
+                +
+              </button>
+            </div>
           </div>
 
           <div className="preview-controls-row">

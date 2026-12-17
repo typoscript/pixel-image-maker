@@ -78,7 +78,7 @@ export type EditorTheme = 'dark' | 'light';
 /**
  * Crisp integer scale multiplier supported by the sidebar Live Preview panel.
  */
-export type LivePreviewScale = 1 | 2 | 4;
+export type LivePreviewScale = 1 | 2 | 4 | 8;
 
 /**
  * Available interactive drawing tools.

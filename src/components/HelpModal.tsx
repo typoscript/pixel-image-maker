@@ -39,7 +39,7 @@ const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
     title: 'Live Preview, Frame Animation & Onion Skinning',
     description:
-      'Inspect your sprite at crisp 1x/2x/4x scale over Checkerboard, Dark, or Light backgrounds in the Live Preview panel. With 2+ tabs open, press Play (Alt+P) to loop tabs as animation frames with adjustable FPS (1-30), and toggle Onion Skinning (Alt+O) to see previous (red) and next (blue) frames behind the active canvas. Enable 3x3 for seamless tiles and Wrap 50% / 1px arrows for tile edges.',
+      'Inspect your sprite at crisp 1x/2x/4x/8x scale using the in-preview +/- zoom buttons, presets, or Alt++/- over Checkerboard, Dark, or Light backgrounds in the Live Preview panel. With 2+ tabs open, press Play (Alt+P) to loop tabs as animation frames with adjustable FPS (1-30), and toggle Onion Skinning (Alt+O) to see previous (red) and next (blue) frames behind the active canvas. Enable 3x3 for seamless tiles and Wrap 50% / 1px arrows for tile edges.',
   },
   {
     title: 'Layers Panel, Blend Modes & Alpha Lock',

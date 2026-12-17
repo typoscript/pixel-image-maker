@@ -13,7 +13,7 @@ import {
   writeLocalStorageItem,
 } from '../utils/localStorage';
 
-export const LIVE_PREVIEW_SCALES: readonly LivePreviewScale[] = [1, 2, 4];
+export const LIVE_PREVIEW_SCALES: readonly LivePreviewScale[] = [1, 2, 4, 8];
 
 const COMPACT_VIEWPORT_QUERY = '(max-width: 900px)';
 
@@ -143,7 +143,7 @@ export function useEditorPreferences(): UseEditorPreferencesResult {
       const idx = LIVE_PREVIEW_SCALES.indexOf(prev);
       return (
         LIVE_PREVIEW_SCALES[Math.min(LIVE_PREVIEW_SCALES.length - 1, idx + 1)] ??
-        4
+        8
       );
     });
   }, []);
