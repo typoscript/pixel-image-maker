@@ -36,14 +36,14 @@ import { useWorkspaceDocuments } from './hooks/useWorkspaceDocuments';
 import type {
   CanvasOnionSkinOverlay,
   DrawingTool,
-  GridDimensions,
   GridPoint,
   HexColor,
   ImportDestination,
   PixelBuffer,
   PixelSelection,
-  ResizeAnchor,
 } from './types';
+
+type ActiveModal = 'import' | 'export' | 'help' | 'adjust-color' | 'reference';
 
 const COLOR_PAINTING_TOOLS: ReadonlySet<DrawingTool> = new Set([
   'pencil',
@@ -56,11 +56,8 @@ const COLOR_PAINTING_TOOLS: ReadonlySet<DrawingTool> = new Set([
 export function App() {
   const [selection, setSelection] = useState<PixelSelection | null>(null);
   const [hoverPoint, setHoverPoint] = useState<GridPoint | null>(null);
-  const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
-  const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
-  const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
-  const [isAdjustColorOpen, setIsAdjustColorOpen] = useState<boolean>(false);
-  const [isReferenceOpen, setIsReferenceOpen] = useState<boolean>(false);
+  const [activeModal, setActiveModal] = useState<ActiveModal | null>(null);
+  const closeModal = useCallback(() => setActiveModal(null), []);
 
   const tools = useEditorToolState();
   const preferences = useEditorPreferences();
@@ -253,12 +250,18 @@ export function App() {
     clearLayer();
   }, [activeLayer.alphaLock, showNotice, clearLayer]);
 
-  const handleChangeDimensions = useCallback(
-    (dimensions: GridDimensions, anchor: ResizeAnchor) => {
-      flushSelectionIfPresent();
-      changeDimensions(dimensions, anchor);
-    },
-    [flushSelectionIfPresent, changeDimensions],
+  const withSelectionFlush = useCallback(
+    <Args extends unknown[]>(action: (...args: Args) => void) =>
+      (...args: Args) => {
+        flushSelectionIfPresent();
+        action(...args);
+      },
+    [flushSelectionIfPresent],
+  );
+
+  const handleChangeDimensions = useMemo(
+    () => withSelectionFlush(changeDimensions),
+    [withSelectionFlush, changeDimensions],
   );
 
   const handleImportBuffer = useCallback(
@@ -282,7 +285,7 @@ export function App() {
 
   const handleOpenExport = useCallback(() => {
     flushSelectionIfPresent();
-    setIsExportOpen(true);
+    setActiveModal('export');
   }, [flushSelectionIfPresent]);
 
   const handleOpenAdjustColor = useCallback(() => {
@@ -293,7 +296,7 @@ export function App() {
     if (selection && selection.floatingPixels !== null) {
       commitActiveSelection(selection);
     }
-    setIsAdjustColorOpen(true);
+    setActiveModal('adjust-color');
   }, [activeLayer.visible, selection, commitActiveSelection, showNotice]);
 
   const handleApplyHslAdjustment = useCallback(
@@ -307,71 +310,40 @@ export function App() {
     [commitActiveLayerBuffer, showNotice, selection],
   );
 
-  const handleSelectLayer = useCallback(
-    (layerId: string) => {
-      flushSelectionIfPresent();
-      selectActiveLayer(layerId);
-    },
-    [flushSelectionIfPresent, selectActiveLayer],
+  const layerActions = useMemo(
+    () => ({
+      select: withSelectionFlush(selectActiveLayer),
+      add: withSelectionFlush(addNewLayer),
+      duplicate: withSelectionFlush(duplicateLayerById),
+      delete: (layerId: string) => {
+        setSelection(null);
+        deleteLayerById(layerId);
+      },
+      move: withSelectionFlush(moveLayerById),
+      reorder: withSelectionFlush(reorderLayerById),
+      mergeDown: withSelectionFlush(mergeLayerDownById),
+      flatten: () => {
+        flushSelectionIfPresent();
+        flattenLayers();
+        showNotice('info', 'Flattened visible layers');
+      },
+    }),
+    [
+      withSelectionFlush,
+      selectActiveLayer,
+      addNewLayer,
+      duplicateLayerById,
+      deleteLayerById,
+      moveLayerById,
+      reorderLayerById,
+      mergeLayerDownById,
+      flushSelectionIfPresent,
+      flattenLayers,
+      showNotice,
+    ],
   );
 
-  const handleAddLayer = useCallback(() => {
-    flushSelectionIfPresent();
-    addNewLayer();
-  }, [flushSelectionIfPresent, addNewLayer]);
-
-  const handleDuplicateLayer = useCallback(
-    (layerId: string) => {
-      flushSelectionIfPresent();
-      duplicateLayerById(layerId);
-    },
-    [flushSelectionIfPresent, duplicateLayerById],
-  );
-
-  const handleDeleteLayer = useCallback(
-    (layerId: string) => {
-      setSelection(null);
-      deleteLayerById(layerId);
-    },
-    [deleteLayerById],
-  );
-
-  const handleMoveLayer = useCallback(
-    (layerId: string, dir: 'up' | 'down') => {
-      flushSelectionIfPresent();
-      moveLayerById(layerId, dir);
-    },
-    [flushSelectionIfPresent, moveLayerById],
-  );
-
-  const handleReorderLayer = useCallback(
-    (src: string, target: string, pos: 'above' | 'below') => {
-      flushSelectionIfPresent();
-      reorderLayerById(src, target, pos);
-    },
-    [flushSelectionIfPresent, reorderLayerById],
-  );
-
-  const handleMergeLayerDown = useCallback(
-    (layerId: string) => {
-      flushSelectionIfPresent();
-      mergeLayerDownById(layerId);
-    },
-    [flushSelectionIfPresent, mergeLayerDownById],
-  );
-
-  const handleFlattenLayers = useCallback(() => {
-    flushSelectionIfPresent();
-    flattenLayers();
-    showNotice('info', 'Flattened visible layers');
-  }, [flushSelectionIfPresent, flattenLayers, showNotice]);
-
-  const isAnyModalOpen =
-    isImportOpen ||
-    isExportOpen ||
-    isHelpOpen ||
-    isAdjustColorOpen ||
-    isReferenceOpen;
+  const isAnyModalOpen = activeModal !== null;
 
   const pixelClipboard = usePixelClipboard({
     disabled: isAnyModalOpen,
@@ -395,28 +367,37 @@ export function App() {
     }
   }, [workspace.documents.length, toggleAnimationPlaying]);
 
+  const activeDocumentIndex =
+    tools.onionSkinEnabled && workspace.documents.length > 1
+      ? workspace.documents.findIndex((doc) => doc.id === activeDocument.id)
+      : -1;
+  const prevOnionSkinStack =
+    activeDocumentIndex > 0
+      ? workspace.documents[activeDocumentIndex - 1]?.history.present ?? null
+      : null;
+  const nextOnionSkinStack =
+    activeDocumentIndex >= 0 && activeDocumentIndex < workspace.documents.length - 1
+      ? workspace.documents[activeDocumentIndex + 1]?.history.present ?? null
+      : null;
+
+  const prevOnionSkinBuffer = useMemo<PixelBuffer | null>(
+    () => (prevOnionSkinStack ? compositeLayers(prevOnionSkinStack) : null),
+    [prevOnionSkinStack],
+  );
+  const nextOnionSkinBuffer = useMemo<PixelBuffer | null>(
+    () => (nextOnionSkinStack ? compositeLayers(nextOnionSkinStack) : null),
+    [nextOnionSkinStack],
+  );
+
   const onionSkinOverlay = useMemo<CanvasOnionSkinOverlay | null>(() => {
-    if (!tools.onionSkinEnabled || workspace.documents.length <= 1) {
-      return null;
-    }
-    const activeIndex = workspace.documents.findIndex(
-      (doc) => doc.id === activeDocument.id,
-    );
-    if (activeIndex === -1) {
-      return null;
-    }
-    const prevDoc = workspace.documents[activeIndex - 1];
-    const nextDoc = workspace.documents[activeIndex + 1];
-    const previousBuffer = prevDoc ? compositeLayers(prevDoc.history.present) : null;
-    const nextBuffer = nextDoc ? compositeLayers(nextDoc.history.present) : null;
-    if (!previousBuffer && !nextBuffer) {
+    if (!prevOnionSkinBuffer && !nextOnionSkinBuffer) {
       return null;
     }
     return {
-      previousBuffer,
-      nextBuffer,
+      previousBuffer: prevOnionSkinBuffer,
+      nextBuffer: nextOnionSkinBuffer,
     };
-  }, [tools.onionSkinEnabled, workspace.documents, activeDocument.id]);
+  }, [prevOnionSkinBuffer, nextOnionSkinBuffer]);
 
   const canvasToolOptions = useMemo(
     () =>
@@ -467,7 +448,7 @@ export function App() {
     onDuplicateDocument: handleDuplicateActiveDocument,
     onCycleMajorGrid: tools.cycleMajorGridInterval,
     onToggleSidebar: preferences.toggleSidebar,
-    onOpenHelp: () => setIsHelpOpen(true),
+    onOpenHelp: () => setActiveModal('help'),
   });
 
   const canvasColors = useMemo(
@@ -516,7 +497,7 @@ export function App() {
           onToggleGrid={tools.toggleGrid}
           onCycleMajorGrid={tools.cycleMajorGridInterval}
           onToggleOnionSkin={tools.toggleOnionSkin}
-          onOpenReferenceOverlay={() => setIsReferenceOpen(true)}
+          onOpenReferenceOverlay={() => setActiveModal('reference')}
           onToggleReferenceOverlayVisibility={tools.toggleReferenceVisibility}
           onUndo={handleUndo}
           onRedo={handleRedo}
@@ -529,9 +510,9 @@ export function App() {
           onClear={handleClearLayer}
           onOpenProject={persistence.openProjectFilePicker}
           onSaveProject={persistence.saveProjectFile}
-          onOpenImport={() => setIsImportOpen(true)}
+          onOpenImport={() => setActiveModal('import')}
           onOpenExport={handleOpenExport}
-          onOpenHelp={() => setIsHelpOpen(true)}
+          onOpenHelp={() => setActiveModal('help')}
         />
       </header>
 
@@ -679,57 +660,57 @@ export function App() {
             />
             <LayersPanel
               stack={activeStack}
-              onSelectLayer={handleSelectLayer}
-              onAddLayer={handleAddLayer}
-              onDuplicateLayer={handleDuplicateLayer}
-              onDeleteLayer={handleDeleteLayer}
+              onSelectLayer={layerActions.select}
+              onAddLayer={layerActions.add}
+              onDuplicateLayer={layerActions.duplicate}
+              onDeleteLayer={layerActions.delete}
               onRenameLayer={workspace.renameLayerById}
               onToggleVisibility={workspace.toggleLayerVisibility}
               onSoloLayer={workspace.soloLayerById}
               onToggleAlphaLock={workspace.toggleLayerAlphaLock}
               onPreviewOpacity={workspace.previewLayerOpacity}
               onCommitOpacity={workspace.commitLayerOpacity}
-              onMoveLayer={handleMoveLayer}
-              onReorderLayer={handleReorderLayer}
-              onMergeLayerDown={handleMergeLayerDown}
-              onFlattenLayers={handleFlattenLayers}
+              onMoveLayer={layerActions.move}
+              onReorderLayer={layerActions.reorder}
+              onMergeLayerDown={layerActions.mergeDown}
+              onFlattenLayers={layerActions.flatten}
             />
           </div>
         )}
       </div>
 
       <ImportModal
-        isOpen={isImportOpen}
+        isOpen={activeModal === 'import'}
         currentDimensions={{ width: activeStack.width, height: activeStack.height }}
-        onClose={() => setIsImportOpen(false)}
+        onClose={closeModal}
         onImport={handleImportBuffer}
       />
 
       <ExportModal
-        isOpen={isExportOpen}
+        isOpen={activeModal === 'export'}
         buffer={compositedBuffer}
         documentName={activeDocument.name}
         documents={workspace.documents}
         initialAnimationFps={preferences.animationFps}
-        onClose={() => setIsExportOpen(false)}
+        onClose={closeModal}
       />
 
       <AdjustColorModal
-        isOpen={isAdjustColorOpen}
+        isOpen={activeModal === 'adjust-color'}
         layerStack={activeStack}
         maskPoints={selection ? getTranslatedSelectionPoints(selection) : null}
-        onClose={() => setIsAdjustColorOpen(false)}
+        onClose={closeModal}
         onApply={handleApplyHslAdjustment}
       />
 
       <ReferenceOverlayModal
-        isOpen={isReferenceOpen}
+        isOpen={activeModal === 'reference'}
         overlay={tools.referenceOverlay}
-        onClose={() => setIsReferenceOpen(false)}
+        onClose={closeModal}
         onChangeOverlay={tools.setReferenceOverlay}
       />
 
-      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <HelpModal isOpen={activeModal === 'help'} onClose={closeModal} />
 
       <input
         ref={persistence.fileInputRef}

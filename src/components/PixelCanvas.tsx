@@ -107,19 +107,39 @@ export function PixelCanvas({
   });
 
   const canvasDimensions = getCanvasDimensions(layerStack, { pixelScale, zoom });
-  const isBrushTool =
-    toolOptions.activeTool === 'pencil' ||
-    toolOptions.activeTool === 'eraser' ||
-    toolOptions.activeTool === 'shade';
-  const effectiveBrushSize = isBrushTool ? Math.max(1, toolOptions.brushSize) : 1;
+  const isHoveringSelection = Boolean(
+    toolOptions.activeTool === 'select' &&
+      selection &&
+      hoverPoint &&
+      isPointInSelection(selection, hoverPoint),
+  );
+  const shouldRenderDomHoverBox = Boolean(
+    hoverPoint &&
+      !hasCanvasHoverOverlay &&
+      !isHoveringSelection &&
+      !isSpacePressed &&
+      !isPanning &&
+      !isTouchGesturing,
+  );
 
   let hoverRect: { x: number; y: number; width: number; height: number } | null = null;
-  if (hoverPoint) {
+  if (shouldRenderDomHoverBox && hoverPoint) {
+    const isBrushTool =
+      toolOptions.activeTool === 'pencil' ||
+      toolOptions.activeTool === 'eraser' ||
+      toolOptions.activeTool === 'shade';
+    const effectiveBrushSize = isBrushTool ? Math.max(1, toolOptions.brushSize) : 1;
     const offset = Math.floor((effectiveBrushSize - 1) / 2);
     const minX = Math.max(0, hoverPoint.x - offset);
     const minY = Math.max(0, hoverPoint.y - offset);
-    const maxX = Math.min(layerStack.width - 1, hoverPoint.x - offset + effectiveBrushSize - 1);
-    const maxY = Math.min(layerStack.height - 1, hoverPoint.y - offset + effectiveBrushSize - 1);
+    const maxX = Math.min(
+      layerStack.width - 1,
+      hoverPoint.x - offset + effectiveBrushSize - 1,
+    );
+    const maxY = Math.min(
+      layerStack.height - 1,
+      hoverPoint.y - offset + effectiveBrushSize - 1,
+    );
 
     if (maxX >= minX && maxY >= minY) {
       const topLeft = gridPointToCanvasRect({ x: minX, y: minY }, { pixelScale, zoom });
@@ -135,12 +155,6 @@ export function PixelCanvas({
       };
     }
   }
-  const isHoveringSelection = Boolean(
-    toolOptions.activeTool === 'select' &&
-      selection &&
-      hoverPoint &&
-      isPointInSelection(selection, hoverPoint),
-  );
   const canvasCursor = isPanning
     ? 'grabbing'
     : isSpacePressed
@@ -227,12 +241,7 @@ export function PixelCanvas({
           onPointerLeave={handlePointerLeave}
           onContextMenu={(event) => event.preventDefault()}
         />
-        {hoverRect &&
-          !hasCanvasHoverOverlay &&
-          !isHoveringSelection &&
-          !isSpacePressed &&
-          !isPanning &&
-          !isTouchGesturing && (
+        {hoverRect && (
           <div
             className="canvas-hover-box"
             aria-hidden="true"
