@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { createCustomBrushFromSelection } from '../engine/customBrush';
 import { updateActiveLayerBuffer } from '../engine/layers';
 import { applyAutoOutline } from '../engine/outline';
 import { replaceColorInBuffer } from '../engine/paletteTools';
@@ -10,6 +11,7 @@ import {
   deleteSelectionFromBuffer,
   getSelectionBounds,
   getTranslatedSelectionPoints,
+  invertSelection,
   liftSelectionPixels,
   translateSelection,
 } from '../engine/selection';
@@ -20,6 +22,7 @@ import {
 } from '../engine/transform';
 import type {
   CanvasDocument,
+  CustomStampBrush,
   GridPoint,
   HexColor,
   Layer,
@@ -39,9 +42,11 @@ export interface UseSelectionAndEditActionsOptions {
   outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
   setSelection: (next: PixelSelection | null) => void;
+  setCustomBrush: (brush: CustomStampBrush | null) => void;
   commitActiveLayerBuffer: (nextBuffer: PixelBuffer) => void;
   cropCanvasToRect: (rect: CropRect, committedActiveBuffer?: PixelBuffer) => void;
   activateSelectTool: () => void;
+  activatePencilTool: () => void;
   showNotice: (kind: 'info' | 'error', text: string) => void;
 }
 
@@ -53,6 +58,8 @@ export interface UseSelectionAndEditActionsResult {
   deleteSelection: () => void;
   nudgeSelection: (dx: number, dy: number) => void;
   selectAll: () => void;
+  invertSelectionAction: () => void;
+  captureBrushFromSelectionAction: () => void;
   cropToSelectionAction: () => void;
   applyAutoOutlineAction: () => void;
   transformAction: (action: TransformAction) => void;
@@ -80,9 +87,11 @@ export function useSelectionAndEditActions({
   outlineColor,
   outlineConnectivity,
   setSelection,
+  setCustomBrush,
   commitActiveLayerBuffer,
   cropCanvasToRect,
   activateSelectTool,
+  activatePencilTool,
   showNotice,
 }: UseSelectionAndEditActionsOptions): UseSelectionAndEditActionsResult {
   const clearSelection = useCallback(() => {
@@ -185,6 +194,68 @@ export function useSelectionAndEditActions({
     setSelection,
     activeStack.width,
     activeStack.height,
+  ]);
+
+  const invertSelectionAction = useCallback(() => {
+    if (!selection || !activeLayer.visible) {
+      return;
+    }
+    if (selection.floatingPixels !== null) {
+      const committed = commitSelectionToBuffer(activeLayer.buffer, selection);
+      if (committed.changed) {
+        commitActiveLayerBuffer(committed.buffer);
+      }
+    }
+    const inverted = invertSelection(selection, {
+      width: activeStack.width,
+      height: activeStack.height,
+    });
+    setSelection(inverted);
+    showNotice(
+      'info',
+      inverted
+        ? `Inverted selection (${inverted.basePoints.length} px)`
+        : 'Selection cleared (canvas was fully selected)',
+    );
+  }, [
+    selection,
+    activeLayer.visible,
+    activeLayer.buffer,
+    activeStack.width,
+    activeStack.height,
+    commitActiveLayerBuffer,
+    setSelection,
+    showNotice,
+  ]);
+
+  const captureBrushFromSelectionAction = useCallback(() => {
+    if (!selection) {
+      return;
+    }
+    const brush = createCustomBrushFromSelection(activeLayer.buffer, selection);
+    if (!brush) {
+      showNotice('error', 'Selection has no opaque pixels to capture as a brush.');
+      return;
+    }
+    if (selection.floatingPixels !== null) {
+      commitActiveSelection(selection);
+    } else {
+      setSelection(null);
+    }
+    setCustomBrush(brush);
+    activatePencilTool();
+    showNotice(
+      'info',
+      `Captured ${brush.width}x${brush.height} custom stamp brush (Esc to clear)`,
+    );
+  }, [
+    selection,
+    activeLayer.buffer,
+    commitActiveSelection,
+    setSelection,
+    setCustomBrush,
+    activatePencilTool,
+    showNotice,
   ]);
 
   const cropToSelectionAction = useCallback(() => {
@@ -405,6 +476,8 @@ export function useSelectionAndEditActions({
     deleteSelection,
     nudgeSelection,
     selectAll,
+    invertSelectionAction,
+    captureBrushFromSelectionAction,
     cropToSelectionAction,
     applyAutoOutlineAction,
     transformAction,

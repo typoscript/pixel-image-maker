@@ -4,6 +4,7 @@ import type { DrawingTool, TransformAction } from '../types';
 export interface UseEditorShortcutsOptions {
   disabled: boolean;
   hasSelection: boolean;
+  hasCustomBrush: boolean;
   onUndo: () => void;
   onRedo: () => void;
   onZoomIn: () => void;
@@ -17,6 +18,9 @@ export interface UseEditorShortcutsOptions {
   onToggleAnimationPlaying: () => void;
   onSelectTool: (tool: DrawingTool) => void;
   onSelectAll: () => void;
+  onInvertSelection: () => void;
+  onCaptureBrushFromSelection: () => void;
+  onClearCustomBrush: () => void;
   onCopy: () => void;
   onCut: () => void;
   onNudgeSelection: (dx: number, dy: number) => void;
@@ -142,6 +146,13 @@ function handlePrimaryModifierShortcut(
     options.onSelectAll();
     return;
   }
+  if ((key === 'i' || event.code === 'KeyI') && event.shiftKey) {
+    if (options.hasSelection) {
+      event.preventDefault();
+      options.onInvertSelection();
+    }
+    return;
+  }
   if ((key === 'c' || event.code === 'KeyC') && !event.shiftKey) {
     event.preventDefault();
     options.onCopy();
@@ -204,6 +215,13 @@ function handleAltModifierShortcut(
   if (!event.shiftKey && (key === 'p' || event.code === 'KeyP')) {
     event.preventDefault();
     options.onToggleAnimationPlaying();
+    return;
+  }
+  if (!event.shiftKey && (key === 'b' || event.code === 'KeyB')) {
+    if (options.hasSelection) {
+      event.preventDefault();
+      options.onCaptureBrushFromSelection();
+    }
     return;
   }
 
@@ -388,6 +406,12 @@ export function useEditorShortcuts(options: UseEditorShortcutsOptions): void {
       }
 
       if (current.hasSelection && handleSelectionShortcut(event, current)) {
+        return;
+      }
+
+      if (event.key === 'Escape' && current.hasCustomBrush) {
+        event.preventDefault();
+        current.onClearCustomBrush();
         return;
       }
 

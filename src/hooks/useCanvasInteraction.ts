@@ -21,15 +21,18 @@ import {
   IDLE_SESSION,
   advanceDragBoundsSession,
   advanceGradientSession,
+  advanceLassoSession,
   advanceMoveSelectionSession,
   advanceRotateSelectionSession,
   advanceScaleSelectionSession,
   advanceShadeSession,
   advanceStrokeSession,
+  commitLassoSession,
   commitMarqueeSession,
   commitShapeSessionBuffer,
   resolveWandSelection,
   startGradientSession,
+  startLassoSession,
   startMarqueeSession,
   startMoveSelectionSession,
   startRotateSelectionSession,
@@ -141,6 +144,7 @@ export function useCanvasInteraction({
     drawStackToCanvas,
     renderShapeSession,
     renderMarqueeSession,
+    renderLassoSession,
     renderSelectionState,
   } = useCanvasSurfaceRenderer({
     canvasRef,
@@ -271,11 +275,22 @@ export function useCanvasInteraction({
         }
         case 'marquee': {
           if (cancel) {
-            renderSelectionState(null);
-            onChangeSelection(null);
+            renderSelectionState(session.existingSelection);
+            onChangeSelection(session.existingSelection);
             return;
           }
           const nextSelection = commitMarqueeSession(session, layerStack);
+          renderSelectionState(nextSelection);
+          onChangeSelection(nextSelection);
+          return;
+        }
+        case 'lasso': {
+          if (cancel) {
+            renderSelectionState(session.existingSelection);
+            onChangeSelection(session.existingSelection);
+            return;
+          }
+          const nextSelection = commitLassoSession(session, layerStack);
           renderSelectionState(nextSelection);
           onChangeSelection(nextSelection);
           return;
@@ -379,7 +394,23 @@ export function useCanvasInteraction({
     }
 
     if (activeTool === 'select') {
-      if (selection && isPointInSelection(selection, point)) {
+      const isInsideExisting = Boolean(
+        selection && isPointInSelection(selection, point),
+      );
+      const toolbarCombineMode = toolOptions.selectionCombineMode ?? 'replace';
+      let effectiveCombineMode = toolbarCombineMode;
+      let startedAddViaShift = false;
+
+      if (effectiveCombineMode === 'replace' && selection) {
+        if (selectionShape !== 'wand' && event.shiftKey && !event.altKey) {
+          effectiveCombineMode = 'add';
+          startedAddViaShift = true;
+        } else if (!isInsideExisting && event.altKey && !event.shiftKey) {
+          effectiveCombineMode = 'subtract';
+        }
+      }
+
+      if (effectiveCombineMode === 'replace' && isInsideExisting && selection) {
         const moveSession = startMoveSelectionSession(
           activeLayerBuffer,
           selection,
@@ -392,9 +423,19 @@ export function useCanvasInteraction({
         return;
       }
 
-      if (selection) {
+      if (selection && (effectiveCombineMode === 'replace' || selection.floatingPixels !== null)) {
         onCommitSelection(selection);
       }
+
+      const baseSelectionForCombine: PixelSelection | null =
+        effectiveCombineMode === 'replace' || !selection
+          ? null
+          : {
+              ...selection,
+              floatingPixels: null,
+              baseLayerBuffer: null,
+              transform: null,
+            };
 
       if (selectionShape === 'wand') {
         const wandSelection = resolveWandSelection(
@@ -403,16 +444,31 @@ export function useCanvasInteraction({
           point,
           event.shiftKey,
           toolOptions.contiguous ?? true,
+          effectiveCombineMode,
         );
         renderSelectionState(wandSelection);
         onChangeSelection(wandSelection);
         return;
       }
 
+      if (selectionShape === 'lasso') {
+        const lassoSession = startLassoSession(
+          point,
+          effectiveCombineMode,
+          baseSelectionForCombine,
+        );
+        sessionRef.current = lassoSession;
+        setIsSelectionInteractionActive(true);
+        renderLassoSession(lassoSession);
+        return;
+      }
+
       const marqueeSession = startMarqueeSession(
         selectionShape,
         point,
-        event.shiftKey,
+        startedAddViaShift ? false : event.shiftKey,
+        effectiveCombineMode,
+        baseSelectionForCombine,
       );
       sessionRef.current = marqueeSession;
       setIsSelectionInteractionActive(true);
@@ -541,6 +597,24 @@ export function useCanvasInteraction({
       return;
     }
 
+    if (session.kind === 'lasso') {
+      const clampedPoint = clientPointToGridPoint(
+        canvas,
+        layerStack,
+        event.clientX,
+        event.clientY,
+        true,
+      );
+      updateHover(clampedPoint);
+      if (!clampedPoint) {
+        return;
+      }
+      if (advanceLassoSession(session, clampedPoint)) {
+        renderLassoSession(session);
+      }
+      return;
+    }
+
     if (session.kind === 'shape' || session.kind === 'marquee') {
       const clampedPoint = clientPointToGridPoint(
         canvas,
@@ -554,7 +628,14 @@ export function useCanvasInteraction({
         return;
       }
 
-      if (advanceDragBoundsSession(session, clampedPoint, event.shiftKey)) {
+      const effectiveShift =
+        session.kind === 'marquee' &&
+        session.combineMode === 'add' &&
+        (toolOptions.selectionCombineMode ?? 'replace') === 'replace'
+          ? false
+          : event.shiftKey;
+
+      if (advanceDragBoundsSession(session, clampedPoint, effectiveShift)) {
         if (session.kind === 'shape') {
           renderShapeSession(session);
         } else {
@@ -649,8 +730,14 @@ export function useCanvasInteraction({
       canvas.releasePointerCapture(event.pointerId);
     }
     const session = sessionRef.current;
-    if (session.kind === 'shape' || session.kind === 'marquee') {
+    if (session.kind === 'shape') {
       session.shiftPressed = event.shiftKey;
+    } else if (session.kind === 'marquee') {
+      session.shiftPressed =
+        session.combineMode === 'add' &&
+        (toolOptions.selectionCombineMode ?? 'replace') === 'replace'
+          ? false
+          : event.shiftKey;
     } else if (session.kind === 'gradient' && session.shiftPressed !== event.shiftKey) {
       advanceGradientSession(
         session,

@@ -144,6 +144,10 @@ export function App() {
     setActiveTool('select');
   }, [setActiveTool]);
 
+  const activatePencilTool = useCallback(() => {
+    setActiveTool('pencil');
+  }, [setActiveTool]);
+
   const edits = useSelectionAndEditActions({
     documents: workspace.documents,
     activeDocumentId: activeDocument.id,
@@ -153,9 +157,11 @@ export function App() {
     outlineColor: tools.outlineColor,
     outlineConnectivity: tools.outlineConnectivity,
     setSelection,
+    setCustomBrush: tools.setCustomBrush,
     commitActiveLayerBuffer,
     cropCanvasToRect: cropToRect,
     activateSelectTool,
+    activatePencilTool,
     showNotice,
   });
   const { commitActiveSelection, flushSelectionIfPresent } = edits;
@@ -460,6 +466,7 @@ export function App() {
   useEditorShortcuts({
     disabled: isAnyModalOpen,
     hasSelection: selection !== null,
+    hasCustomBrush: tools.customBrush !== null,
     onUndo: handleUndo,
     onRedo: handleRedo,
     onZoomIn: workspace.zoomIn,
@@ -473,6 +480,9 @@ export function App() {
     onToggleAnimationPlaying: handleToggleAnimationPlaying,
     onSelectTool: handleSelectTool,
     onSelectAll: edits.selectAll,
+    onInvertSelection: edits.invertSelectionAction,
+    onCaptureBrushFromSelection: edits.captureBrushFromSelectionAction,
+    onClearCustomBrush: tools.clearCustomBrush,
     onCopy: pixelClipboard.copySelection,
     onCut: pixelClipboard.cutSelection,
     onNudgeSelection: edits.nudgeSelection,
@@ -577,6 +587,8 @@ export function App() {
       <ToolOptionsBar
         activeTool={activeTool}
         brushSize={tools.brushSize}
+        brushShape={tools.brushShape}
+        customBrush={tools.customBrush}
         pixelPerfect={tools.pixelPerfect}
         ditherMode={tools.ditherMode}
         ditherPattern={tools.ditherPattern}
@@ -584,6 +596,7 @@ export function App() {
         shadeHueShift={tools.shadeHueShift}
         shapeFillMode={tools.shapeFillMode}
         selectionShape={tools.selectionShape}
+        selectionCombineMode={tools.selectionCombineMode}
         contiguous={tools.contiguous}
         transformAlgorithm={tools.transformAlgorithm}
         gradientType={tools.gradientType}
@@ -598,6 +611,8 @@ export function App() {
         hasSelection={selection !== null}
         onSelectTool={handleSelectTool}
         onChangeBrushSize={tools.changeBrushSize}
+        onToggleBrushShape={tools.toggleBrushShape}
+        onClearCustomBrush={tools.clearCustomBrush}
         onTogglePixelPerfect={tools.togglePixelPerfect}
         onToggleDitherMode={tools.toggleDitherMode}
         onCycleDitherPattern={tools.cycleDitherPattern}
@@ -605,6 +620,9 @@ export function App() {
         onToggleShadeHueShift={tools.toggleShadeHueShift}
         onChangeShapeFillMode={tools.setShapeFillMode}
         onChangeSelectionShape={tools.setSelectionShape}
+        onChangeSelectionCombineMode={tools.setSelectionCombineMode}
+        onInvertSelection={edits.invertSelectionAction}
+        onCaptureBrushFromSelection={edits.captureBrushFromSelectionAction}
         onToggleContiguous={tools.toggleContiguous}
         onToggleTransformAlgorithm={handleToggleTransformAlgorithm}
         onChangeGradientType={tools.setGradientType}
@@ -666,11 +684,14 @@ export function App() {
             isActiveLayerAlphaLocked={activeLayer.alphaLock}
             activeTool={activeTool}
             brushSize={tools.brushSize}
+            brushShape={tools.brushShape}
+            customBrush={tools.customBrush}
             pixelPerfect={tools.pixelPerfect}
             ditherMode={tools.ditherMode}
             ditherPattern={tools.ditherPattern}
             shadeMode={tools.shadeMode}
             selectionShape={tools.selectionShape}
+            selectionCombineMode={tools.selectionCombineMode}
             contiguous={tools.contiguous}
             gradientType={tools.gradientType}
             gradientDither={tools.gradientDither}

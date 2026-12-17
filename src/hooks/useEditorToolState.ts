@@ -13,8 +13,10 @@ import {
   writeLocalStorageJson,
 } from '../utils/localStorage';
 import type {
+  BrushShape,
   CanvasReferenceOverlay,
   CanvasToolOptions,
+  CustomStampBrush,
   DitherPattern,
   DrawingTool,
   FreeTransformAlgorithm,
@@ -23,6 +25,7 @@ import type {
   HexColor,
   MajorGridInterval,
   OutlineConnectivity,
+  SelectionCombineMode,
   SelectionShape,
   ShadeMode,
   ShapeFillMode,
@@ -32,6 +35,8 @@ import type {
 export interface UseEditorToolStateResult {
   activeTool: DrawingTool;
   brushSize: number;
+  brushShape: BrushShape;
+  customBrush: CustomStampBrush | null;
   pixelPerfect: boolean;
   ditherMode: boolean;
   ditherPattern: DitherPattern;
@@ -39,6 +44,7 @@ export interface UseEditorToolStateResult {
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  selectionCombineMode: SelectionCombineMode;
   contiguous: boolean;
   transformAlgorithm: FreeTransformAlgorithm;
   gradientType: GradientType;
@@ -58,6 +64,11 @@ export interface UseEditorToolStateResult {
   setActiveTool: (tool: DrawingTool) => void;
   setShapeFillMode: (mode: ShapeFillMode) => void;
   setSelectionShape: (shape: SelectionShape) => void;
+  setSelectionCombineMode: (mode: SelectionCombineMode) => void;
+  setBrushShape: (shape: BrushShape) => void;
+  toggleBrushShape: () => void;
+  setCustomBrush: (brush: CustomStampBrush | null) => void;
+  clearCustomBrush: () => void;
   setShadeMode: (mode: ShadeMode) => void;
   setOutlineColor: (color: HexColor) => void;
   setActiveColor: (color: HexColor) => void;
@@ -120,6 +131,8 @@ function loadSavedRecentColors(): HexColor[] {
 export function useEditorToolState(): UseEditorToolStateResult {
   const [activeTool, setActiveTool] = useState<DrawingTool>('pencil');
   const [brushSize, setBrushSize] = useState<number>(1);
+  const [brushShape, setBrushShape] = useState<BrushShape>('square');
+  const [customBrush, setCustomBrush] = useState<CustomStampBrush | null>(null);
   const [pixelPerfect, setPixelPerfect] = useState<boolean>(false);
   const [ditherMode, setDitherMode] = useState<boolean>(false);
   const [ditherPattern, setDitherPattern] = useState<DitherPattern>('bayer2x2');
@@ -127,6 +140,8 @@ export function useEditorToolState(): UseEditorToolStateResult {
   const [shadeHueShift, setShadeHueShift] = useState<boolean>(true);
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
+  const [selectionCombineMode, setSelectionCombineMode] =
+    useState<SelectionCombineMode>('replace');
   const [contiguous, setContiguous] = useState<boolean>(true);
   const [transformAlgorithm, setTransformAlgorithm] =
     useState<FreeTransformAlgorithm>('rotsprite');
@@ -159,6 +174,8 @@ export function useEditorToolState(): UseEditorToolStateResult {
     () => ({
       activeTool,
       brushSize,
+      brushShape,
+      customBrush,
       pixelPerfect,
       ditherMode,
       ditherPattern,
@@ -166,6 +183,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
       shadeHueShift,
       shapeFillMode,
       selectionShape,
+      selectionCombineMode,
       contiguous,
       transformAlgorithm,
       gradientType,
@@ -181,6 +199,8 @@ export function useEditorToolState(): UseEditorToolStateResult {
     [
       activeTool,
       brushSize,
+      brushShape,
+      customBrush,
       pixelPerfect,
       ditherMode,
       ditherPattern,
@@ -188,6 +208,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
       shadeHueShift,
       shapeFillMode,
       selectionShape,
+      selectionCombineMode,
       contiguous,
       transformAlgorithm,
       gradientType,
@@ -227,6 +248,14 @@ export function useEditorToolState(): UseEditorToolStateResult {
 
   const increaseBrushSize = useCallback(() => {
     setBrushSize((prev) => clampBrushSize(prev + 1));
+  }, []);
+
+  const toggleBrushShape = useCallback(() => {
+    setBrushShape((prev) => (prev === 'square' ? 'circle' : 'square'));
+  }, []);
+
+  const clearCustomBrush = useCallback(() => {
+    setCustomBrush(null);
   }, []);
 
   const togglePixelPerfect = useCallback(() => {
@@ -295,6 +324,8 @@ export function useEditorToolState(): UseEditorToolStateResult {
   return {
     activeTool,
     brushSize,
+    brushShape,
+    customBrush,
     pixelPerfect,
     ditherMode,
     ditherPattern,
@@ -302,6 +333,7 @@ export function useEditorToolState(): UseEditorToolStateResult {
     shadeHueShift,
     shapeFillMode,
     selectionShape,
+    selectionCombineMode,
     contiguous,
     transformAlgorithm,
     gradientType,
@@ -321,6 +353,11 @@ export function useEditorToolState(): UseEditorToolStateResult {
     setActiveTool,
     setShapeFillMode,
     setSelectionShape,
+    setSelectionCombineMode,
+    setBrushShape,
+    toggleBrushShape,
+    setCustomBrush,
+    clearCustomBrush,
     setShadeMode,
     setOutlineColor,
     setActiveColor,

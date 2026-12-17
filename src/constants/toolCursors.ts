@@ -160,6 +160,15 @@ const SELECT_CURSORS: Record<SelectionShape, string> = {
     9,
     9,
   ),
+  lasso: makeSvgCursor(
+    `
+      ${PRECISION_CROSSHAIR}
+      <path d="M13 17.5c0-2.1 2-3.5 4.4-3.5s4.3 1.4 4.3 3.5-1.9 3.4-4.3 3.4c-1.1 0-2-.3-2.8-.8l-1.4 1.6" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M13 17.5c0-2.1 2-3.5 4.4-3.5s4.3 1.4 4.3 3.5-1.9 3.4-4.3 3.4c-1.1 0-2-.3-2.8-.8l-1.4 1.6" stroke="#111827" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    `,
+    9,
+    9,
+  ),
   wand: makeSvgCursor(
     `
       <path d="M5 5l14 14" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>

@@ -56,9 +56,33 @@ export interface PixelBuffer {
 export type ShapeTool = 'line' | 'rectangle' | 'ellipse';
 
 /**
- * Shape mode used by the marquee / magic-wand selection tool.
+ * Shape mode used by the marquee / lasso / magic-wand selection tool.
  */
-export type SelectionShape = 'rectangle' | 'ellipse' | 'wand';
+export type SelectionShape = 'rectangle' | 'ellipse' | 'lasso' | 'wand';
+
+/**
+ * Boolean combination mode applied when creating a new selection over an existing one.
+ */
+export type SelectionCombineMode = 'replace' | 'add' | 'subtract';
+
+/**
+ * Footprint geometry for Pen, Eraser, and Shade brushes (`square` or `circle`).
+ */
+export type BrushShape = 'square' | 'circle';
+
+/**
+ * Multi-color pixel stamp brush captured from an active selection.
+ */
+export interface CustomStampBrush {
+  /** Tight bounding-box width of opaque stamp pixels. */
+  width: number;
+  /** Tight bounding-box height of opaque stamp pixels. */
+  height: number;
+  /** Centered integer offsets relative to cursor `(0, 0)`, aligned 1:1 with `pixels`. */
+  points: readonly GridPoint[];
+  /** Opaque hex colors aligned 1:1 with `points`. */
+  pixels: readonly HexColor[];
+}
 
 /**
  * Neighbor connectivity mode used by the Auto Outline generator.
@@ -194,6 +218,10 @@ export interface CanvasOnionSkinOverlay {
 export interface CanvasToolOptions {
   activeTool: DrawingTool;
   brushSize: number;
+  /** Brush tip geometry for Pen, Eraser, and Shade (`'square'` or `'circle'`). */
+  brushShape?: BrushShape;
+  /** Optional multi-color custom stamp brush captured from a selection (used by Pen). */
+  customBrush?: CustomStampBrush | null;
   pixelPerfect: boolean;
   ditherMode: boolean;
   /** Ordered dither pattern used by Pen and Shade when `ditherMode` is enabled (defaults to `'bayer2x2'`). */
@@ -202,6 +230,8 @@ export interface CanvasToolOptions {
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  /** Boolean mode applied when making a new selection (`'replace'`, `'add'`, or `'subtract'`). */
+  selectionCombineMode?: SelectionCombineMode;
   /** When `true` (default), Flood Fill and Magic Wand match 4-connected neighbors only; `false` matches globally across the active layer. */
   contiguous?: boolean;
   /** Resampling algorithm used when dragging selection scale/rotate handles (defaults to `'rotsprite'`). */
@@ -444,10 +474,14 @@ export interface CanvasHoverOverlay {
   primaryOutlinePoints: readonly GridPoint[];
   /** Pixels under the primary cursor that will actually be painted/shaded/erased. */
   primaryFillPoints: readonly GridPoint[];
+  /** Optional per-pixel hex colors aligned 1:1 with `primaryFillPoints` (used by multi-color custom stamp brushes). */
+  primaryFillColors?: readonly HexColor[] | null;
   /** Mirrored symmetry footprint pixels (for dashed ghost perimeter outline). */
   mirrorOutlinePoints: readonly GridPoint[];
   /** Mirrored symmetry pixels that will actually be painted/shaded/erased. */
   mirrorFillPoints: readonly GridPoint[];
+  /** Optional per-pixel hex colors aligned 1:1 with `mirrorFillPoints`. */
+  mirrorFillColors?: readonly HexColor[] | null;
   /** Active paint hex color for paint tools, or `null` for erase/shade tints. */
   fillColor: HexColor | null;
   /** Visual rendering style matching the active tool. */

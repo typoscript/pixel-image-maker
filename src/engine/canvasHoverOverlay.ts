@@ -7,11 +7,12 @@ import type {
   CanvasHoverOverlay,
   CanvasToolOptions,
   GridPoint,
+  HexColor,
   PixelBuffer,
 } from '../types';
 import { getBrushFootprint, isDitherCell } from './drawingTools';
 import { getPixel, isWithinBounds } from './pixelBuffer';
-import { expandPointsWithSymmetry } from './symmetry';
+import { expandPointsWithSymmetry, getSymmetricPoints } from './symmetry';
 
 /**
  * Computes the exact primary and mirror-symmetry hover footprint overlay for
@@ -32,6 +33,8 @@ export function buildHoverFootprintOverlay(
   const {
     activeTool,
     brushSize,
+    brushShape = 'square',
+    customBrush = null,
     ditherMode,
     ditherPattern = 'bayer2x2',
     shadeMode,
@@ -47,10 +50,98 @@ export function buildHoverFootprintOverlay(
     return null;
   }
 
+  // Multi-color Custom Stamp Brush preview when Pen tool has an active stamp.
+  if (activeTool === 'pencil' && customBrush && customBrush.points.length > 0) {
+    const cx = Math.trunc(hoverPoint.x);
+    const cy = Math.trunc(hoverPoint.y);
+    const primaryOutlinePoints: GridPoint[] = [];
+    const primaryFillPoints: GridPoint[] = [];
+    const primaryFillColors: HexColor[] = [];
+    const primaryKeySet = new Set<string>();
+
+    const mirrorOutlinePoints: GridPoint[] = [];
+    const mirrorFillPoints: GridPoint[] = [];
+    const mirrorFillColors: HexColor[] = [];
+    const mirrorKeySet = new Set<string>();
+
+    const canAffectCell = (x: number, y: number): boolean => {
+      if (ditherMode && !isDitherCell(x, y, ditherPattern)) {
+        return false;
+      }
+      if (activeLayerAlphaLock && getPixel(activeLayerBuffer, x, y) === null) {
+        return false;
+      }
+      return true;
+    };
+
+    for (let i = 0; i < customBrush.points.length; i += 1) {
+      const offset = customBrush.points[i];
+      const color = customBrush.pixels[i];
+      if (!offset || !color) {
+        continue;
+      }
+      const px = cx + offset.x;
+      const py = cy + offset.y;
+      if (isWithinBounds(activeLayerBuffer, px, py)) {
+        const key = `${px},${py}`;
+        if (!primaryKeySet.has(key)) {
+          primaryKeySet.add(key);
+          primaryOutlinePoints.push({ x: px, y: py });
+          if (canAffectCell(px, py)) {
+            primaryFillPoints.push({ x: px, y: py });
+            primaryFillColors.push(color);
+          }
+        }
+      }
+    }
+
+    if (symmetryMode !== 'none') {
+      for (let i = 0; i < customBrush.points.length; i += 1) {
+        const offset = customBrush.points[i];
+        const color = customBrush.pixels[i];
+        if (!offset || !color) {
+          continue;
+        }
+        const rawPt: GridPoint = { x: cx + offset.x, y: cy + offset.y };
+        const mirroredPts = getSymmetricPoints(rawPt, activeLayerBuffer, symmetryMode);
+        for (const pt of mirroredPts) {
+          if (!isWithinBounds(activeLayerBuffer, pt.x, pt.y)) {
+            continue;
+          }
+          const key = `${pt.x},${pt.y}`;
+          if (primaryKeySet.has(key) || mirrorKeySet.has(key)) {
+            continue;
+          }
+          mirrorKeySet.add(key);
+          mirrorOutlinePoints.push(pt);
+          if (canAffectCell(pt.x, pt.y)) {
+            mirrorFillPoints.push(pt);
+            mirrorFillColors.push(color);
+          }
+        }
+      }
+    }
+
+    if (primaryOutlinePoints.length === 0 && mirrorOutlinePoints.length === 0) {
+      return null;
+    }
+
+    return {
+      primaryOutlinePoints,
+      primaryFillPoints,
+      primaryFillColors,
+      mirrorOutlinePoints,
+      mirrorFillPoints,
+      mirrorFillColors,
+      fillColor: activeColor,
+      mode: 'paint',
+    };
+  }
+
   const isBrushTool =
     activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade';
   const rawPrimary = isBrushTool
-    ? getBrushFootprint(hoverPoint, brushSize)
+    ? getBrushFootprint(hoverPoint, brushSize, brushShape)
     : [{ x: Math.trunc(hoverPoint.x), y: Math.trunc(hoverPoint.y) }];
 
   const primaryOutlinePoints: GridPoint[] = [];
@@ -168,15 +259,32 @@ function fillHoverCells(
   cellSize: number,
   fillStyle: string,
   alpha: number,
+  perCellColors?: readonly HexColor[] | null,
 ): void {
   if (points.length === 0) {
     return;
   }
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = fillStyle;
-  for (const pt of points) {
-    ctx.fillRect(pt.x * cellSize, pt.y * cellSize, cellSize, cellSize);
+  if (perCellColors && perCellColors.length === points.length) {
+    let activeFill: string | null = null;
+    for (let i = 0; i < points.length; i += 1) {
+      const pt = points[i];
+      const color = perCellColors[i];
+      if (!pt || !color) {
+        continue;
+      }
+      if (activeFill !== color) {
+        ctx.fillStyle = color;
+        activeFill = color;
+      }
+      ctx.fillRect(pt.x * cellSize, pt.y * cellSize, cellSize, cellSize);
+    }
+  } else {
+    ctx.fillStyle = fillStyle;
+    for (const pt of points) {
+      ctx.fillRect(pt.x * cellSize, pt.y * cellSize, cellSize, cellSize);
+    }
   }
   ctx.restore();
 }
@@ -196,8 +304,10 @@ export function drawHoverOverlay(
   const {
     primaryOutlinePoints,
     primaryFillPoints,
+    primaryFillColors,
     mirrorOutlinePoints,
     mirrorFillPoints,
+    mirrorFillColors,
     fillColor,
     mode,
   } = hoverOverlay;
@@ -210,14 +320,41 @@ export function drawHoverOverlay(
         : mode === 'shade-lighten'
           ? '#fef08a'
           : '#0f172a';
+  const hasMultiColorStamp = Boolean(primaryFillColors && primaryFillColors.length > 0);
   const primaryFillAlpha =
-    mode === 'paint' ? 0.52 : mode === 'erase' ? 0.24 : 0.32;
+    hasMultiColorStamp
+      ? 0.72
+      : mode === 'paint'
+        ? 0.52
+        : mode === 'erase'
+          ? 0.24
+          : 0.32;
   const mirrorFillAlpha =
-    mode === 'paint' ? 0.38 : mode === 'erase' ? 0.18 : 0.24;
+    hasMultiColorStamp
+      ? 0.48
+      : mode === 'paint'
+        ? 0.38
+        : mode === 'erase'
+          ? 0.18
+          : 0.24;
 
   // 1. Semi-transparent ghost fills for primary and mirrored cells.
-  fillHoverCells(ctx, primaryFillPoints, cellSize, resolvedFill, primaryFillAlpha);
-  fillHoverCells(ctx, mirrorFillPoints, cellSize, resolvedFill, mirrorFillAlpha);
+  fillHoverCells(
+    ctx,
+    primaryFillPoints,
+    cellSize,
+    resolvedFill,
+    primaryFillAlpha,
+    primaryFillColors,
+  );
+  fillHoverCells(
+    ctx,
+    mirrorFillPoints,
+    cellSize,
+    resolvedFill,
+    mirrorFillAlpha,
+    mirrorFillColors,
+  );
 
   // 2. Crisp dual-contrast outer perimeter for primary cursor footprint.
   if (primaryOutlinePoints.length > 0) {

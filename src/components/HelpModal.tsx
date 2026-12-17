@@ -22,14 +22,14 @@ interface ShortcutGroup {
 
 const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
-    title: 'Drawing, Shading, Bayer Dither & Gradient',
+    title: 'Drawing, Circle/Stamp Brush, Shading, Bayer Dither & Gradient',
     description:
-      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert), or Shift+Click to connect straight lines from your last stroke point. Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for ordered Dither (2x2 or 4x4 25%/50%/75% Bayer textures), use Gradient (F) to drag Linear/Radial 4x4 or 2x2 Bayer pixel gradients (FG to BG or FG to Clear; Shift snaps 45 deg), or press Y for Mirror Symmetry.',
+      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert), or Shift+Click to connect straight lines from your last stroke point. Adjust Brush Size (1-8px) with , / . keys and toggle Square vs. Circle brush tips (3-8px), or capture any active selection into a multi-color Custom Stamp Brush with Alt+B (Esc clears). Press P for Pixel-Perfect 1px strokes, press D for ordered Dither (2x2 or 4x4 25%/50%/75% Bayer textures), use Gradient (F) for Linear/Radial Bayer pixel gradients, or press Y for Mirror Symmetry.',
   },
   {
-    title: 'Select, Free Transform (RotSprite), Crop & Auto Outline',
+    title: 'Select (Lasso/Boolean), Free Transform (RotSprite), Crop & Auto Outline',
     description:
-      'Use Select (M) with Rect, Ellipse, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape; toggle Contiguous off for Global layer-wide color selection) or Flood Fill (G) in Contiguous or Global Fill mode. Drag the 8 bounding-box handles around any active selection to scale cleanly (Shift: lock aspect, Alt: from center) or drag the top circular knob to rotate at any angle with RotSprite (8x Scale2x EPX; Shift: snap 15°), or press Shift+T to open the Free Transform dialog for precise scaling & rotation on a selection or entire layer. Copy/Cut/Paste (Ctrl/Cmd+C/X/V) works across layers and tabs, Flip/Rotate 90° with Shift+H/V/L/R, crop to selection with Shift+K, nudge with Arrows, or apply Auto Outline (O).',
+      'Use Select (M) with Rect, Ellipse, Freehand Lasso, or Magic Wand (Click: same-color region, Shift+Click: entire connected shape; toggle Contiguous off for Global matching). Combine selections using New / +Add / -Sub modes (or Shift+Drag to add, Alt+Drag outside to subtract), invert masks with Ctrl/Cmd+Shift+I, or capture a selection as a Custom Stamp Brush (Alt+B). Drag the 8 handles around any selection to scale (Shift: lock aspect, Alt: from center) or the top knob to rotate with RotSprite (Shift: snap 15°), press Shift+T for the Free Transform dialog, Shift+K to Crop, or O for Auto Outline.',
   },
   {
     title: 'Color Palettes, HSL Sliders & Adjustments',
@@ -68,7 +68,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['G'], action: 'Flood Fill tool (Contiguous / Global)' },
       { keys: ['F'], action: 'Dither Gradient tool (Linear/Radial, 4x4/2x2 Bayer)' },
       { keys: ['I'], action: 'Eyedropper tool (or Right-Click canvas anytime)' },
-      { keys: ['M'], action: 'Select & Move tool (Rect / Ellipse / Wand)' },
+      { keys: ['M'], action: 'Select & Move tool (Rect / Ellipse / Lasso / Wand)' },
       { keys: ['L'], action: 'Line tool (Shift: snap 45 deg)' },
       { keys: ['R'], action: 'Rectangle tool (Shift: square)' },
       { keys: ['C'], action: 'Ellipse tool (Shift: circle)' },
@@ -91,6 +91,8 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     heading: 'Canvas & History',
     entries: [
       { keys: ['Ctrl/Cmd', '+', 'A'], action: 'Select entire active layer' },
+      { keys: ['Ctrl/Cmd', '+', 'Shift', '+', 'I'], action: 'Invert active selection mask' },
+      { keys: ['Alt', '+', 'B'], action: 'Capture active selection as Custom Stamp Brush' },
       { keys: ['Ctrl/Cmd', '+', 'C'], action: 'Copy selection or active layer' },
       { keys: ['Ctrl/Cmd', '+', 'X'], action: 'Cut selection or active layer' },
       { keys: ['Ctrl/Cmd', '+', 'V'], action: 'Paste pixels (or external image)' },

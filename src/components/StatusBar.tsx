@@ -1,6 +1,8 @@
 import { TOOL_LABELS } from '../constants/editor';
 import { getUnclippedSelectionBounds } from '../engine/freeTransform';
 import type {
+  BrushShape,
+  CustomStampBrush,
   DitherPattern,
   DrawingTool,
   GradientDitherMatrix,
@@ -10,6 +12,7 @@ import type {
   MajorGridInterval,
   PixelColor,
   PixelSelection,
+  SelectionCombineMode,
   SelectionShape,
   ShadeMode,
   ShapeFillMode,
@@ -23,11 +26,14 @@ export interface StatusBarProps {
   isActiveLayerAlphaLocked: boolean;
   activeTool: DrawingTool;
   brushSize: number;
+  brushShape?: BrushShape;
+  customBrush?: CustomStampBrush | null;
   pixelPerfect: boolean;
   ditherMode: boolean;
   ditherPattern?: DitherPattern;
   shadeMode: ShadeMode;
   selectionShape: SelectionShape;
+  selectionCombineMode?: SelectionCombineMode;
   contiguous?: boolean;
   gradientType?: GradientType;
   gradientDither?: GradientDitherMatrix;
@@ -66,11 +72,14 @@ export function StatusBar({
   isActiveLayerAlphaLocked,
   activeTool,
   brushSize,
+  brushShape = 'square',
+  customBrush = null,
   pixelPerfect,
   ditherMode,
   ditherPattern = 'bayer2x2',
   shadeMode,
   selectionShape,
+  selectionCombineMode = 'replace',
   contiguous = true,
   gradientType = 'linear',
   gradientDither = 'bayer4x4',
@@ -104,10 +113,22 @@ export function StatusBar({
         <span className="status-item">
           Tool: <span className="status-mono">{TOOL_LABELS[activeTool]}</span>
         </span>
-        {(activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade') && (
+        {activeTool === 'pencil' && customBrush ? (
           <span className="status-item">
-            Size: <span className="status-mono">{brushSize}px</span>
+            Stamp:{' '}
+            <span className="status-mono status-accent">
+              {customBrush.width}x{customBrush.height} (Esc clear)
+            </span>
           </span>
+        ) : (
+          (activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade') && (
+            <span className="status-item">
+              Brush:{' '}
+              <span className="status-mono">
+                {brushSize}px {brushShape === 'circle' ? 'Circle' : 'Square'}
+              </span>
+            </span>
+          )
         )}
         {activeTool === 'shade' && (
           <span className="status-item">
@@ -159,9 +180,16 @@ export function StatusBar({
                 ? 'Rect'
                 : selectionShape === 'ellipse'
                   ? 'Ellipse'
-                  : contiguous
-                    ? 'Wand (Contiguous)'
-                    : 'Wand (Global)'}
+                  : selectionShape === 'lasso'
+                    ? 'Lasso'
+                    : contiguous
+                      ? 'Wand (Contiguous)'
+                      : 'Wand (Global)'}
+              {selectionCombineMode === 'add'
+                ? ' · +Add'
+                : selectionCombineMode === 'subtract'
+                  ? ' · -Sub'
+                  : ''}
             </span>
           </span>
         )}

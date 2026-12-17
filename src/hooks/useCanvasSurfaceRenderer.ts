@@ -4,10 +4,7 @@ import {
   buildHoverFootprintOverlay,
   renderLayerStackToCanvas,
 } from '../engine/canvasRenderer';
-import {
-  getSelectionMaskPoints,
-  getTranslatedSelectionPoints,
-} from '../engine/selection';
+import { getTranslatedSelectionPoints } from '../engine/selection';
 import type {
   CanvasHoverOverlay,
   CanvasPreviewOverlay,
@@ -18,9 +15,14 @@ import type {
   PixelBuffer,
   PixelSelection,
 } from '../types';
-import { buildShapePreviewOverlay } from './canvasInteractionSessions';
+import {
+  buildShapePreviewOverlay,
+  getLassoPreviewPoints,
+  getMarqueePreviewPoints,
+} from './canvasInteractionSessions';
 import type {
   InteractionSession,
+  LassoSession,
   MarqueeSession,
   ShapeSession,
 } from './canvasInteractionSessions';
@@ -51,6 +53,7 @@ export interface UseCanvasSurfaceRendererResult {
   ) => void;
   renderShapeSession: (session: ShapeSession) => void;
   renderMarqueeSession: (session: MarqueeSession) => void;
+  renderLassoSession: (session: LassoSession) => void;
   renderSelectionState: (
     targetSelection: PixelSelection | null,
     hoverOverlay?: CanvasHoverOverlay | null,
@@ -153,13 +156,15 @@ export function useCanvasSurfaceRenderer({
 
   const renderMarqueeSession = useCallback(
     (session: MarqueeSession) => {
-      const maskPoints = getSelectionMaskPoints(
-        session.shape,
-        session.start,
-        session.end,
-        layerStack,
-        session.shiftPressed,
-      );
+      const maskPoints = getMarqueePreviewPoints(session, layerStack);
+      drawStackToCanvas(null, null, { points: maskPoints });
+    },
+    [layerStack, drawStackToCanvas],
+  );
+
+  const renderLassoSession = useCallback(
+    (session: LassoSession) => {
+      const maskPoints = getLassoPreviewPoints(session, layerStack);
       drawStackToCanvas(null, null, { points: maskPoints });
     },
     [layerStack, drawStackToCanvas],
@@ -219,6 +224,10 @@ export function useCanvasSurfaceRenderer({
       renderMarqueeSession(session);
       return;
     }
+    if (session.kind === 'lasso') {
+      renderLassoSession(session);
+      return;
+    }
     if (
       session.kind === 'move-selection' ||
       session.kind === 'scale-selection' ||
@@ -243,6 +252,7 @@ export function useCanvasSurfaceRenderer({
     drawStackToCanvas,
     renderShapeSession,
     renderMarqueeSession,
+    renderLassoSession,
     renderSelectionState,
   ]);
 
@@ -251,6 +261,7 @@ export function useCanvasSurfaceRenderer({
     drawStackToCanvas,
     renderShapeSession,
     renderMarqueeSession,
+    renderLassoSession,
     renderSelectionState,
   };
 }

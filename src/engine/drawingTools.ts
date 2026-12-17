@@ -8,6 +8,7 @@
 
 import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../types';
 import type {
+  BrushShape,
   DitherPattern,
   DrawingTool,
   GridPoint,
@@ -61,11 +62,14 @@ export function clampBrushSize(size: number): number {
 }
 
 /**
- * Returns the centered square grid footprint for a brush of `brushSize` (`1..8`) around `center`.
+ * Returns the centered grid footprint for a brush of `brushSize` (`1..8`) and `brushShape`
+ * (`'square'` or `'circle'`) around `center`.
+ * Sizes 1-2 are identical for square and circle; sizes 3-8 carve crisp symmetric pixel-art circles.
  */
 export function getBrushFootprint(
   center: GridPoint,
   brushSize: number = 1,
+  brushShape: BrushShape = 'square',
 ): GridPoint[] {
   const size = clampBrushSize(brushSize);
   const cx = Math.trunc(center.x);
@@ -79,6 +83,22 @@ export function getBrushFootprint(
   const startY = cy - offset;
   const result: GridPoint[] = [];
 
+  if (brushShape === 'circle' && size >= 3) {
+    const centerLocal = (size - 1) / 2;
+    const radiusSq = size === 3 ? 1 : (size / 2) * (size / 2);
+
+    for (let dy = 0; dy < size; dy += 1) {
+      const ny = dy - centerLocal;
+      for (let dx = 0; dx < size; dx += 1) {
+        const nx = dx - centerLocal;
+        if (nx * nx + ny * ny <= radiusSq) {
+          result.push({ x: startX + dx, y: startY + dy });
+        }
+      }
+    }
+    return result;
+  }
+
   for (let dy = 0; dy < size; dy += 1) {
     for (let dx = 0; dx < size; dx += 1) {
       result.push({ x: startX + dx, y: startY + dy });
@@ -88,12 +108,13 @@ export function getBrushFootprint(
 }
 
 /**
- * Expands a list of stroke center coordinates into all cells covered by a `brushSize x brushSize`
- * square brush, deduplicating overlapping cells.
+ * Expands a list of stroke center coordinates into all cells covered by a `brushSize`
+ * square or circle brush, deduplicating overlapping cells.
  */
 export function expandPointsWithBrush(
   points: readonly GridPoint[],
   brushSize: number = 1,
+  brushShape: BrushShape = 'square',
 ): GridPoint[] {
   const size = clampBrushSize(brushSize);
   if (size === 1) {
@@ -104,7 +125,7 @@ export function expandPointsWithBrush(
   const expanded: GridPoint[] = [];
 
   for (const center of points) {
-    const footprint = getBrushFootprint(center, size);
+    const footprint = getBrushFootprint(center, size, brushShape);
     for (const cell of footprint) {
       const key = `${cell.x},${cell.y}`;
       if (!seen.has(key)) {
@@ -239,9 +260,10 @@ export function drawStrokeSegment(
   alphaLock: boolean = false,
   ditherMode: boolean = false,
   ditherPattern: DitherPattern = 'bayer2x2',
+  brushShape: BrushShape = 'square',
 ): ToolOperationResult {
   const linePoints = getBresenhamLinePoints(start, end);
-  const brushPoints = expandPointsWithBrush(linePoints, brushSize);
+  const brushPoints = expandPointsWithBrush(linePoints, brushSize, brushShape);
   return drawPixelPoints(
     buffer,
     brushPoints,
@@ -415,6 +437,7 @@ export function applyDrawingTool(
   ditherMode: boolean = false,
   contiguous: boolean = true,
   ditherPattern: DitherPattern = 'bayer2x2',
+  brushShape: BrushShape = 'square',
 ): ToolOperationResult {
   switch (tool) {
     case 'pencil':
@@ -428,6 +451,7 @@ export function applyDrawingTool(
         alphaLock,
         ditherMode,
         ditherPattern,
+        brushShape,
       );
     case 'eraser':
       return drawStrokeSegment(
@@ -439,6 +463,8 @@ export function applyDrawingTool(
         brushSize,
         alphaLock,
         false,
+        'bayer2x2',
+        brushShape,
       );
     case 'shade':
     case 'gradient':

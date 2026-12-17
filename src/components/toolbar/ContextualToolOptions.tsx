@@ -1,21 +1,29 @@
 import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../../types';
 import type {
+  BrushShape,
+  CustomStampBrush,
   DitherPattern,
   DrawingTool,
   FreeTransformAlgorithm,
   GradientDitherMatrix,
   GradientType,
+  SelectionCombineMode,
   SelectionShape,
   ShadeMode,
   ShapeFillMode,
 } from '../../types';
 import {
+  CircleBrushIcon,
   DitherIcon,
   FilledShapeIcon,
+  InvertSelectionIcon,
+  LassoIcon,
   OutlineShapeIcon,
   PixelPerfectIcon,
   SelectionEllipseIcon,
   SelectionRectIcon,
+  SquareBrushIcon,
+  StampBrushIcon,
   WandIcon,
 } from '../icons';
 
@@ -29,6 +37,8 @@ const DITHER_PATTERN_LABELS: Record<DitherPattern, string> = {
 export interface ContextualToolOptionsProps {
   activeTool: DrawingTool;
   brushSize: number;
+  brushShape: BrushShape;
+  customBrush: CustomStampBrush | null;
   pixelPerfect: boolean;
   ditherMode: boolean;
   ditherPattern: DitherPattern;
@@ -36,12 +46,16 @@ export interface ContextualToolOptionsProps {
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  selectionCombineMode: SelectionCombineMode;
+  hasSelection: boolean;
   contiguous: boolean;
   transformAlgorithm: FreeTransformAlgorithm;
   gradientType: GradientType;
   gradientDither: GradientDitherMatrix;
   gradientToTransparent: boolean;
   onChangeBrushSize: (size: number) => void;
+  onToggleBrushShape: () => void;
+  onClearCustomBrush: () => void;
   onTogglePixelPerfect: () => void;
   onToggleDitherMode: () => void;
   onCycleDitherPattern: () => void;
@@ -49,6 +63,9 @@ export interface ContextualToolOptionsProps {
   onToggleShadeHueShift: () => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
+  onChangeSelectionCombineMode: (mode: SelectionCombineMode) => void;
+  onInvertSelection: () => void;
+  onCaptureBrushFromSelection: () => void;
   onToggleContiguous: () => void;
   onToggleTransformAlgorithm: () => void;
   onChangeGradientType: (type: GradientType) => void;
@@ -64,6 +81,8 @@ export interface ContextualToolOptionsProps {
 export function ContextualToolOptions({
   activeTool,
   brushSize,
+  brushShape,
+  customBrush,
   pixelPerfect,
   ditherMode,
   ditherPattern,
@@ -71,12 +90,16 @@ export function ContextualToolOptions({
   shadeHueShift,
   shapeFillMode,
   selectionShape,
+  selectionCombineMode,
+  hasSelection,
   contiguous,
   transformAlgorithm,
   gradientType,
   gradientDither,
   gradientToTransparent,
   onChangeBrushSize,
+  onToggleBrushShape,
+  onClearCustomBrush,
   onTogglePixelPerfect,
   onToggleDitherMode,
   onCycleDitherPattern,
@@ -84,6 +107,9 @@ export function ContextualToolOptions({
   onToggleShadeHueShift,
   onChangeShapeFillMode,
   onChangeSelectionShape,
+  onChangeSelectionCombineMode,
+  onInvertSelection,
+  onCaptureBrushFromSelection,
   onToggleContiguous,
   onToggleTransformAlgorithm,
   onChangeGradientType,
@@ -94,52 +120,90 @@ export function ContextualToolOptions({
     activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade';
   const showShapeFillOptions =
     activeTool === 'rectangle' || activeTool === 'ellipse';
+  const isCustomStampActive = activeTool === 'pencil' && customBrush !== null;
   const isPixelPerfectActive =
-    activeTool === 'pencil' && pixelPerfect && brushSize === 1 && !ditherMode;
+    activeTool === 'pencil' &&
+    !isCustomStampActive &&
+    pixelPerfect &&
+    brushSize === 1 &&
+    !ditherMode;
 
   return (
     <>
       {showBrushOptions && (
         <div className="toolbar-group" role="group" aria-label="Brush Options">
-          <button
-            type="button"
-            className="toolbar-btn toolbar-icon-btn"
-            disabled={brushSize <= MIN_BRUSH_SIZE}
-            title="Decrease Brush Size (,)"
-            aria-label="Decrease Brush Size"
-            onClick={() => onChangeBrushSize(brushSize - 1)}
-          >
-            -
-          </button>
-          <span
-            className="brush-size-readout"
-            title="Brush Size (1-8 px) - Use , / . keys to adjust"
-          >
-            {brushSize}px
-          </span>
-          <button
-            type="button"
-            className="toolbar-btn toolbar-icon-btn"
-            disabled={brushSize >= MAX_BRUSH_SIZE}
-            title="Increase Brush Size (.)"
-            aria-label="Increase Brush Size"
-            onClick={() => onChangeBrushSize(brushSize + 1)}
-          >
-            +
-          </button>
-          {activeTool === 'pencil' && (
+          {isCustomStampActive && customBrush ? (
+            <button
+              type="button"
+              className="toolbar-btn is-active"
+              title={`Custom Stamp Brush (${customBrush.width}x${customBrush.height}) - Click or press Esc to return to normal Pen`}
+              onClick={onClearCustomBrush}
+            >
+              <StampBrushIcon />
+              <span>
+                Stamp {customBrush.width}x{customBrush.height} ×
+              </span>
+            </button>
+          ) : (
             <>
               <button
                 type="button"
-                className={`toolbar-btn ${isPixelPerfectActive ? 'is-active' : ''}`}
-                aria-pressed={isPixelPerfectActive}
-                title="Pixel-Perfect Mode (P) - Removes L-shaped corner doubles on 1px diagonal strokes"
-                onClick={onTogglePixelPerfect}
+                className="toolbar-btn toolbar-icon-btn"
+                disabled={brushSize <= MIN_BRUSH_SIZE}
+                title="Decrease Brush Size (,)"
+                aria-label="Decrease Brush Size"
+                onClick={() => onChangeBrushSize(brushSize - 1)}
               >
-                <PixelPerfectIcon />
-                <span>Pixel-Perfect</span>
-                <kbd className="toolbar-kbd">P</kbd>
+                -
               </button>
+              <span
+                className="brush-size-readout"
+                title="Brush Size (1-8 px) - Use , / . keys to adjust"
+              >
+                {brushSize}px
+              </span>
+              <button
+                type="button"
+                className="toolbar-btn toolbar-icon-btn"
+                disabled={brushSize >= MAX_BRUSH_SIZE}
+                title="Increase Brush Size (.)"
+                aria-label="Increase Brush Size"
+                onClick={() => onChangeBrushSize(brushSize + 1)}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className={`toolbar-btn toolbar-toggle-pill ${brushShape === 'circle' ? 'is-active' : ''}`}
+                aria-pressed={brushShape === 'circle'}
+                title={
+                  brushShape === 'circle'
+                    ? 'Brush Tip: Circle (sizes 3-8px) - Click to switch to Square'
+                    : 'Brush Tip: Square - Click to switch to Circle (sizes 3-8px)'
+                }
+                aria-label={`Brush shape ${brushShape}, click to toggle`}
+                onClick={onToggleBrushShape}
+              >
+                {brushShape === 'circle' ? <CircleBrushIcon /> : <SquareBrushIcon />}
+                <span>{brushShape === 'circle' ? 'Circle' : 'Square'}</span>
+              </button>
+            </>
+          )}
+          {activeTool === 'pencil' && (
+            <>
+              {!isCustomStampActive && (
+                <button
+                  type="button"
+                  className={`toolbar-btn ${isPixelPerfectActive ? 'is-active' : ''}`}
+                  aria-pressed={isPixelPerfectActive}
+                  title="Pixel-Perfect Mode (P) - Removes L-shaped corner doubles on 1px diagonal strokes"
+                  onClick={onTogglePixelPerfect}
+                >
+                  <PixelPerfectIcon />
+                  <span>Pixel-Perfect</span>
+                  <kbd className="toolbar-kbd">P</kbd>
+                </button>
+              )}
               <button
                 type="button"
                 className={`toolbar-btn ${ditherMode ? 'is-active' : ''}`}
@@ -337,6 +401,16 @@ export function ContextualToolOptions({
           </button>
           <button
             type="button"
+            className={`toolbar-btn ${selectionShape === 'lasso' ? 'is-active' : ''}`}
+            aria-pressed={selectionShape === 'lasso'}
+            title="Freehand Lasso selection - Drag around any irregular shape"
+            onClick={() => onChangeSelectionShape('lasso')}
+          >
+            <LassoIcon />
+            <span>Lasso</span>
+          </button>
+          <button
+            type="button"
             className={`toolbar-btn ${selectionShape === 'wand' ? 'is-active' : ''}`}
             aria-pressed={selectionShape === 'wand'}
             title="Magic Wand selection - Click a color region (Shift+Click selects entire connected shape)"
@@ -359,6 +433,55 @@ export function ContextualToolOptions({
             >
               <span>{contiguous ? 'Contiguous' : 'Global'}</span>
             </button>
+          )}
+          <button
+            type="button"
+            className={`toolbar-btn toolbar-toggle-pill ${selectionCombineMode === 'replace' ? 'is-active' : ''}`}
+            aria-pressed={selectionCombineMode === 'replace'}
+            title="Replace Selection mode (Drag inside to move; Shift+Drag adds, Alt+Drag outside subtracts)"
+            onClick={() => onChangeSelectionCombineMode('replace')}
+          >
+            <span>New</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn toolbar-toggle-pill ${selectionCombineMode === 'add' ? 'is-active' : ''}`}
+            aria-pressed={selectionCombineMode === 'add'}
+            title="Add to Selection mode (+ Union with existing selection)"
+            onClick={() => onChangeSelectionCombineMode('add')}
+          >
+            <span>+Add</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn toolbar-toggle-pill ${selectionCombineMode === 'subtract' ? 'is-active' : ''}`}
+            aria-pressed={selectionCombineMode === 'subtract'}
+            title="Subtract from Selection mode (- Punch out from existing selection)"
+            onClick={() => onChangeSelectionCombineMode('subtract')}
+          >
+            <span>-Sub</span>
+          </button>
+          {hasSelection && (
+            <>
+              <button
+                type="button"
+                className="toolbar-btn"
+                title="Invert Selection (Ctrl/Cmd+Shift+I)"
+                onClick={onInvertSelection}
+              >
+                <InvertSelectionIcon />
+                <span>Invert</span>
+              </button>
+              <button
+                type="button"
+                className="toolbar-btn"
+                title="Use Selection as Custom Stamp Brush (Alt+B)"
+                onClick={onCaptureBrushFromSelection}
+              >
+                <StampBrushIcon />
+                <span>Brush</span>
+              </button>
+            </>
           )}
           <button
             type="button"

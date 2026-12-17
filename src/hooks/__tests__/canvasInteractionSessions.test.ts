@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { createCustomBrushFromSelection } from '../../engine/customBrush';
 import { createPixelBuffer, getPixel, setPixel } from '../../engine/pixelBuffer';
 import type { CanvasToolOptions } from '../../types';
 import {
   advanceDragBoundsSession,
   advanceGradientSession,
+  advanceLassoSession,
   advanceMoveSelectionSession,
   advanceRotateSelectionSession,
   advanceScaleSelectionSession,
   advanceShadeSession,
   advanceStrokeSession,
+  commitLassoSession,
   commitMarqueeSession,
   resolveWandSelection,
   startGradientSession,
+  startLassoSession,
   startMarqueeSession,
   startMoveSelectionSession,
   startRotateSelectionSession,
@@ -259,5 +263,58 @@ describe('canvasInteractionSessions', () => {
     expect(advanceRotateSelectionSession(rotateSession, { x: 16, y: 8 }, true)).toBe(true);
     expect(rotateSession.selection.transform?.angleDeg).toBe(90);
     expect(rotateSession.hudText).toContain('90°');
+  });
+
+  it('tracks Lasso selection, boolean Add/Subtract marquee, and Custom Stamp Brush strokes', () => {
+    const bounds = { width: 12, height: 12 };
+    const lasso = startLassoSession({ x: 2, y: 2 });
+    advanceLassoSession(lasso, { x: 5, y: 2 });
+    advanceLassoSession(lasso, { x: 5, y: 5 });
+    advanceLassoSession(lasso, { x: 2, y: 5 });
+    const lassoSelection = commitLassoSession(lasso, bounds)!;
+    expect(lassoSelection.shape).toBe('lasso');
+    expect(lassoSelection.basePoints).toHaveLength(16);
+
+    // Subtract inner 2x2 using marquee subtract mode -> 12 px remaining
+    const subMarquee = startMarqueeSession(
+      'rectangle',
+      { x: 3, y: 3 },
+      false,
+      'subtract',
+      lassoSelection,
+    );
+    advanceDragBoundsSession(subMarquee, { x: 4, y: 4 }, false);
+    const punched = commitMarqueeSession(subMarquee, bounds)!;
+    expect(punched.basePoints).toHaveLength(12);
+
+    // Custom Stamp Brush stroke stamps multi-color pixels along drag
+    let src = createPixelBuffer(8, 8);
+    src = setPixel(src, 0, 0, '#ff0000');
+    src = setPixel(src, 1, 0, '#00ff00');
+    const brushSel = commitMarqueeSession(
+      {
+        ...startMarqueeSession('rectangle', { x: 0, y: 0 }, false),
+        end: { x: 1, y: 0 },
+      },
+      { width: 8, height: 8 },
+    )!;
+    const customBrush = createCustomBrushFromSelection(src, brushSel)!;
+    const stampOptions: CanvasToolOptions = {
+      ...BASE_TOOL_OPTIONS,
+      customBrush,
+    };
+
+    const stampStroke = startStrokeSession(
+      createPixelBuffer(8, 8),
+      false,
+      'pencil',
+      { x: 2, y: 2 },
+      stampOptions,
+    );
+    expect(getPixel(stampStroke.draftBuffer, 2, 2)).toBe('#ff0000');
+    expect(getPixel(stampStroke.draftBuffer, 3, 2)).toBe('#00ff00');
+    advanceStrokeSession(stampStroke, { x: 2, y: 5 }, false, stampOptions);
+    expect(getPixel(stampStroke.draftBuffer, 2, 5)).toBe('#ff0000');
+    expect(getPixel(stampStroke.draftBuffer, 3, 5)).toBe('#00ff00');
   });
 });

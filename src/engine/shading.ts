@@ -5,6 +5,7 @@
  */
 
 import type {
+  BrushShape,
   DitherPattern,
   GridPoint,
   HexColor,
@@ -97,9 +98,10 @@ export function shadeStrokeSegment(
   brushSize: number = 1,
   ditherMode: boolean = false,
   ditherPattern: DitherPattern = 'bayer2x2',
+  brushShape: BrushShape = 'square',
 ): ShadeStrokeResult {
   const linePoints = getBresenhamLinePoints(start, end);
-  const brushPoints = expandPointsWithBrush(linePoints, brushSize);
+  const brushPoints = expandPointsWithBrush(linePoints, brushSize, brushShape);
   const effectivePoints =
     symmetryMode === 'none'
       ? brushPoints

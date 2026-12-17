@@ -117,6 +117,7 @@ export function PixelCanvas({
   const canvasDimensions = getCanvasDimensions(layerStack, { pixelScale, zoom });
   const isHoveringSelection = Boolean(
     toolOptions.activeTool === 'select' &&
+      (toolOptions.selectionCombineMode ?? 'replace') === 'replace' &&
       selection &&
       hoverPoint &&
       isPointInSelection(selection, hoverPoint),

@@ -99,6 +99,30 @@ describe('drawingTools & shapeTools', () => {
     expect(getBrushFootprint({ x: 4, y: 4 }, 1)).toEqual([{ x: 4, y: 4 }]);
     expect(getBrushFootprint({ x: 4, y: 4 }, 3)).toHaveLength(9);
 
+    // Circle brush footprints carve symmetric pixel-art circles for sizes 3..8
+    const circle3 = getBrushFootprint({ x: 4, y: 4 }, 3, 'circle');
+    expect(circle3).toHaveLength(5);
+    expect(circle3.some((p) => p.x === 3 && p.y === 3)).toBe(false); // corner trimmed
+    expect(circle3.some((p) => p.x === 4 && p.y === 3)).toBe(true);
+    expect(getBrushFootprint({ x: 4, y: 4 }, 4, 'circle')).toHaveLength(12);
+    expect(getBrushFootprint({ x: 4, y: 4 }, 5, 'circle')).toHaveLength(21);
+    expect(getBrushFootprint({ x: 4, y: 4 }, 7, 'circle')).toHaveLength(37);
+    expect(getBrushFootprint({ x: 4, y: 4 }, 8, 'circle')).toHaveLength(52);
+
+    const circleBuffer = drawStrokeSegment(
+      createPixelBuffer(16, 16),
+      { x: 6, y: 6 },
+      { x: 6, y: 6 },
+      '#00ff00',
+      'none',
+      5,
+      false,
+      false,
+      'bayer2x2',
+      'circle',
+    );
+    expect(countOpaquePixels(circleBuffer.buffer)).toBe(21);
+
     const buffer = createPixelBuffer(16, 16);
     const painted = drawStrokeSegment(
       buffer,

@@ -9,6 +9,7 @@ import type {
   PixelBuffer,
   PixelColor,
   PixelSelection,
+  SelectionCombineMode,
   SelectionShape,
 } from '../types';
 import { drawPixelPoints } from './drawingTools';
@@ -21,6 +22,7 @@ import {
 } from './pixelBuffer';
 import {
   constrainSquareEndPoint,
+  getBresenhamLinePoints,
   getEllipsePixels,
   getRectanglePixels,
 } from './shapeTools';
@@ -86,6 +88,261 @@ export function createSelectionFromBounds(
   return {
     shape,
     basePoints,
+    offsetX: 0,
+    offsetY: 0,
+    floatingPixels: null,
+    baseLayerBuffer: null,
+  };
+}
+
+/**
+ * Rasterizes a closed freehand lasso polygon path into a filled pixel mask clipped to `bounds`
+ * using Bresenham boundary edges plus an exact scanline even-odd polygon fill.
+ */
+export function getLassoMaskPoints(
+  rawPath: readonly GridPoint[],
+  bounds: GridDimensions,
+): GridPoint[] {
+  if (rawPath.length === 0 || bounds.width <= 0 || bounds.height <= 0) {
+    return [];
+  }
+
+  const vertices: GridPoint[] = [];
+  for (const pt of rawPath) {
+    const x = Math.trunc(pt.x);
+    const y = Math.trunc(pt.y);
+    const prev = vertices[vertices.length - 1];
+    if (!prev || prev.x !== x || prev.y !== y) {
+      vertices.push({ x, y });
+    }
+  }
+
+  if (vertices.length === 0) {
+    return [];
+  }
+
+  if (vertices.length === 1) {
+    const only = vertices[0]!;
+    return isPointInsideGrid(only, bounds) ? [only] : [];
+  }
+
+  const mask = new Uint8Array(bounds.width * bounds.height);
+  const markPoint = (x: number, y: number): void => {
+    if (x >= 0 && y >= 0 && x < bounds.width && y < bounds.height) {
+      mask[y * bounds.width + x] = 1;
+    }
+  };
+
+  // 1. Mark all closed polygon boundary pixels via Bresenham interpolation.
+  for (let i = 0; i < vertices.length; i += 1) {
+    const start = vertices[i]!;
+    const end = vertices[(i + 1) % vertices.length]!;
+    const edgePoints = getBresenhamLinePoints(start, end);
+    for (const pt of edgePoints) {
+      markPoint(pt.x, pt.y);
+    }
+  }
+
+  // 2. Scanline even-odd interior fill for polygons with 3+ vertices.
+  if (vertices.length >= 3) {
+    let minY = bounds.height - 1;
+    let maxY = 0;
+    for (const v of vertices) {
+      if (v.y < minY) minY = v.y;
+      if (v.y > maxY) maxY = v.y;
+    }
+    const scanStartY = Math.max(0, minY);
+    const scanEndY = Math.min(bounds.height - 1, maxY);
+    const intersections: number[] = [];
+
+    for (let y = scanStartY; y <= scanEndY; y += 1) {
+      const py = y + 0.5;
+      intersections.length = 0;
+
+      for (let i = 0; i < vertices.length; i += 1) {
+        const p1 = vertices[i]!;
+        const p2 = vertices[(i + 1) % vertices.length]!;
+        const y1 = p1.y + 0.5;
+        const y2 = p2.y + 0.5;
+
+        if ((y1 <= py && y2 > py) || (y2 <= py && y1 > py)) {
+          const x1 = p1.x + 0.5;
+          const x2 = p2.x + 0.5;
+          const ix = x1 + ((py - y1) * (x2 - x1)) / (y2 - y1);
+          intersections.push(ix);
+        }
+      }
+
+      if (intersections.length < 2) {
+        continue;
+      }
+
+      intersections.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < intersections.length; k += 2) {
+        const left = intersections[k]!;
+        const right = intersections[k + 1]!;
+        const startX = Math.max(0, Math.ceil(left - 0.5));
+        const endX = Math.min(bounds.width - 1, Math.floor(right - 0.5));
+        const rowOffset = y * bounds.width;
+        for (let x = startX; x <= endX; x += 1) {
+          mask[rowOffset + x] = 1;
+        }
+      }
+    }
+  }
+
+  const result: GridPoint[] = [];
+  for (let y = 0; y < bounds.height; y += 1) {
+    const rowOffset = y * bounds.width;
+    for (let x = 0; x < bounds.width; x += 1) {
+      if (mask[rowOffset + x] === 1) {
+        result.push({ x, y });
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Creates a freehand Lasso `PixelSelection` from a dragged vertex path,
+ * or `null` if no pixels fall inside `bounds`.
+ */
+export function createLassoSelection(
+  rawPath: readonly GridPoint[],
+  bounds: GridDimensions,
+): PixelSelection | null {
+  const basePoints = getLassoMaskPoints(rawPath, bounds);
+  if (basePoints.length === 0) {
+    return null;
+  }
+
+  return {
+    shape: 'lasso',
+    basePoints,
+    offsetX: 0,
+    offsetY: 0,
+    floatingPixels: null,
+    baseLayerBuffer: null,
+  };
+}
+
+/**
+ * Combines an existing selection point list with a newly dragged region using
+ * `'replace'`, `'add'` (union), or `'subtract'` (difference).
+ */
+export function combineSelectionPoints(
+  existingPoints: readonly GridPoint[],
+  nextPoints: readonly GridPoint[],
+  mode: SelectionCombineMode,
+): GridPoint[] {
+  if (mode === 'replace') {
+    return nextPoints.map((pt) => ({ x: Math.trunc(pt.x), y: Math.trunc(pt.y) }));
+  }
+
+  if (mode === 'add') {
+    const seen = new Set<string>();
+    const merged: GridPoint[] = [];
+    for (const pt of existingPoints) {
+      const x = Math.trunc(pt.x);
+      const y = Math.trunc(pt.y);
+      const key = `${x},${y}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push({ x, y });
+      }
+    }
+    for (const pt of nextPoints) {
+      const x = Math.trunc(pt.x);
+      const y = Math.trunc(pt.y);
+      const key = `${x},${y}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push({ x, y });
+      }
+    }
+    return merged;
+  }
+
+  const removeSet = new Set<string>();
+  for (const pt of nextPoints) {
+    removeSet.add(`${Math.trunc(pt.x)},${Math.trunc(pt.y)}`);
+  }
+
+  const remaining: GridPoint[] = [];
+  for (const pt of existingPoints) {
+    const x = Math.trunc(pt.x);
+    const y = Math.trunc(pt.y);
+    if (!removeSet.has(`${x},${y}`)) {
+      remaining.push({ x, y });
+    }
+  }
+  return remaining;
+}
+
+/**
+ * Produces a new static `PixelSelection` by combining `existing` with `nextPoints`
+ * under `mode` (`'replace'`, `'add'`, or `'subtract'`).
+ * Returns `null` when the resulting selection is empty.
+ */
+export function combineSelections(
+  existing: PixelSelection | null,
+  nextPoints: readonly GridPoint[],
+  shape: SelectionShape,
+  mode: SelectionCombineMode,
+): PixelSelection | null {
+  const existingPoints = existing ? getTranslatedSelectionPoints(existing) : [];
+  const combined = combineSelectionPoints(existingPoints, nextPoints, mode);
+  if (combined.length === 0) {
+    return null;
+  }
+
+  return {
+    shape,
+    basePoints: combined,
+    offsetX: 0,
+    offsetY: 0,
+    floatingPixels: null,
+    baseLayerBuffer: null,
+  };
+}
+
+/**
+ * Inverts a selection mask across `bounds`, selecting every canvas pixel that was not
+ * previously selected. Returns `null` if the entire canvas was already selected.
+ */
+export function invertSelection(
+  selection: PixelSelection,
+  bounds: GridDimensions,
+): PixelSelection | null {
+  if (bounds.width <= 0 || bounds.height <= 0) {
+    return null;
+  }
+
+  const selected = new Uint8Array(bounds.width * bounds.height);
+  for (const pt of getTranslatedSelectionPoints(selection)) {
+    if (isPointInsideGrid(pt, bounds)) {
+      selected[pt.y * bounds.width + pt.x] = 1;
+    }
+  }
+
+  const invertedPoints: GridPoint[] = [];
+  for (let y = 0; y < bounds.height; y += 1) {
+    const rowOffset = y * bounds.width;
+    for (let x = 0; x < bounds.width; x += 1) {
+      if (selected[rowOffset + x] === 0) {
+        invertedPoints.push({ x, y });
+      }
+    }
+  }
+
+  if (invertedPoints.length === 0) {
+    return null;
+  }
+
+  return {
+    shape: 'rectangle',
+    basePoints: invertedPoints,
     offsetX: 0,
     offsetY: 0,
     floatingPixels: null,

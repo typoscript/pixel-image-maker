@@ -1,5 +1,7 @@
 import { TOOL_DEFINITIONS } from '../constants/toolDefinitions';
 import type {
+  BrushShape,
+  CustomStampBrush,
   DitherPattern,
   DrawingTool,
   FreeTransformAlgorithm,
@@ -7,6 +9,7 @@ import type {
   GradientType,
   HexColor,
   OutlineConnectivity,
+  SelectionCombineMode,
   SelectionShape,
   ShadeMode,
   ShapeFillMode,
@@ -19,6 +22,8 @@ import { ContextualToolOptions } from './toolbar/ContextualToolOptions';
 export interface ToolOptionsBarProps {
   activeTool: DrawingTool;
   brushSize: number;
+  brushShape: BrushShape;
+  customBrush: CustomStampBrush | null;
   pixelPerfect: boolean;
   ditherMode: boolean;
   ditherPattern: DitherPattern;
@@ -26,6 +31,7 @@ export interface ToolOptionsBarProps {
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
+  selectionCombineMode: SelectionCombineMode;
   contiguous: boolean;
   transformAlgorithm: FreeTransformAlgorithm;
   gradientType: GradientType;
@@ -40,6 +46,8 @@ export interface ToolOptionsBarProps {
   hasSelection: boolean;
   onSelectTool: (tool: DrawingTool) => void;
   onChangeBrushSize: (size: number) => void;
+  onToggleBrushShape: () => void;
+  onClearCustomBrush: () => void;
   onTogglePixelPerfect: () => void;
   onToggleDitherMode: () => void;
   onCycleDitherPattern: () => void;
@@ -47,6 +55,9 @@ export interface ToolOptionsBarProps {
   onToggleShadeHueShift: () => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
+  onChangeSelectionCombineMode: (mode: SelectionCombineMode) => void;
+  onInvertSelection: () => void;
+  onCaptureBrushFromSelection: () => void;
   onToggleContiguous: () => void;
   onToggleTransformAlgorithm: () => void;
   onChangeGradientType: (type: GradientType) => void;
@@ -70,6 +81,8 @@ export interface ToolOptionsBarProps {
 export function ToolOptionsBar({
   activeTool,
   brushSize,
+  brushShape,
+  customBrush,
   pixelPerfect,
   ditherMode,
   ditherPattern,
@@ -77,6 +90,7 @@ export function ToolOptionsBar({
   shadeHueShift,
   shapeFillMode,
   selectionShape,
+  selectionCombineMode,
   contiguous,
   transformAlgorithm,
   gradientType,
@@ -91,6 +105,8 @@ export function ToolOptionsBar({
   hasSelection,
   onSelectTool,
   onChangeBrushSize,
+  onToggleBrushShape,
+  onClearCustomBrush,
   onTogglePixelPerfect,
   onToggleDitherMode,
   onCycleDitherPattern,
@@ -98,6 +114,9 @@ export function ToolOptionsBar({
   onToggleShadeHueShift,
   onChangeShapeFillMode,
   onChangeSelectionShape,
+  onChangeSelectionCombineMode,
+  onInvertSelection,
+  onCaptureBrushFromSelection,
   onToggleContiguous,
   onToggleTransformAlgorithm,
   onChangeGradientType,
@@ -138,6 +157,8 @@ export function ToolOptionsBar({
         <ContextualToolOptions
           activeTool={activeTool}
           brushSize={brushSize}
+          brushShape={brushShape}
+          customBrush={customBrush}
           pixelPerfect={pixelPerfect}
           ditherMode={ditherMode}
           ditherPattern={ditherPattern}
@@ -145,12 +166,16 @@ export function ToolOptionsBar({
           shadeHueShift={shadeHueShift}
           shapeFillMode={shapeFillMode}
           selectionShape={selectionShape}
+          selectionCombineMode={selectionCombineMode}
+          hasSelection={hasSelection}
           contiguous={contiguous}
           transformAlgorithm={transformAlgorithm}
           gradientType={gradientType}
           gradientDither={gradientDither}
           gradientToTransparent={gradientToTransparent}
           onChangeBrushSize={onChangeBrushSize}
+          onToggleBrushShape={onToggleBrushShape}
+          onClearCustomBrush={onClearCustomBrush}
           onTogglePixelPerfect={onTogglePixelPerfect}
           onToggleDitherMode={onToggleDitherMode}
           onCycleDitherPattern={onCycleDitherPattern}
@@ -158,6 +183,9 @@ export function ToolOptionsBar({
           onToggleShadeHueShift={onToggleShadeHueShift}
           onChangeShapeFillMode={onChangeShapeFillMode}
           onChangeSelectionShape={onChangeSelectionShape}
+          onChangeSelectionCombineMode={onChangeSelectionCombineMode}
+          onInvertSelection={onInvertSelection}
+          onCaptureBrushFromSelection={onCaptureBrushFromSelection}
           onToggleContiguous={onToggleContiguous}
           onToggleTransformAlgorithm={onToggleTransformAlgorithm}
           onChangeGradientType={onChangeGradientType}

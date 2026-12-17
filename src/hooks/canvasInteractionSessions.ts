@@ -3,6 +3,7 @@
  * `useCanvasInteraction.ts` (zero React dependencies).
  */
 
+import { drawCustomBrushStroke } from '../engine/customBrush';
 import { applyDitherGradient } from '../engine/dither';
 import {
   applyFreeTransformToSelection,
@@ -21,9 +22,13 @@ import {
 } from '../engine/drawingTools';
 import { getPixel } from '../engine/pixelBuffer';
 import {
+  combineSelectionPoints,
+  combineSelections,
   commitSelectionToBuffer,
-  createSelectionFromBounds,
   createWandSelection,
+  getLassoMaskPoints,
+  getSelectionMaskPoints,
+  getTranslatedSelectionPoints,
   liftSelectionPixels,
 } from '../engine/selection';
 import { shadeStrokeSegment } from '../engine/shading';
@@ -37,6 +42,7 @@ import type {
   LayerStack,
   PixelBuffer,
   PixelSelection,
+  SelectionCombineMode,
   SelectionHandleId,
   SelectionShape,
   SelectionTransformState,
@@ -78,6 +84,15 @@ export type MarqueeSession = {
   start: GridPoint;
   end: GridPoint;
   shiftPressed: boolean;
+  combineMode: SelectionCombineMode;
+  existingSelection: PixelSelection | null;
+};
+
+export type LassoSession = {
+  kind: 'lasso';
+  path: GridPoint[];
+  combineMode: SelectionCombineMode;
+  existingSelection: PixelSelection | null;
 };
 
 export type GradientSession = {
@@ -134,6 +149,7 @@ export type InteractionSession =
   | ShapeSession
   | GradientSession
   | MarqueeSession
+  | LassoSession
   | MoveSelectionSession
   | ScaleSelectionSession
   | RotateSelectionSession;
@@ -199,6 +215,8 @@ export function startMarqueeSession(
   shape: SelectionShape,
   point: GridPoint,
   shiftPressed: boolean,
+  combineMode: SelectionCombineMode = 'replace',
+  existingSelection: PixelSelection | null = null,
 ): MarqueeSession {
   return {
     kind: 'marquee',
@@ -206,6 +224,8 @@ export function startMarqueeSession(
     start: point,
     end: point,
     shiftPressed,
+    combineMode,
+    existingSelection: combineMode === 'replace' ? null : existingSelection,
   };
 }
 
@@ -225,16 +245,96 @@ export function advanceDragBoundsSession(
   return true;
 }
 
-export function commitMarqueeSession(
+export function getMarqueePreviewPoints(
   session: MarqueeSession,
   bounds: GridDimensions,
-): PixelSelection | null {
-  return createSelectionFromBounds(
+): GridPoint[] {
+  const draggedPoints = getSelectionMaskPoints(
     session.shape,
     session.start,
     session.end,
     bounds,
     session.shiftPressed,
+  );
+  if (session.combineMode === 'replace' || !session.existingSelection) {
+    return draggedPoints;
+  }
+  return combineSelectionPoints(
+    getTranslatedSelectionPoints(session.existingSelection),
+    draggedPoints,
+    session.combineMode,
+  );
+}
+
+export function commitMarqueeSession(
+  session: MarqueeSession,
+  bounds: GridDimensions,
+): PixelSelection | null {
+  const draggedPoints = getSelectionMaskPoints(
+    session.shape,
+    session.start,
+    session.end,
+    bounds,
+    session.shiftPressed,
+  );
+  return combineSelections(
+    session.existingSelection,
+    draggedPoints,
+    session.shape,
+    session.combineMode,
+  );
+}
+
+export function startLassoSession(
+  point: GridPoint,
+  combineMode: SelectionCombineMode = 'replace',
+  existingSelection: PixelSelection | null = null,
+): LassoSession {
+  return {
+    kind: 'lasso',
+    path: [point],
+    combineMode,
+    existingSelection: combineMode === 'replace' ? null : existingSelection,
+  };
+}
+
+export function advanceLassoSession(
+  session: LassoSession,
+  clampedPoint: GridPoint,
+): boolean {
+  const tail = session.path[session.path.length - 1];
+  if (tail && tail.x === clampedPoint.x && tail.y === clampedPoint.y) {
+    return false;
+  }
+  session.path.push(clampedPoint);
+  return true;
+}
+
+export function getLassoPreviewPoints(
+  session: LassoSession,
+  bounds: GridDimensions,
+): GridPoint[] {
+  const lassoPoints = getLassoMaskPoints(session.path, bounds);
+  if (session.combineMode === 'replace' || !session.existingSelection) {
+    return lassoPoints;
+  }
+  return combineSelectionPoints(
+    getTranslatedSelectionPoints(session.existingSelection),
+    lassoPoints,
+    session.combineMode,
+  );
+}
+
+export function commitLassoSession(
+  session: LassoSession,
+  bounds: GridDimensions,
+): PixelSelection | null {
+  const lassoPoints = getLassoMaskPoints(session.path, bounds);
+  return combineSelections(
+    session.existingSelection,
+    lassoPoints,
+    'lasso',
+    session.combineMode,
   );
 }
 
@@ -244,12 +344,18 @@ export function resolveWandSelection(
   point: GridPoint,
   wholeShape: boolean,
   contiguous: boolean = true,
+  combineMode: SelectionCombineMode = 'replace',
 ): PixelSelection | null {
   const sourceBuffer =
     existingSelection && existingSelection.floatingPixels !== null
       ? commitSelectionToBuffer(activeLayerBuffer, existingSelection).buffer
       : activeLayerBuffer;
-  return createWandSelection(sourceBuffer, point, wholeShape, contiguous);
+  const wandHit = createWandSelection(sourceBuffer, point, wholeShape, contiguous);
+  if (combineMode === 'replace') {
+    return wandHit;
+  }
+  const hitPoints = wandHit ? wandHit.basePoints : [];
+  return combineSelections(existingSelection, hitPoints, 'wand', combineMode);
 }
 
 export function startMoveSelectionSession(
@@ -544,6 +650,7 @@ export function startShadeSession(
     toolOptions.brushSize,
     toolOptions.ditherMode,
     toolOptions.ditherPattern ?? 'bayer2x2',
+    toolOptions.brushShape ?? 'square',
   );
 
   return {
@@ -571,6 +678,7 @@ export function advanceShadeSession(
     toolOptions.brushSize,
     toolOptions.ditherMode,
     toolOptions.ditherPattern ?? 'bayer2x2',
+    toolOptions.brushShape ?? 'square',
   );
   session.draftBuffer = nextShade.buffer;
   session.lastPoint = point;
@@ -589,6 +697,30 @@ export function startStrokeSession(
   toolOptions: CanvasToolOptions,
   connectFrom?: GridPoint,
 ): StrokeSession {
+  const activeCustomBrush = tool === 'pencil' ? (toolOptions.customBrush ?? null) : null;
+  if (activeCustomBrush && activeCustomBrush.points.length > 0) {
+    const initialResult = drawCustomBrushStroke(
+      activeLayerBuffer,
+      connectFrom ?? point,
+      point,
+      activeCustomBrush,
+      toolOptions.symmetryMode,
+      activeLayerAlphaLock,
+      toolOptions.ditherMode,
+      toolOptions.ditherPattern ?? 'bayer2x2',
+    );
+    return {
+      kind: 'stroke',
+      tool,
+      baseBuffer: activeLayerBuffer,
+      draftBuffer: initialResult.buffer,
+      rawPath: [point],
+      usePixelPerfect: false,
+      lastPoint: point,
+      changed: initialResult.changed,
+    };
+  }
+
   const usePixelPerfect =
     tool === 'pencil' &&
     toolOptions.pixelPerfect &&
@@ -632,6 +764,7 @@ export function startStrokeSession(
     toolOptions.ditherMode,
     true,
     toolOptions.ditherPattern ?? 'bayer2x2',
+    toolOptions.brushShape ?? 'square',
   );
 
   return {
@@ -652,6 +785,28 @@ export function advanceStrokeSession(
   activeLayerAlphaLock: boolean,
   toolOptions: CanvasToolOptions,
 ): boolean {
+  const activeCustomBrush =
+    session.tool === 'pencil' ? (toolOptions.customBrush ?? null) : null;
+  if (activeCustomBrush && activeCustomBrush.points.length > 0) {
+    const nextResult = drawCustomBrushStroke(
+      session.draftBuffer,
+      session.lastPoint ?? point,
+      point,
+      activeCustomBrush,
+      toolOptions.symmetryMode,
+      activeLayerAlphaLock,
+      toolOptions.ditherMode,
+      toolOptions.ditherPattern ?? 'bayer2x2',
+    );
+    session.draftBuffer = nextResult.buffer;
+    session.lastPoint = point;
+    if (nextResult.changed) {
+      session.changed = true;
+      return true;
+    }
+    return false;
+  }
+
   if (session.usePixelPerfect) {
     const segmentPoints = session.lastPoint
       ? getBresenhamLinePoints(session.lastPoint, point)
@@ -692,6 +847,7 @@ export function advanceStrokeSession(
     toolOptions.ditherMode,
     true,
     toolOptions.ditherPattern ?? 'bayer2x2',
+    toolOptions.brushShape ?? 'square',
   );
 
   session.draftBuffer = nextResult.buffer;
