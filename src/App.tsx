@@ -48,6 +48,7 @@ type ActiveModal = 'import' | 'export' | 'help' | 'adjust-color' | 'reference';
 const COLOR_PAINTING_TOOLS: ReadonlySet<DrawingTool> = new Set([
   'pencil',
   'fill',
+  'gradient',
   'line',
   'rectangle',
   'ellipse',
@@ -528,11 +529,15 @@ export function App() {
         brushSize={tools.brushSize}
         pixelPerfect={tools.pixelPerfect}
         ditherMode={tools.ditherMode}
+        ditherPattern={tools.ditherPattern}
         shadeMode={tools.shadeMode}
         shadeHueShift={tools.shadeHueShift}
         shapeFillMode={tools.shapeFillMode}
         selectionShape={tools.selectionShape}
         contiguous={tools.contiguous}
+        gradientType={tools.gradientType}
+        gradientDither={tools.gradientDither}
+        gradientToTransparent={tools.gradientToTransparent}
         symmetryMode={tools.symmetryMode}
         outlineColor={tools.outlineColor}
         outlineConnectivity={tools.outlineConnectivity}
@@ -544,11 +549,15 @@ export function App() {
         onChangeBrushSize={tools.changeBrushSize}
         onTogglePixelPerfect={tools.togglePixelPerfect}
         onToggleDitherMode={tools.toggleDitherMode}
+        onCycleDitherPattern={tools.cycleDitherPattern}
         onChangeShadeMode={tools.setShadeMode}
         onToggleShadeHueShift={tools.toggleShadeHueShift}
         onChangeShapeFillMode={tools.setShapeFillMode}
         onChangeSelectionShape={tools.setSelectionShape}
         onToggleContiguous={tools.toggleContiguous}
+        onChangeGradientType={tools.setGradientType}
+        onChangeGradientDither={tools.setGradientDither}
+        onToggleGradientToTransparent={tools.toggleGradientToTransparent}
         onCycleSymmetryMode={tools.cycleSymmetryMode}
         onTransform={edits.transformAction}
         onCropToSelection={edits.cropToSelectionAction}
@@ -606,9 +615,13 @@ export function App() {
             brushSize={tools.brushSize}
             pixelPerfect={tools.pixelPerfect}
             ditherMode={tools.ditherMode}
+            ditherPattern={tools.ditherPattern}
             shadeMode={tools.shadeMode}
             selectionShape={tools.selectionShape}
             contiguous={tools.contiguous}
+            gradientType={tools.gradientType}
+            gradientDither={tools.gradientDither}
+            gradientToTransparent={tools.gradientToTransparent}
             shapeFillMode={tools.shapeFillMode}
             symmetryMode={tools.symmetryMode}
             majorGridInterval={tools.majorGridInterval}

@@ -65,6 +65,19 @@ const BASE_CURSORS: Record<
     4,
     19,
   ),
+  gradient: makeSvgCursor(
+    `
+      ${PRECISION_CROSSHAIR}
+      <rect x="13" y="14.5" width="9" height="7" rx="0.8" fill="#f8fafc" stroke="#ffffff" stroke-width="2.4"/>
+      <rect x="13" y="14.5" width="9" height="7" rx="0.8" fill="#e2e8f0" stroke="#111827" stroke-width="1.3"/>
+      <rect x="13.8" y="15.3" width="3" height="5.4" fill="#6366f1"/>
+      <rect x="17" y="15.3" width="1.6" height="1.6" fill="#6366f1"/>
+      <rect x="17" y="18.7" width="1.6" height="1.6" fill="#6366f1"/>
+      <rect x="18.8" y="17" width="1.6" height="1.6" fill="#6366f1"/>
+    `,
+    9,
+    9,
+  ),
   eyedropper: makeSvgCursor(
     `
       <path d="M3 21l2.5-1 7.8-7.8 1.5 1.5 1.4-1.4-1.2-1.2 3.2-3.2a1.8 1.8 0 0 0-2.5-2.5l-3.2 3.2-1.2-1.2-1.4 1.4 1.5 1.5L3.6 18 3 21Z" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>

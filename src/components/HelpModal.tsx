@@ -22,9 +22,9 @@ interface ShortcutGroup {
 
 const QUICK_GUIDE_ITEMS: readonly GuideItem[] = [
   {
-    title: 'Drawing, Shading, Dither & Mirror Symmetry',
+    title: 'Drawing, Shading, Bayer Dither & Gradient',
     description:
-      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert), or Shift+Click to connect straight lines from your last stroke point. Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for 2x2 Dither checkerboard shading, or press Y to cycle Mirror Symmetry.',
+      'Drag with Pen, Eraser, or Shade (S: Darken/Lighten opaque pixels with optional Hue Shift; hold Alt to invert), or Shift+Click to connect straight lines from your last stroke point. Adjust Brush Size (1-8px) with , / . keys, press P for Pixel-Perfect 1px strokes, press D for ordered Dither (2x2 or 4x4 25%/50%/75% Bayer textures), use Gradient (F) to drag Linear/Radial 4x4 or 2x2 Bayer pixel gradients (FG to BG or FG to Clear; Shift snaps 45 deg), or press Y for Mirror Symmetry.',
   },
   {
     title: 'Select, Transform, Crop & Auto Outline',
@@ -65,7 +65,8 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['B'], action: 'Pen tool' },
       { keys: ['E'], action: 'Eraser tool' },
       { keys: ['S'], action: 'Shade tool (Darken/Lighten, Alt: invert)' },
-      { keys: ['G'], action: 'Flood Fill tool' },
+      { keys: ['G'], action: 'Flood Fill tool (Contiguous / Global)' },
+      { keys: ['F'], action: 'Dither Gradient tool (Linear/Radial, 4x4/2x2 Bayer)' },
       { keys: ['I'], action: 'Eyedropper tool (or Right-Click canvas anytime)' },
       { keys: ['M'], action: 'Select & Move tool (Rect / Ellipse / Wand)' },
       { keys: ['L'], action: 'Line tool (Shift: snap 45 deg)' },
@@ -76,7 +77,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Y'], action: 'Cycle Mirror Symmetry (Off / H / V / 4-Way)' },
       { keys: [',', '/', '.'], action: 'Decrease / Increase brush size (1-8px)' },
       { keys: ['P'], action: 'Toggle Pixel-Perfect 1px Pen mode' },
-      { keys: ['D'], action: 'Toggle 2x2 Dither checkerboard mode' },
+      { keys: ['D'], action: 'Toggle ordered Dither mode (2x2 / 4x4 Bayer)' },
     ],
   },
   {

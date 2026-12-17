@@ -223,7 +223,11 @@ export function useCanvasSurfaceRenderer({
       renderSelectionState(session.selection);
       return;
     }
-    if (session.kind === 'stroke' || session.kind === 'shade') {
+    if (
+      session.kind === 'stroke' ||
+      session.kind === 'shade' ||
+      session.kind === 'gradient'
+    ) {
       drawStackToCanvas(session.draftBuffer, null, null);
       return;
     }

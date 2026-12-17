@@ -1,6 +1,9 @@
 import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../../types';
 import type {
+  DitherPattern,
   DrawingTool,
+  GradientDitherMatrix,
+  GradientType,
   SelectionShape,
   ShadeMode,
   ShapeFillMode,
@@ -15,24 +18,39 @@ import {
   WandIcon,
 } from '../icons';
 
+const DITHER_PATTERN_LABELS: Record<DitherPattern, string> = {
+  bayer2x2: '2x2',
+  'bayer4x4-25': '4x4 25%',
+  'bayer4x4-50': '4x4 50%',
+  'bayer4x4-75': '4x4 75%',
+};
+
 export interface ContextualToolOptionsProps {
   activeTool: DrawingTool;
   brushSize: number;
   pixelPerfect: boolean;
   ditherMode: boolean;
+  ditherPattern: DitherPattern;
   shadeMode: ShadeMode;
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   contiguous: boolean;
+  gradientType: GradientType;
+  gradientDither: GradientDitherMatrix;
+  gradientToTransparent: boolean;
   onChangeBrushSize: (size: number) => void;
   onTogglePixelPerfect: () => void;
   onToggleDitherMode: () => void;
+  onCycleDitherPattern: () => void;
   onChangeShadeMode: (mode: ShadeMode) => void;
   onToggleShadeHueShift: () => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
   onToggleContiguous: () => void;
+  onChangeGradientType: (type: GradientType) => void;
+  onChangeGradientDither: (matrix: GradientDitherMatrix) => void;
+  onToggleGradientToTransparent: () => void;
 }
 
 /**
@@ -45,19 +63,27 @@ export function ContextualToolOptions({
   brushSize,
   pixelPerfect,
   ditherMode,
+  ditherPattern,
   shadeMode,
   shadeHueShift,
   shapeFillMode,
   selectionShape,
   contiguous,
+  gradientType,
+  gradientDither,
+  gradientToTransparent,
   onChangeBrushSize,
   onTogglePixelPerfect,
   onToggleDitherMode,
+  onCycleDitherPattern,
   onChangeShadeMode,
   onToggleShadeHueShift,
   onChangeShapeFillMode,
   onChangeSelectionShape,
   onToggleContiguous,
+  onChangeGradientType,
+  onChangeGradientDither,
+  onToggleGradientToTransparent,
 }: ContextualToolOptionsProps) {
   const showBrushOptions =
     activeTool === 'pencil' || activeTool === 'eraser' || activeTool === 'shade';
@@ -113,13 +139,24 @@ export function ContextualToolOptions({
                 type="button"
                 className={`toolbar-btn ${ditherMode ? 'is-active' : ''}`}
                 aria-pressed={ditherMode}
-                title="2x2 Dither Mode (D) - Paints a 50% checkerboard pattern for smooth pixel gradients"
+                title="Ordered Dither Mode (D) - Paints with 2x2 or 4x4 Bayer texture patterns"
                 onClick={onToggleDitherMode}
               >
                 <DitherIcon />
                 <span>Dither</span>
                 <kbd className="toolbar-kbd">D</kbd>
               </button>
+              {ditherMode && (
+                <button
+                  type="button"
+                  className="toolbar-btn toolbar-toggle-pill is-active"
+                  title="Cycle Dither Matrix (2x2 -> 4x4 25% -> 4x4 50% -> 4x4 75%)"
+                  aria-label={`Dither pattern ${DITHER_PATTERN_LABELS[ditherPattern]}, click to cycle`}
+                  onClick={onCycleDitherPattern}
+                >
+                  {DITHER_PATTERN_LABELS[ditherPattern]}
+                </button>
+              )}
             </>
           )}
           {activeTool === 'shade' && (
@@ -155,12 +192,23 @@ export function ContextualToolOptions({
                 type="button"
                 className={`toolbar-btn ${ditherMode ? 'is-active' : ''}`}
                 aria-pressed={ditherMode}
-                title="2x2 Dither Mode (D) - Shades in a 50% checkerboard pattern"
+                title="Ordered Dither Mode (D) - Shades with 2x2 or 4x4 Bayer patterns"
                 onClick={onToggleDitherMode}
               >
                 <span>Dither</span>
                 <kbd className="toolbar-kbd">D</kbd>
               </button>
+              {ditherMode && (
+                <button
+                  type="button"
+                  className="toolbar-btn toolbar-toggle-pill is-active"
+                  title="Cycle Dither Matrix (2x2 -> 4x4 25% -> 4x4 50% -> 4x4 75%)"
+                  aria-label={`Dither pattern ${DITHER_PATTERN_LABELS[ditherPattern]}, click to cycle`}
+                  onClick={onCycleDitherPattern}
+                >
+                  {DITHER_PATTERN_LABELS[ditherPattern]}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -184,6 +232,73 @@ export function ContextualToolOptions({
             onClick={onToggleContiguous}
           >
             <span>{contiguous ? 'Contiguous' : 'Global Fill'}</span>
+          </button>
+        </div>
+      )}
+
+      {activeTool === 'gradient' && (
+        <div
+          className="toolbar-group"
+          role="group"
+          aria-label="Gradient Options"
+        >
+          <button
+            type="button"
+            className={`toolbar-btn ${gradientType === 'linear' ? 'is-active' : ''}`}
+            aria-pressed={gradientType === 'linear'}
+            title="Linear Gradient - Drag start to end (Hold Shift for 45 deg snap)"
+            onClick={() => onChangeGradientType('linear')}
+          >
+            <span>Linear</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn ${gradientType === 'radial' ? 'is-active' : ''}`}
+            aria-pressed={gradientType === 'radial'}
+            title="Radial Gradient - Drag center to outer radius"
+            onClick={() => onChangeGradientType('radial')}
+          >
+            <span>Radial</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn ${gradientDither === 'bayer4x4' ? 'is-active' : ''}`}
+            aria-pressed={gradientDither === 'bayer4x4'}
+            title="4x4 Bayer Ordered Dither (16 smooth pixel-art steps)"
+            onClick={() => onChangeGradientDither('bayer4x4')}
+          >
+            <span>4x4</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn ${gradientDither === 'bayer2x2' ? 'is-active' : ''}`}
+            aria-pressed={gradientDither === 'bayer2x2'}
+            title="2x2 Bayer Ordered Dither (classic 4-step retro pattern)"
+            onClick={() => onChangeGradientDither('bayer2x2')}
+          >
+            <span>2x2</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn ${gradientDither === 'none' ? 'is-active' : ''}`}
+            aria-pressed={gradientDither === 'none'}
+            title="Smooth RGB Gradient (no dithering)"
+            onClick={() => onChangeGradientDither('none')}
+          >
+            <span>Smooth</span>
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn ${gradientToTransparent ? 'is-active' : ''}`}
+            aria-pressed={gradientToTransparent}
+            title={
+              gradientToTransparent
+                ? 'FG -> Clear: Fades foreground color into transparency without erasing underlying pixels'
+                : 'FG -> BG: Blends from foreground color to background color (click for FG -> Clear)'
+            }
+            onClick={onToggleGradientToTransparent}
+          >
+            <span>{gradientToTransparent ? 'FG→Clear' : 'FG→BG'}</span>
           </button>
         </div>
       )}

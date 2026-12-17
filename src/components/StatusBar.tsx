@@ -1,6 +1,9 @@
 import { TOOL_LABELS } from '../constants/editor';
 import type {
+  DitherPattern,
   DrawingTool,
+  GradientDitherMatrix,
+  GradientType,
   GridDimensions,
   GridPoint,
   MajorGridInterval,
@@ -21,9 +24,13 @@ export interface StatusBarProps {
   brushSize: number;
   pixelPerfect: boolean;
   ditherMode: boolean;
+  ditherPattern?: DitherPattern;
   shadeMode: ShadeMode;
   selectionShape: SelectionShape;
   contiguous?: boolean;
+  gradientType?: GradientType;
+  gradientDither?: GradientDitherMatrix;
+  gradientToTransparent?: boolean;
   shapeFillMode: ShapeFillMode;
   symmetryMode: SymmetryMode;
   majorGridInterval: MajorGridInterval;
@@ -40,6 +47,13 @@ const SYMMETRY_STATUS_LABELS: Record<Exclude<SymmetryMode, 'none'>, string> = {
   both: '4-Way',
 };
 
+const DITHER_STATUS_LABELS: Record<DitherPattern, string> = {
+  bayer2x2: '2x2 Dither',
+  'bayer4x4-25': '4x4 25% Dither',
+  'bayer4x4-50': '4x4 50% Dither',
+  'bayer4x4-75': '4x4 75% Dither',
+};
+
 /**
  * Bottom status bar displaying active canvas dimensions, layer name, active tool,
  * symmetry mode, hovered pixel coordinates/color, auto-save status, and hints.
@@ -53,9 +67,13 @@ export function StatusBar({
   brushSize,
   pixelPerfect,
   ditherMode,
+  ditherPattern = 'bayer2x2',
   shadeMode,
   selectionShape,
   contiguous = true,
+  gradientType = 'linear',
+  gradientDither = 'bayer4x4',
+  gradientToTransparent = false,
   shapeFillMode,
   symmetryMode,
   majorGridInterval,
@@ -105,7 +123,23 @@ export function StatusBar({
         )}
         {(activeTool === 'pencil' || activeTool === 'shade') && ditherMode && (
           <span className="status-item">
-            <span className="status-mono status-accent">2x2 Dither</span>
+            <span className="status-mono status-accent">
+              {DITHER_STATUS_LABELS[ditherPattern]}
+            </span>
+          </span>
+        )}
+        {activeTool === 'gradient' && (
+          <span className="status-item">
+            Mode:{' '}
+            <span className="status-mono status-accent">
+              {gradientType === 'radial' ? 'Radial' : 'Linear'} ·{' '}
+              {gradientDither === 'bayer4x4'
+                ? '4x4'
+                : gradientDither === 'bayer2x2'
+                  ? '2x2'
+                  : 'Smooth'}{' '}
+              · {gradientToTransparent ? 'FG→Clear' : 'FG→BG'}
+            </span>
           </span>
         )}
         {activeTool === 'fill' && (

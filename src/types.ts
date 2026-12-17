@@ -81,6 +81,25 @@ export type EditorTheme = 'dark' | 'light';
 export type LivePreviewScale = 1 | 2 | 4 | 8;
 
 /**
+ * Supported ordered dither brush patterns for Pen and Shade tools.
+ */
+export type DitherPattern =
+  | 'bayer2x2'
+  | 'bayer4x4-25'
+  | 'bayer4x4-50'
+  | 'bayer4x4-75';
+
+/**
+ * Geometry shape of the Pixel Dither Gradient tool.
+ */
+export type GradientType = 'linear' | 'radial';
+
+/**
+ * Ordered dithering matrix applied by the Pixel Dither Gradient tool.
+ */
+export type GradientDitherMatrix = 'bayer4x4' | 'bayer2x2' | 'none';
+
+/**
  * Available interactive drawing tools.
  */
 export type DrawingTool =
@@ -88,6 +107,7 @@ export type DrawingTool =
   | 'eraser'
   | 'shade'
   | 'fill'
+  | 'gradient'
   | 'eyedropper'
   | 'select'
   | ShapeTool;
@@ -155,14 +175,24 @@ export interface CanvasToolOptions {
   brushSize: number;
   pixelPerfect: boolean;
   ditherMode: boolean;
+  /** Ordered dither pattern used by Pen and Shade when `ditherMode` is enabled (defaults to `'bayer2x2'`). */
+  ditherPattern?: DitherPattern;
   shadeMode: ShadeMode;
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   /** When `true` (default), Flood Fill and Magic Wand match 4-connected neighbors only; `false` matches globally across the active layer. */
   contiguous?: boolean;
+  /** Geometry of the Pixel Dither Gradient tool (`'linear'` or `'radial'`). */
+  gradientType?: GradientType;
+  /** Ordered dithering matrix for the Pixel Dither Gradient tool (`'bayer4x4'`, `'bayer2x2'`, or `'none'`). */
+  gradientDither?: GradientDitherMatrix;
+  /** When `true`, gradient fades from active foreground color to transparent instead of secondary background color. */
+  gradientToTransparent?: boolean;
   symmetryMode: SymmetryMode;
   activeColor: HexColor;
+  /** Secondary (Background) hex color used by FG-to-BG gradients. */
+  secondaryColor?: HexColor;
   showGrid: boolean;
   majorGridInterval: MajorGridInterval;
   referenceOverlay?: CanvasReferenceOverlay | null;

@@ -1,6 +1,9 @@
 import { TOOL_DEFINITIONS } from '../constants/toolDefinitions';
 import type {
+  DitherPattern,
   DrawingTool,
+  GradientDitherMatrix,
+  GradientType,
   HexColor,
   OutlineConnectivity,
   SelectionShape,
@@ -17,11 +20,15 @@ export interface ToolOptionsBarProps {
   brushSize: number;
   pixelPerfect: boolean;
   ditherMode: boolean;
+  ditherPattern: DitherPattern;
   shadeMode: ShadeMode;
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   contiguous: boolean;
+  gradientType: GradientType;
+  gradientDither: GradientDitherMatrix;
+  gradientToTransparent: boolean;
   symmetryMode: SymmetryMode;
   outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
@@ -33,11 +40,15 @@ export interface ToolOptionsBarProps {
   onChangeBrushSize: (size: number) => void;
   onTogglePixelPerfect: () => void;
   onToggleDitherMode: () => void;
+  onCycleDitherPattern: () => void;
   onChangeShadeMode: (mode: ShadeMode) => void;
   onToggleShadeHueShift: () => void;
   onChangeShapeFillMode: (mode: ShapeFillMode) => void;
   onChangeSelectionShape: (shape: SelectionShape) => void;
   onToggleContiguous: () => void;
+  onChangeGradientType: (type: GradientType) => void;
+  onChangeGradientDither: (matrix: GradientDitherMatrix) => void;
+  onToggleGradientToTransparent: () => void;
   onCycleSymmetryMode: () => void;
   onTransform: (action: TransformAction) => void;
   onCropToSelection: () => void;
@@ -57,11 +68,15 @@ export function ToolOptionsBar({
   brushSize,
   pixelPerfect,
   ditherMode,
+  ditherPattern,
   shadeMode,
   shadeHueShift,
   shapeFillMode,
   selectionShape,
   contiguous,
+  gradientType,
+  gradientDither,
+  gradientToTransparent,
   symmetryMode,
   outlineColor,
   outlineConnectivity,
@@ -73,11 +88,15 @@ export function ToolOptionsBar({
   onChangeBrushSize,
   onTogglePixelPerfect,
   onToggleDitherMode,
+  onCycleDitherPattern,
   onChangeShadeMode,
   onToggleShadeHueShift,
   onChangeShapeFillMode,
   onChangeSelectionShape,
   onToggleContiguous,
+  onChangeGradientType,
+  onChangeGradientDither,
+  onToggleGradientToTransparent,
   onCycleSymmetryMode,
   onTransform,
   onCropToSelection,
@@ -114,19 +133,27 @@ export function ToolOptionsBar({
           brushSize={brushSize}
           pixelPerfect={pixelPerfect}
           ditherMode={ditherMode}
+          ditherPattern={ditherPattern}
           shadeMode={shadeMode}
           shadeHueShift={shadeHueShift}
           shapeFillMode={shapeFillMode}
           selectionShape={selectionShape}
           contiguous={contiguous}
+          gradientType={gradientType}
+          gradientDither={gradientDither}
+          gradientToTransparent={gradientToTransparent}
           onChangeBrushSize={onChangeBrushSize}
           onTogglePixelPerfect={onTogglePixelPerfect}
           onToggleDitherMode={onToggleDitherMode}
+          onCycleDitherPattern={onCycleDitherPattern}
           onChangeShadeMode={onChangeShadeMode}
           onToggleShadeHueShift={onToggleShadeHueShift}
           onChangeShapeFillMode={onChangeShapeFillMode}
           onChangeSelectionShape={onChangeSelectionShape}
           onToggleContiguous={onToggleContiguous}
+          onChangeGradientType={onChangeGradientType}
+          onChangeGradientDither={onChangeGradientDither}
+          onToggleGradientToTransparent={onToggleGradientToTransparent}
         />
       </div>
 

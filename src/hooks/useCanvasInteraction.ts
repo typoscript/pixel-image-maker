@@ -18,12 +18,14 @@ import type {
 import {
   IDLE_SESSION,
   advanceDragBoundsSession,
+  advanceGradientSession,
   advanceMoveSelectionSession,
   advanceShadeSession,
   advanceStrokeSession,
   commitMarqueeSession,
   commitShapeSessionBuffer,
   resolveWandSelection,
+  startGradientSession,
   startMarqueeSession,
   startMoveSelectionSession,
   startShadeSession,
@@ -147,6 +149,18 @@ export function useCanvasInteraction({
       } else if (session.kind === 'marquee' && session.shiftPressed !== nextShift) {
         session.shiftPressed = nextShift;
         renderMarqueeSession(session);
+      } else if (session.kind === 'gradient' && session.shiftPressed !== nextShift) {
+        if (
+          advanceGradientSession(
+            session,
+            session.end,
+            nextShift,
+            activeLayerAlphaLock,
+            toolOptions,
+          )
+        ) {
+          drawStackToCanvas(session.draftBuffer, null, null);
+        }
       }
     };
 
@@ -156,7 +170,13 @@ export function useCanvasInteraction({
       window.removeEventListener('keydown', handleShiftChange);
       window.removeEventListener('keyup', handleShiftChange);
     };
-  }, [renderShapeSession, renderMarqueeSession]);
+  }, [
+    renderShapeSession,
+    renderMarqueeSession,
+    drawStackToCanvas,
+    activeLayerAlphaLock,
+    toolOptions,
+  ]);
 
   const updateHover = useCallback(
     (point: GridPoint | null) => {
@@ -216,6 +236,19 @@ export function useCanvasInteraction({
           }
           renderSelectionState(session.selection);
           onChangeSelection(session.selection);
+          return;
+        }
+        case 'gradient': {
+          if (cancel) {
+            drawStackToCanvas(null, null, null);
+            return;
+          }
+          if (session.changed) {
+            drawStackToCanvas(session.draftBuffer, null, null);
+            onCommitActiveLayerBuffer(session.draftBuffer);
+            return;
+          }
+          drawStackToCanvas(null, null, null);
           return;
         }
         case 'stroke':
@@ -354,6 +387,21 @@ export function useCanvasInteraction({
       return;
     }
 
+    if (activeTool === 'gradient') {
+      const gradientSession = startGradientSession(
+        activeLayerBuffer,
+        activeLayerAlphaLock,
+        point,
+        event.shiftKey,
+        toolOptions,
+      );
+      sessionRef.current = gradientSession;
+      if (gradientSession.changed) {
+        drawStackToCanvas(gradientSession.draftBuffer, null, null);
+      }
+      return;
+    }
+
     if (isShapeTool(activeTool)) {
       const nextSession: ShapeSession = {
         kind: 'shape',
@@ -411,6 +459,32 @@ export function useCanvasInteraction({
     }
 
     const session = sessionRef.current;
+
+    if (session.kind === 'gradient') {
+      const clampedPoint = clientPointToGridPoint(
+        canvas,
+        layerStack,
+        event.clientX,
+        event.clientY,
+        true,
+      );
+      updateHover(clampedPoint);
+      if (!clampedPoint) {
+        return;
+      }
+      if (
+        advanceGradientSession(
+          session,
+          clampedPoint,
+          event.shiftKey,
+          activeLayerAlphaLock,
+          toolOptions,
+        )
+      ) {
+        drawStackToCanvas(session.draftBuffer, null, null);
+      }
+      return;
+    }
 
     if (session.kind === 'shape' || session.kind === 'marquee') {
       const clampedPoint = clientPointToGridPoint(
@@ -522,6 +596,14 @@ export function useCanvasInteraction({
     const session = sessionRef.current;
     if (session.kind === 'shape' || session.kind === 'marquee') {
       session.shiftPressed = event.shiftKey;
+    } else if (session.kind === 'gradient' && session.shiftPressed !== event.shiftKey) {
+      advanceGradientSession(
+        session,
+        session.end,
+        event.shiftKey,
+        activeLayerAlphaLock,
+        toolOptions,
+      );
     }
     finalizeInteraction(false);
   };

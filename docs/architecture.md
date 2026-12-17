@@ -59,6 +59,7 @@ pixel-image-maker/
 │   │   ├── colorAdjust.ts         # Batch Hue / Saturation / Lightness buffer adjustment engine
 │   │   ├── colorQuantizer.ts      # Weighted median-cut RGB palette quantization
 │   │   ├── colorUtils.ts          # Hex/RGB/HSL conversion, validation, and normalization helpers
+│   │   ├── dither.ts              # Ordered 2x2 & 4x4 Bayer dither matrices and Linear/Radial pixel gradient engine
 │   │   ├── drawingTools.ts        # Stroke plotting, flood fill, eyedropper & unified tool dispatch
 │   │   ├── exporters.ts           # Unified raster export facade (PNG/WebP/JPG) & browser downloads
 │   │   ├── exportTransforms.ts    # Transparent-border trim, uniform padding & multi-tab sprite sheet packing
@@ -163,8 +164,10 @@ All modules under `src/engine/` must remain pure TypeScript with zero React depe
   - Handles lifting pixels off the active layer (cut or `Alt+Drag` duplicate), computing clipped selection bounding boxes (`getSelectionBounds`), translating selections (`translateSelection`), committing floating pixels while preserving underlying pixels through transparent holes (`commitSelectionToBuffer`), and deleting selected regions (`deleteSelectionFromBuffer`).
 - **`src/engine/clipboard.ts`**
   - Extracts lossless `PixelClipboardData` from active selections (including floating pixels) or full active layers (`copySelectionToClipboard`, `cutSelectionToClipboard`), creates floating `PixelSelection` pastes preserving original coordinates or centering across different canvas sizes (`createPastedSelection`), exports `1x` transparent PNG blobs for system clipboard sync (`exportClipboardToPngBlob`), and decodes pasted external image files (`decodeImageFileToClipboardData`).
+- **`src/engine/dither.ts`**
+  - Implements classic `2x2` and `4x4` ordered Bayer dither threshold matrices (`getBayerMatrixValue`, `getBayerThreshold`, `isDitherCell`, `getNextDitherPattern`) for Pen/Shade brush textures (`2x2`, `4x4 25%`, `4x4 50%`, `4x4 75%`) and renders crisp Linear/Radial Pixel Dither Gradients (`applyDitherGradient`, supporting `4x4 Bayer`, `2x2 Bayer`, `Smooth` RGB, `FG -> BG`, `FG -> Clear`, 45-degree Shift snapping, and `alphaLock`).
 - **`src/engine/drawingTools.ts`**
-  - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`) with configurable square brush sizes (`1..8px`, `clampBrushSize`, `getBrushFootprint`, `expandPointsWithBrush`), Pixel-Perfect corner-double filtering (`filterPixelPerfectPoints`), 2x2 Bayer checkerboard dithering (`isDitherCell`), layer `alphaLock` enforcement, iterative 4-connected or Global non-contiguous flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`), while re-exporting shape helpers from `shapeTools.ts`.
+  - Implements stroke/point plotting (`drawStrokeSegment`, `drawPixelPoints`) with configurable square brush sizes (`1..8px`, `clampBrushSize`, `getBrushFootprint`, `expandPointsWithBrush`), Pixel-Perfect corner-double filtering (`filterPixelPerfectPoints`), ordered `2x2`/`4x4` Bayer dithering (re-exported from `dither.ts`), layer `alphaLock` enforcement, iterative 4-connected or Global non-contiguous flood fill (`floodFill`), color sampling (`pickPixelColor`), and unified tool dispatch (`applyDrawingTool`), while re-exporting shape helpers from `shapeTools.ts`.
 - **`src/engine/shading.ts`**
   - Performs single-pass-per-stroke pixel darkening and lightening (`shadeHexColor`, `shadeStrokeSegment`) with optional pixel-art Hue Shifting (warmer highlights toward yellow, cooler shadows toward indigo), supporting brush sizes (`1..8px`), mirror symmetry, and 2x2 dithering while preserving transparent pixels.
 - **`src/engine/layerCompositor.ts`**

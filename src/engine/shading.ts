@@ -5,6 +5,7 @@
  */
 
 import type {
+  DitherPattern,
   GridPoint,
   HexColor,
   PixelBuffer,
@@ -95,6 +96,7 @@ export function shadeStrokeSegment(
   symmetryMode: SymmetryMode = 'none',
   brushSize: number = 1,
   ditherMode: boolean = false,
+  ditherPattern: DitherPattern = 'bayer2x2',
 ): ShadeStrokeResult {
   const linePoints = getBresenhamLinePoints(start, end);
   const brushPoints = expandPointsWithBrush(linePoints, brushSize);
@@ -109,7 +111,7 @@ export function shadeStrokeSegment(
     if (!isWithinBounds(buffer, point.x, point.y)) {
       continue;
     }
-    if (ditherMode && !isDitherCell(point.x, point.y)) {
+    if (ditherMode && !isDitherCell(point.x, point.y, ditherPattern)) {
       continue;
     }
 

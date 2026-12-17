@@ -8,6 +8,7 @@
 
 import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../types';
 import type {
+  DitherPattern,
   DrawingTool,
   GridPoint,
   PixelBuffer,
@@ -15,9 +16,19 @@ import type {
   ShapeFillMode,
   SymmetryMode,
 } from '../types';
+import { isDitherCell } from './dither';
 import { getPixel, getPixelIndex, isWithinBounds } from './pixelBuffer';
 import { getBresenhamLinePoints, getShapePixels } from './shapeTools';
 import { expandPointsWithSymmetry, getSymmetricPoints } from './symmetry';
+
+export {
+  applyDitherGradient,
+  getBayerMatrixValue,
+  getBayerThreshold,
+  getNextDitherPattern,
+  isDitherCell,
+} from './dither';
+export type { PixelGradientOptions, PixelGradientResult } from './dither';
 
 export {
   constrainShapeEndPoint,
@@ -150,16 +161,9 @@ export function filterPixelPerfectPoints(
 }
 
 /**
- * Returns `true` when `(x, y)` lies on the 2x2 Bayer checkerboard dither lattice.
- */
-export function isDitherCell(x: number, y: number): boolean {
-  return ((Math.trunc(x) + Math.trunc(y)) & 1) === 0;
-}
-
-/**
  * Plots an arbitrary list of integer grid points onto `buffer` with the given pixel color.
  * When `alphaLock` is `true`, transparent pixels cannot be painted and opaque pixels cannot be erased.
- * When `ditherMode` is `true`, only pixels on the 2x2 checkerboard lattice are modified.
+ * When `ditherMode` is `true`, only pixels matching `ditherPattern` are modified.
  * Returns the original buffer reference when no in-bounds pixel changes.
  */
 export function drawPixelPoints(
@@ -169,6 +173,7 @@ export function drawPixelPoints(
   symmetryMode: SymmetryMode = 'none',
   alphaLock: boolean = false,
   ditherMode: boolean = false,
+  ditherPattern: DitherPattern = 'bayer2x2',
 ): ToolOperationResult {
   if (alphaLock && color === null) {
     return { buffer, changed: false };
@@ -184,7 +189,7 @@ export function drawPixelPoints(
     if (!isWithinBounds(buffer, point.x, point.y)) {
       continue;
     }
-    if (ditherMode && !isDitherCell(point.x, point.y)) {
+    if (ditherMode && !isDitherCell(point.x, point.y, ditherPattern)) {
       continue;
     }
 
@@ -233,6 +238,7 @@ export function drawStrokeSegment(
   brushSize: number = 1,
   alphaLock: boolean = false,
   ditherMode: boolean = false,
+  ditherPattern: DitherPattern = 'bayer2x2',
 ): ToolOperationResult {
   const linePoints = getBresenhamLinePoints(start, end);
   const brushPoints = expandPointsWithBrush(linePoints, brushSize);
@@ -243,6 +249,7 @@ export function drawStrokeSegment(
     symmetryMode,
     alphaLock,
     ditherMode,
+    ditherPattern,
   );
 }
 
@@ -407,6 +414,7 @@ export function applyDrawingTool(
   alphaLock: boolean = false,
   ditherMode: boolean = false,
   contiguous: boolean = true,
+  ditherPattern: DitherPattern = 'bayer2x2',
 ): ToolOperationResult {
   switch (tool) {
     case 'pencil':
@@ -419,6 +427,7 @@ export function applyDrawingTool(
         brushSize,
         alphaLock,
         ditherMode,
+        ditherPattern,
       );
     case 'eraser':
       return drawStrokeSegment(
@@ -432,6 +441,7 @@ export function applyDrawingTool(
         false,
       );
     case 'shade':
+    case 'gradient':
       return {
         buffer,
         changed: false,

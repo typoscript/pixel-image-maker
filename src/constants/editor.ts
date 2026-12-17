@@ -65,6 +65,7 @@ export const TOOL_LABELS: Record<DrawingTool, string> = {
   eraser: 'Eraser',
   shade: 'Shade',
   fill: 'Fill',
+  gradient: 'Gradient',
   eyedropper: 'Eyedropper',
   select: 'Select',
   line: 'Line',

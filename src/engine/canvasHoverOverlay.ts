@@ -29,10 +29,21 @@ export function buildHoverFootprintOverlay(
     return null;
   }
 
-  const { activeTool, brushSize, ditherMode, shadeMode, symmetryMode, activeColor } =
-    toolOptions;
+  const {
+    activeTool,
+    brushSize,
+    ditherMode,
+    ditherPattern = 'bayer2x2',
+    shadeMode,
+    symmetryMode,
+    activeColor,
+  } = toolOptions;
 
-  if (activeTool === 'eyedropper' || activeTool === 'select') {
+  if (
+    activeTool === 'eyedropper' ||
+    activeTool === 'select' ||
+    activeTool === 'gradient'
+  ) {
     return null;
   }
 
@@ -85,7 +96,7 @@ export function buildHoverFootprintOverlay(
       return [];
     }
     return points.filter((pt) => {
-      if (usesDither && !isDitherCell(pt.x, pt.y)) {
+      if (usesDither && !isDitherCell(pt.x, pt.y, ditherPattern)) {
         return false;
       }
       if (requiresOpaqueTarget && getPixel(activeLayerBuffer, pt.x, pt.y) === null) {

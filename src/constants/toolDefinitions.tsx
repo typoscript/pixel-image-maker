@@ -66,6 +66,26 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     ),
   },
   {
+    id: 'gradient',
+    label: 'Gradient',
+    shortcut: 'F',
+    tooltip: 'Dither Gradient Tool (F) - Drag FG to BG or Clear (Shift: snap 45 deg)',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <rect x="5" y="6" width="4" height="12" fill="currentColor" stroke="none" />
+        <rect x="10" y="6" width="2" height="2" fill="currentColor" stroke="none" />
+        <rect x="10" y="10" width="2" height="2" fill="currentColor" stroke="none" />
+        <rect x="10" y="14" width="2" height="2" fill="currentColor" stroke="none" />
+        <rect x="12" y="8" width="2" height="2" fill="currentColor" stroke="none" />
+        <rect x="12" y="12" width="2" height="2" fill="currentColor" stroke="none" />
+        <rect x="12" y="16" width="2" height="2" fill="currentColor" stroke="none" />
+        <rect x="15" y="10" width="2" height="2" fill="currentColor" stroke="none" />
+        <rect x="15" y="14" width="2" height="2" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
     id: 'eyedropper',
     label: 'Eyedropper',
     shortcut: 'I',

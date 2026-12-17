@@ -3,11 +3,13 @@ import { createPixelBuffer, getPixel, setPixel } from '../../engine/pixelBuffer'
 import type { CanvasToolOptions } from '../../types';
 import {
   advanceDragBoundsSession,
+  advanceGradientSession,
   advanceMoveSelectionSession,
   advanceShadeSession,
   advanceStrokeSession,
   commitMarqueeSession,
   resolveWandSelection,
+  startGradientSession,
   startMarqueeSession,
   startMoveSelectionSession,
   startShadeSession,
@@ -176,5 +178,41 @@ describe('canvasInteractionSessions', () => {
 
     const global = resolveWandSelection(buffer, null, { x: 1, y: 1 }, false, false);
     expect(global?.basePoints).toHaveLength(2);
+  });
+
+  it('previews and updates non-destructive pixel dither gradients across drag moves', () => {
+    const base = createPixelBuffer(16, 8);
+    const gradientOptions: CanvasToolOptions = {
+      ...BASE_TOOL_OPTIONS,
+      activeTool: 'gradient',
+      activeColor: '#ff0000',
+      secondaryColor: '#0000ff',
+      gradientType: 'linear',
+      gradientDither: 'bayer4x4',
+      gradientToTransparent: false,
+    };
+
+    const session = startGradientSession(
+      base,
+      false,
+      { x: 0, y: 0 },
+      false,
+      gradientOptions,
+    );
+    expect(session.changed).toBe(true);
+    expect(getPixel(session.draftBuffer, 0, 0)).toBe('#ff0000');
+
+    const advanced = advanceGradientSession(
+      session,
+      { x: 15, y: 0 },
+      true,
+      false,
+      gradientOptions,
+    );
+    expect(advanced).toBe(true);
+    expect(getPixel(session.draftBuffer, 0, 0)).toBe('#ff0000');
+    expect(getPixel(session.draftBuffer, 15, 0)).toBe('#0000ff');
+    // Base buffer remains untouched until commit
+    expect(getPixel(base, 0, 0)).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import {
   isValidHexColor,
   pushRecentColor,
 } from '../engine/colorUtils';
+import { getNextDitherPattern } from '../engine/dither';
 import { clampBrushSize } from '../engine/drawingTools';
 import { getNextSymmetryMode } from '../engine/symmetry';
 import {
@@ -14,7 +15,10 @@ import {
 import type {
   CanvasReferenceOverlay,
   CanvasToolOptions,
+  DitherPattern,
   DrawingTool,
+  GradientDitherMatrix,
+  GradientType,
   HexColor,
   MajorGridInterval,
   OutlineConnectivity,
@@ -29,11 +33,15 @@ export interface UseEditorToolStateResult {
   brushSize: number;
   pixelPerfect: boolean;
   ditherMode: boolean;
+  ditherPattern: DitherPattern;
   shadeMode: ShadeMode;
   shadeHueShift: boolean;
   shapeFillMode: ShapeFillMode;
   selectionShape: SelectionShape;
   contiguous: boolean;
+  gradientType: GradientType;
+  gradientDither: GradientDitherMatrix;
+  gradientToTransparent: boolean;
   symmetryMode: SymmetryMode;
   outlineColor: HexColor;
   outlineConnectivity: OutlineConnectivity;
@@ -61,8 +69,12 @@ export interface UseEditorToolStateResult {
   increaseBrushSize: () => void;
   togglePixelPerfect: () => void;
   toggleDitherMode: () => void;
+  cycleDitherPattern: () => void;
   toggleShadeHueShift: () => void;
   toggleContiguous: () => void;
+  setGradientType: (type: GradientType) => void;
+  setGradientDither: (matrix: GradientDitherMatrix) => void;
+  toggleGradientToTransparent: () => void;
   cycleSymmetryMode: () => void;
   toggleOutlineConnectivity: () => void;
   toggleGrid: () => void;
@@ -106,11 +118,17 @@ export function useEditorToolState(): UseEditorToolStateResult {
   const [brushSize, setBrushSize] = useState<number>(1);
   const [pixelPerfect, setPixelPerfect] = useState<boolean>(false);
   const [ditherMode, setDitherMode] = useState<boolean>(false);
+  const [ditherPattern, setDitherPattern] = useState<DitherPattern>('bayer2x2');
   const [shadeMode, setShadeMode] = useState<ShadeMode>('darken');
   const [shadeHueShift, setShadeHueShift] = useState<boolean>(true);
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline');
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
   const [contiguous, setContiguous] = useState<boolean>(true);
+  const [gradientType, setGradientType] = useState<GradientType>('linear');
+  const [gradientDither, setGradientDither] =
+    useState<GradientDitherMatrix>('bayer4x4');
+  const [gradientToTransparent, setGradientToTransparent] =
+    useState<boolean>(false);
   const [symmetryMode, setSymmetryMode] = useState<SymmetryMode>('none');
   const [outlineColor, setOutlineColor] = useState<HexColor>('#000000');
   const [outlineConnectivity, setOutlineConnectivity] =
@@ -137,13 +155,18 @@ export function useEditorToolState(): UseEditorToolStateResult {
       brushSize,
       pixelPerfect,
       ditherMode,
+      ditherPattern,
       shadeMode,
       shadeHueShift,
       shapeFillMode,
       selectionShape,
       contiguous,
+      gradientType,
+      gradientDither,
+      gradientToTransparent,
       symmetryMode,
       activeColor,
+      secondaryColor,
       showGrid,
       majorGridInterval,
       referenceOverlay,
@@ -153,13 +176,18 @@ export function useEditorToolState(): UseEditorToolStateResult {
       brushSize,
       pixelPerfect,
       ditherMode,
+      ditherPattern,
       shadeMode,
       shadeHueShift,
       shapeFillMode,
       selectionShape,
       contiguous,
+      gradientType,
+      gradientDither,
+      gradientToTransparent,
       symmetryMode,
       activeColor,
+      secondaryColor,
       showGrid,
       majorGridInterval,
       referenceOverlay,
@@ -208,12 +236,20 @@ export function useEditorToolState(): UseEditorToolStateResult {
     setDitherMode((prev) => !prev);
   }, []);
 
+  const cycleDitherPattern = useCallback(() => {
+    setDitherPattern((prev) => getNextDitherPattern(prev));
+  }, []);
+
   const toggleShadeHueShift = useCallback(() => {
     setShadeHueShift((prev) => !prev);
   }, []);
 
   const toggleContiguous = useCallback(() => {
     setContiguous((prev) => !prev);
+  }, []);
+
+  const toggleGradientToTransparent = useCallback(() => {
+    setGradientToTransparent((prev) => !prev);
   }, []);
 
   const cycleSymmetryMode = useCallback(() => {
@@ -247,11 +283,15 @@ export function useEditorToolState(): UseEditorToolStateResult {
     brushSize,
     pixelPerfect,
     ditherMode,
+    ditherPattern,
     shadeMode,
     shadeHueShift,
     shapeFillMode,
     selectionShape,
     contiguous,
+    gradientType,
+    gradientDither,
+    gradientToTransparent,
     symmetryMode,
     outlineColor,
     outlineConnectivity,
@@ -279,8 +319,12 @@ export function useEditorToolState(): UseEditorToolStateResult {
     increaseBrushSize,
     togglePixelPerfect,
     toggleDitherMode,
+    cycleDitherPattern,
     toggleShadeHueShift,
     toggleContiguous,
+    setGradientType,
+    setGradientDither,
+    toggleGradientToTransparent,
     cycleSymmetryMode,
     toggleOutlineConnectivity,
     toggleGrid,

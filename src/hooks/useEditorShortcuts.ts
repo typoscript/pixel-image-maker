@@ -50,6 +50,7 @@ const TOOL_SHORTCUT_MAP: Readonly<Record<string, DrawingTool>> = {
   e: 'eraser',
   s: 'shade',
   g: 'fill',
+  f: 'gradient',
   i: 'eyedropper',
   m: 'select',
   l: 'line',

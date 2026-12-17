@@ -3,6 +3,7 @@
  * `useCanvasInteraction.ts` (zero React dependencies).
  */
 
+import { applyDitherGradient } from '../engine/dither';
 import {
   applyDrawingTool,
   drawPixelPoints,
@@ -68,6 +69,16 @@ export type MarqueeSession = {
   shiftPressed: boolean;
 };
 
+export type GradientSession = {
+  kind: 'gradient';
+  start: GridPoint;
+  end: GridPoint;
+  shiftPressed: boolean;
+  baseBuffer: PixelBuffer;
+  draftBuffer: PixelBuffer;
+  changed: boolean;
+};
+
 export type MoveSelectionSession = {
   kind: 'move-selection';
   selection: PixelSelection;
@@ -82,6 +93,7 @@ export type InteractionSession =
   | StrokeSession
   | ShadeSession
   | ShapeSession
+  | GradientSession
   | MarqueeSession
   | MoveSelectionSession;
 
@@ -235,6 +247,67 @@ export function advanceMoveSelectionSession(
   return true;
 }
 
+export function startGradientSession(
+  activeLayerBuffer: PixelBuffer,
+  activeLayerAlphaLock: boolean,
+  point: GridPoint,
+  shiftPressed: boolean,
+  toolOptions: CanvasToolOptions,
+): GradientSession {
+  const result = applyDitherGradient(activeLayerBuffer, point, point, {
+    startColor: toolOptions.activeColor,
+    endColor: toolOptions.gradientToTransparent
+      ? null
+      : (toolOptions.secondaryColor ?? '#ffffff'),
+    gradientType: toolOptions.gradientType ?? 'linear',
+    ditherMatrix: toolOptions.gradientDither ?? 'bayer4x4',
+    constrainAngle: shiftPressed,
+    alphaLock: activeLayerAlphaLock,
+  });
+
+  return {
+    kind: 'gradient',
+    start: point,
+    end: point,
+    shiftPressed,
+    baseBuffer: activeLayerBuffer,
+    draftBuffer: result.buffer,
+    changed: result.changed,
+  };
+}
+
+export function advanceGradientSession(
+  session: GradientSession,
+  clampedPoint: GridPoint,
+  shiftPressed: boolean,
+  activeLayerAlphaLock: boolean,
+  toolOptions: CanvasToolOptions,
+): boolean {
+  const pointChanged =
+    session.end.x !== clampedPoint.x || session.end.y !== clampedPoint.y;
+  const shiftChanged = session.shiftPressed !== shiftPressed;
+  if (!pointChanged && !shiftChanged) {
+    return false;
+  }
+
+  session.end = clampedPoint;
+  session.shiftPressed = shiftPressed;
+
+  const result = applyDitherGradient(session.baseBuffer, session.start, session.end, {
+    startColor: toolOptions.activeColor,
+    endColor: toolOptions.gradientToTransparent
+      ? null
+      : (toolOptions.secondaryColor ?? '#ffffff'),
+    gradientType: toolOptions.gradientType ?? 'linear',
+    ditherMatrix: toolOptions.gradientDither ?? 'bayer4x4',
+    constrainAngle: session.shiftPressed,
+    alphaLock: activeLayerAlphaLock,
+  });
+  session.draftBuffer = result.buffer;
+  session.changed = result.changed;
+  return true;
+}
+
 export function startShadeSession(
   activeLayerBuffer: PixelBuffer,
   point: GridPoint,
@@ -257,6 +330,7 @@ export function startShadeSession(
     toolOptions.symmetryMode,
     toolOptions.brushSize,
     toolOptions.ditherMode,
+    toolOptions.ditherPattern ?? 'bayer2x2',
   );
 
   return {
@@ -283,6 +357,7 @@ export function advanceShadeSession(
     toolOptions.symmetryMode,
     toolOptions.brushSize,
     toolOptions.ditherMode,
+    toolOptions.ditherPattern ?? 'bayer2x2',
   );
   session.draftBuffer = nextShade.buffer;
   session.lastPoint = point;
@@ -342,6 +417,8 @@ export function startStrokeSession(
     toolOptions.brushSize,
     activeLayerAlphaLock,
     toolOptions.ditherMode,
+    true,
+    toolOptions.ditherPattern ?? 'bayer2x2',
   );
 
   return {
@@ -400,6 +477,8 @@ export function advanceStrokeSession(
     toolOptions.brushSize,
     activeLayerAlphaLock,
     toolOptions.ditherMode,
+    true,
+    toolOptions.ditherPattern ?? 'bayer2x2',
   );
 
   session.draftBuffer = nextResult.buffer;
