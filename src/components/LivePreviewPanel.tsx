@@ -202,37 +202,37 @@ export function LivePreviewPanel({
 
       {!isCollapsed && (
         <>
-          <div className="live-preview-stage-wrap">
-            <div
-              ref={stageRef}
-              className={`live-preview-stage is-bg-${background}`}
-              title="Use +/- buttons, Ctrl/Cmd+Wheel, or Alt++/- to zoom Live Preview"
-              aria-label={
-                effectivePlaying
-                  ? `Playing animation frame ${currentFrameNumber} of ${documents.length} at ${animationFps} FPS`
-                  : isTiled
-                    ? `3x3 seamless tile preview at ${scale}x scale`
-                    : `Live preview at ${scale}x scale`
-              }
-            >
-              <canvas
-                ref={canvasRef}
-                className="live-preview-canvas"
-                style={{
-                  width: `${renderedWidth}px`,
-                  height: `${renderedHeight}px`,
-                }}
-              />
-            </div>
+          <div
+            ref={stageRef}
+            className={`live-preview-stage is-bg-${background}`}
+            title="Use +/- buttons, Ctrl/Cmd+Wheel, or Alt++/- to zoom Live Preview"
+            aria-label={
+              effectivePlaying
+                ? `Playing animation frame ${currentFrameNumber} of ${documents.length} at ${animationFps} FPS`
+                : isTiled
+                  ? `3x3 seamless tile preview at ${scale}x scale`
+                  : `Live preview at ${scale}x scale`
+            }
+          >
+            <canvas
+              ref={canvasRef}
+              className="live-preview-canvas"
+              style={{
+                width: `${renderedWidth}px`,
+                height: `${renderedHeight}px`,
+              }}
+            />
+          </div>
 
+          <div className="preview-controls-row">
             <div
-              className="live-preview-zoom-overlay"
+              className="preview-zoom-bar"
               role="group"
-              aria-label="Live Preview Zoom"
+              aria-label="Preview Zoom and Scale"
             >
               <button
                 type="button"
-                className="live-preview-zoom-btn"
+                className="preview-zoom-step-btn"
                 disabled={!canZoomOut}
                 aria-label="Zoom Out Live Preview"
                 title="Zoom Out Live Preview (Alt+-)"
@@ -240,18 +240,23 @@ export function LivePreviewPanel({
               >
                 -
               </button>
+              <div className="preview-scale-pills">
+                {LIVE_PREVIEW_SCALES.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`preview-pill-btn ${scale === option ? 'is-active' : ''}`}
+                    aria-pressed={scale === option}
+                    title={`Display live preview at ${option}x (Alt++ / Alt+- / Alt+0)`}
+                    onClick={() => onChangeScale(option)}
+                  >
+                    {option}x
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
-                className="live-preview-zoom-readout"
-                aria-label={`Live Preview zoom ${scale}x, reset to 1x`}
-                title="Reset Live Preview Zoom to 1x (Alt+0)"
-                onClick={() => onChangeScale(minScale)}
-              >
-                {scale}x
-              </button>
-              <button
-                type="button"
-                className="live-preview-zoom-btn"
+                className="preview-zoom-step-btn"
                 disabled={!canZoomIn}
                 aria-label="Zoom In Live Preview"
                 title="Zoom In Live Preview (Alt++)"
@@ -260,54 +265,36 @@ export function LivePreviewPanel({
                 +
               </button>
             </div>
-          </div>
 
-          <div className="preview-controls-row">
-            <div
-              className="preview-pill-group"
-              role="group"
-              aria-label="Preview Scale and Tile Mode"
-            >
-              {LIVE_PREVIEW_SCALES.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={`preview-pill-btn ${scale === option ? 'is-active' : ''}`}
-                  aria-pressed={scale === option}
-                  title={`Display live preview at ${option}x (Alt++ / Alt+- / Alt+0)`}
-                  onClick={() => onChangeScale(option)}
-                >
-                  {option}x
-                </button>
-              ))}
+            <div className="preview-bg-tile-row">
+              <div
+                className="preview-pill-group"
+                role="group"
+                aria-label="Preview Background"
+              >
+                {BACKGROUND_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={`preview-pill-btn ${background === option.id ? 'is-active' : ''}`}
+                    aria-pressed={background === option.id}
+                    title={`Preview on ${option.label} background`}
+                    onClick={() => setBackground(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
-                className={`preview-pill-btn ${isTiled ? 'is-active' : ''}`}
+                className={`preview-tile-toggle-btn ${isTiled ? 'is-active' : ''}`}
                 aria-pressed={isTiled}
                 title="Toggle 3x3 Seamless Tilemap Preview (Alt+T)"
                 onClick={onToggleTiled}
               >
                 3x3
               </button>
-            </div>
-
-            <div
-              className="preview-pill-group"
-              role="group"
-              aria-label="Preview Background"
-            >
-              {BACKGROUND_OPTIONS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  className={`preview-pill-btn ${background === option.id ? 'is-active' : ''}`}
-                  aria-pressed={background === option.id}
-                  title={`Preview on ${option.label} background`}
-                  onClick={() => setBackground(option.id)}
-                >
-                  {option.label}
-                </button>
-              ))}
             </div>
           </div>
 
